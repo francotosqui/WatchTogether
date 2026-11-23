@@ -147,11 +147,24 @@ const HEADER_BUTTON = () => ['#owp-header-btn-modern', '#owp-header-btn-legacy']
   .map(selector => document.querySelector(selector))
   .find(button => button && button.offsetParent !== null) || null;
 
+// Over the player, the panel opens once Jellyfin shows its player page (a
+// page change closes the panel) and the controls are up; like the
+// browser's clickRoomBar, the click is repeated until the panel stays open.
 async function jelliumOpenPanel(jellium, { overPlayer = true } = {}) {
-  if (overPlayer) await jelliumRevealOsd(jellium);
-  await until(jellium, `() => Boolean((${HEADER_BUTTON})())`, null, { message: 'Jellium Watch Party button' });
-  await jellium.evaluate(`() => (${HEADER_BUTTON})().click()`);
-  await until(jellium, () => !document.querySelector('#owp-panel')?.classList.contains('hide'), null, { message: 'Jellium panel' });
+  if (overPlayer) {
+    await until(jellium, () => location.hash.startsWith('#/video'), null, { message: 'Jellium player page' });
+  }
+  await expect(async () => {
+    if (overPlayer) await jelliumRevealOsd(jellium);
+    await until(jellium, `() => Boolean((${HEADER_BUTTON})())`, null, { timeout: 5_000, message: 'Jellium Watch Party button' });
+    const open = await jellium.evaluate(`async () => {
+      const panel = document.querySelector('#owp-panel');
+      if (panel.classList.contains('hide')) (${HEADER_BUTTON})().click();
+      await new Promise(resolve => setTimeout(resolve, 500));
+      return !panel.classList.contains('hide');
+    }`);
+    expect(open).toBe(true);
+  }).toPass({ timeout: 30_000 });
 }
 
 // "Create room" must be enabled while mpv plays: that is the bug this fixes.
@@ -167,6 +180,10 @@ async function jelliumCreateRoom(jellium) {
 
 async function jelliumJoinRoom(jellium, roomId) {
   await jellium.evaluate(() => { location.hash = '#/home'; });
+  // OWP notices a closed player on its next check (every 2 s) and leaves the
+  // room then: a person takes longer than that to join the next one.
+  await until(jellium, () => !window.OpenWatchParty.utils.getVideo()
+    && !window.OpenWatchParty._lifecycle.hadVideoElement, null, { message: 'Jellium player closed' });
   await jelliumOpenPanel(jellium, { overPlayer: false });
   await until(jellium, (id) => {
     const button = document.querySelector(`.owp-room-item .owp-btn[data-room-id="${id}"]`);
