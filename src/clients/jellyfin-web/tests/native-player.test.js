@@ -261,3 +261,324 @@ describe('events of the mpv video after OWP clears its timers', () => {
     assert.deepEqual(seen, ['play', 'pause']);
   });
 });
+
+describe('mpv player signals as video events', () => {
+  let now;
+  let realNowMs;
+  let api;
+  let video;
+  let seen;
+  const EVENTS = ['emptied', 'loadeddata', 'canplay', 'play', 'playing', 'pause', 'seeking',
+    'seeked', 'waiting', 'timeupdate', 'ended', 'ratechange', 'error'];
+  const flush = () => new Promise(resolve => setTimeout(resolve, 5));
+  const take = async () => {
+    await flush();
+    return seen.splice(0);
+  };
+  const calls = name => api.player.calls.filter(call => call[0] === name).map(call => call.slice(1));
+  const load = (url = 'https://media/stream?n=1', autoplay = true) =>
+    api.player.load(url, { startMilliseconds: 0, autoplay }, { type: 'video' }, 1, 1, 0, null, null, () => {});
+  const startPlaying = async () => {
+    load();
+    api.player.playing();
+    api.player.positionUpdate(1000);
+    await take();
+  };
+
+  beforeEach(() => {
+    realNowMs = OWP.utils.nowMs;
+    now = 1000;
+    OWP.utils.nowMs = () => now;
+    api = globalThis.api = fakeApi();
+    addContainer(document);
+    video = OWP.nativePlayer.getVideo();
+    seen = [];
+    EVENTS.forEach(type => video.addEventListener(type, () => seen.push(type)));
+  });
+
+  afterEach(() => {
+    OWP.utils.nowMs = realNowMs;
+  });
+
+  it('load with autoplay', async () => {
+    await startPlaying();
+    load('https://media/stream?n=2');
+    assert.deepEqual(await take(), ['emptied', 'play']);
+    assert.equal(video.currentSrc, 'https://media/stream?n=2');
+    assert.equal(video.readyState, 0);
+    assert.equal(video.paused, false);
+    assert.equal(calls('load').length, 2);
+    assert.equal(calls('load')[1][0], 'https://media/stream?n=2');
+  });
+
+  it('first load into an empty player fires no emptied', async () => {
+    load();
+    assert.deepEqual(await take(), ['play']);
+  });
+
+  it('paused while loading fires nothing', async () => {
+    load();
+    await take();
+    api.player.paused();
+    assert.deepEqual(await take(), []);
+    assert.equal(video.paused, false);
+  });
+
+  it('first playing after load', async () => {
+    load();
+    await take();
+    api.player.playing();
+    assert.deepEqual(await take(), ['loadeddata', 'canplay', 'playing']);
+    assert.equal(video.readyState, 4);
+  });
+
+  it('first playing after a load without autoplay', async () => {
+    load('https://media/stream?n=1', false);
+    assert.deepEqual(await take(), []);
+    api.player.playing();
+    assert.deepEqual(await take(), ['loadeddata', 'canplay', 'play', 'playing']);
+  });
+
+  it('a first position also ends loading', async () => {
+    load();
+    await take();
+    api.player.positionUpdate(40);
+    assert.deepEqual(await take(), ['loadeddata', 'canplay', 'playing', 'timeupdate']);
+  });
+
+  it('a position after a stop does not load the video again', async () => {
+    await startPlaying();
+    api.player.canceled();
+    await take();
+    api.player.positionUpdate(5000);
+    assert.deepEqual((await take()).filter(type => type !== 'timeupdate'), []);
+    assert.equal(video.readyState, 0);
+  });
+
+  it('a first position after a paused load keeps it paused', async () => {
+    load('https://media/stream?n=1', false);
+    await take();
+    api.player.positionUpdate(0);
+    assert.deepEqual(await take(), ['loadeddata', 'canplay', 'timeupdate']);
+    assert.equal(video.paused, true);
+  });
+
+  it('paused then playing', async () => {
+    await startPlaying();
+    api.player.paused();
+    assert.deepEqual(await take(), ['pause']);
+    assert.equal(video.paused, true);
+    api.player.playing();
+    assert.deepEqual(await take(), ['play', 'playing']);
+  });
+
+  it('play() is confirmed by playing', async () => {
+    await startPlaying();
+    video.pause();
+    await take();
+    video.play();
+    assert.deepEqual(await take(), ['play']);
+    api.player.playing();
+    assert.deepEqual(await take(), ['playing']);
+  });
+
+  it('seek through seekTo and the seeking signal fires seeking once', async () => {
+    await startPlaying();
+    api.player.seekTo(60000);
+    api.player.seeking();
+    assert.deepEqual(await take(), ['seeking']);
+    assert.equal(video.seeking, true);
+    assert.equal(video.currentTime, 60);
+    api.player.positionUpdate(60000);
+    const events = await take();
+    assert.equal(events[0], 'seeked');
+    assert.equal(video.seeking, false);
+  });
+
+  it('a seek from OWP goes through the wrapper once', async () => {
+    await startPlaying();
+    video.currentTime = 30;
+    assert.deepEqual(calls('seekTo'), [[30000]]);
+    assert.deepEqual(await take(), ['seeking']);
+  });
+
+  it('seek without wrapper is detected by a jump', async () => {
+    const frozen = fakeApi();
+    Object.freeze(frozen.player);
+    globalThis.api = frozen;
+    api = frozen;
+    OWP.nativePlayer.reset();
+    video = OWP.nativePlayer.getVideo();
+    EVENTS.forEach(type => video.addEventListener(type, () => seen.push(type)));
+    frozen.player.playing();
+    frozen.player.positionUpdate(1000);
+    await take();
+    now += 50;
+    frozen.player.positionUpdate(1050);
+    assert.deepEqual((await take()).filter(type => type !== 'timeupdate'), []);
+    now += 50;
+    frozen.player.positionUpdate(90000);
+    assert.deepEqual((await take()).filter(type => type !== 'timeupdate'), ['seeking', 'seeked']);
+  });
+
+  it('seek timeout', async () => {
+    await startPlaying();
+    video.currentTime = 30;
+    await take();
+    now += OWP.constants.NATIVE_SEEK_TIMEOUT_MS + 1;
+    OWP.nativePlayer.checkStall();
+    assert.deepEqual(await take(), ['seeked']);
+    assert.equal(video.seeking, false);
+  });
+
+  it('stall is inferred', async () => {
+    await startPlaying();
+    now += OWP.constants.NATIVE_STALL_MS - 100;
+    OWP.nativePlayer.checkStall();
+    assert.deepEqual(await take(), []);
+    now += 200;
+    OWP.nativePlayer.checkStall();
+    assert.deepEqual(await take(), ['waiting']);
+    assert.equal(video.readyState, 2);
+    OWP.nativePlayer.checkStall();
+    assert.deepEqual(await take(), []);
+    now += 300;
+    api.player.positionUpdate(1900);
+    assert.deepEqual((await take()).filter(type => type !== 'timeupdate'), ['canplay', 'playing']);
+    assert.equal(video.readyState, 4);
+  });
+
+  it('no stall while paused or loading', async () => {
+    load();
+    now += 5000;
+    OWP.nativePlayer.checkStall();
+    assert.deepEqual((await take()).filter(type => type !== 'play'), []);
+    api.player.playing();
+    api.player.positionUpdate(0);
+    api.player.paused();
+    await take();
+    now += 5000;
+    OWP.nativePlayer.checkStall();
+    assert.deepEqual(await take(), []);
+  });
+
+  it('buffering signal', async () => {
+    await startPlaying();
+    api.player.buffering(10);
+    api.player.buffering(50);
+    assert.deepEqual(await take(), ['waiting']);
+    api.player.playing();
+    assert.deepEqual(await take(), ['canplay', 'playing']);
+  });
+
+  it('timeupdate is throttled', async () => {
+    await startPlaying();
+    now += OWP.constants.NATIVE_TIMEUPDATE_MS;
+    for (let i = 1; i <= 10; i++) {
+      api.player.positionUpdate(1000 + i * 20);
+      now += 20;
+    }
+    assert.deepEqual(await take(), ['timeupdate']);
+  });
+
+  it('finished', async () => {
+    await startPlaying();
+    api.player.finished();
+    assert.deepEqual(await take(), ['pause', 'ended']);
+    assert.equal(video.ended, true);
+    assert.equal(video.paused, true);
+    assert.equal(video.readyState, 4);
+  });
+
+  it('stopped and canceled: pause then emptied, as a browser stopping a video', async () => {
+    await startPlaying();
+    let readyStateAtPause = null;
+    video.addEventListener('pause', () => { readyStateAtPause = video.readyState; });
+    api.player.canceled();
+    api.player.stopped();
+    assert.deepEqual(await take(), ['pause', 'emptied']);
+    assert.equal(readyStateAtPause, 0);
+    assert.equal(video.readyState, 0);
+  });
+
+  it('the next item after an end fires one emptied', async () => {
+    await startPlaying();
+    api.player.finished();
+    api.player.canceled();
+    assert.deepEqual(await take(), ['pause', 'ended', 'emptied']);
+    load('https://media/stream?n=2');
+    assert.deepEqual(await take(), ['play']);
+  });
+
+  it('error', async () => {
+    await startPlaying();
+    api.player.error('decode failed');
+    assert.deepEqual(await take(), ['error']);
+    assert.equal(video.error.code, 4);
+  });
+
+  it('a rate set by Jellyfin is followed', async () => {
+    await startPlaying();
+    api.player.setPlaybackRate(1500);
+    assert.equal(video.playbackRate, 1.5);
+    assert.deepEqual(await take(), ['ratechange']);
+    now += 400;
+    assert.ok(Math.abs(video.currentTime - 1.6) < 0.001, String(video.currentTime));
+  });
+
+  it('a rate keeps across loads, as mpv keeps it', async () => {
+    await startPlaying();
+    video.playbackRate = 1.05;
+    load('https://media/stream?n=2');
+    assert.equal(video.playbackRate, 1.05);
+  });
+
+  it('the duration comes from updateDuration', () => {
+    api.player.updateDuration(237936);
+    assert.equal(video.duration, 237.936);
+  });
+
+  it('wrapper never throws its own errors and keeps the original ones', async () => {
+    const failing = fakeApi();
+    const boom = new Error('native load failed');
+    failing.player.load = () => { throw boom; };
+    globalThis.api = failing;
+    OWP.nativePlayer.reset();
+    OWP.nativePlayer.getVideo();
+    assert.throws(() => failing.player.load('u', null, null), error => error === boom);
+    assert.equal(OWP.nativePlayer.getVideo().currentSrc, 'u');
+  });
+
+  it('a second init does not connect twice', () => {
+    const modulePath = require.resolve('../utils/native-player.js');
+    const original = api.player.load.__owpOriginal;
+    delete require.cache[modulePath];
+    require('../utils/native-player.js');
+    OWP.nativePlayer.getVideo();
+    for (const name of ['playing', 'paused', 'positionUpdate', 'seeking']) {
+      assert.equal(api.player[name].callbacks.length, 1, name);
+    }
+    assert.equal(api.player.load.__owpOriginal, original);
+    assert.equal(typeof original, 'function');
+    assert.equal(original.__owpOriginal, undefined);
+  });
+});
+
+describe('an mpv player whose calls cannot be wrapped', () => {
+  it('takes the first signal of an item as its load', async () => {
+    const frozen = fakeApi();
+    Object.freeze(frozen.player);
+    globalThis.api = frozen;
+    addContainer(document);
+    const video = OWP.nativePlayer.getVideo();
+    const seen = [];
+    ['loadeddata', 'canplay', 'play', 'playing'].forEach(type => video.addEventListener(type, () => seen.push(type)));
+    frozen.player.playing();
+    await new Promise(resolve => setTimeout(resolve, 5));
+    assert.deepEqual(seen, ['loadeddata', 'canplay', 'play', 'playing']);
+    assert.equal(video.currentSrc, 'mpv:1');
+    frozen.player.canceled();
+    frozen.player.playing();
+    assert.equal(video.currentSrc, 'mpv:2');
+  });
+});

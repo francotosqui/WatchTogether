@@ -30,7 +30,11 @@
     rate: 1,
     duration: NaN,
     src: '',
-    error: null
+    error: null,
+    hasMedia: false,    // an item was loaded and not stopped
+    awaitingPlay: false, // loaded paused: the first playing is a play
+    waitingPlaying: false, // a play waits for the client to confirm it
+    lastTimeupdateAt: 0
   });
   let model = createModel();
 
@@ -142,6 +146,7 @@
       if (model.paused) {
         rebase();
         model.paused = false;
+        model.waitingPlaying = true;
         this._emit('play');
       }
       return Promise.resolve();
@@ -187,39 +192,297 @@
     }
   }
 
-  const onSignal = () => {};
+  // The video OWP sees now, if any; signals update the model either way.
+  const currentVideo = () => getVideo();
+  const emit = (...types) => {
+    const video = currentVideo();
+    if (video) types.forEach(type => video._emit(type));
+  };
 
-  // Listens to the player's signals once; a later load of this module only
-  // replaces where they go.
+  // Ends loading: the item plays, or reported where it is (then it stays
+  // paused if it was loaded paused).
+  const markLoaded = (playing) => {
+    model.loaded = true;
+    model.positionAt = nowMs();
+    const types = ['loadeddata', 'canplay'];
+    if (playing && model.paused && model.awaitingPlay) {
+      model.paused = false;
+      types.push('play');
+    }
+    if (!model.paused) types.push('playing');
+    model.awaitingPlay = false;
+    model.waitingPlaying = false;
+    emit(...types);
+  };
+
+  const onLoad = (args) => {
+    const [url, options] = args;
+    const hadMedia = model.hasMedia;
+    const autoplay = Boolean(options?.autoplay);
+    model.loaded = false;
+    model.hasMedia = true;
+    model.ended = false;
+    model.seeking = false;
+    model.stalled = false;
+    model.error = null;
+    model.duration = NaN;
+    model.src = typeof url === 'string' ? url : String(url ?? '');
+    model.position = Math.max(0, Number(options?.startMilliseconds) || 0) / 1000;
+    model.positionAt = nowMs();
+    model.lastTimeupdateAt = 0;
+    // As a <video> given a new source: emptied, paused, then played again.
+    const types = hadMedia ? ['emptied'] : [];
+    if (autoplay && (model.paused || hadMedia)) types.push('play');
+    model.paused = !autoplay;
+    model.awaitingPlay = !autoplay;
+    model.waitingPlaying = autoplay;
+    emit(...types);
+  };
+
+  // Whether an item is loaded. Without the load wrapper (a frozen player),
+  // the first signal of an item is its load.
+  let loadCount = 0;
+  const ensureMedia = () => {
+    if (model.hasMedia) return true;
+    if (hook?.wrapped.load) return false;
+    loadCount++;
+    Object.assign(model, { hasMedia: true, loaded: false, ended: false, src: `mpv:${loadCount}` });
+    return true;
+  };
+
+  const onRateCall = (args) => {
+    const rate = Math.round(Number(args[0])) / 1000;
+    if (!Number.isFinite(rate) || rate <= 0) return;
+    if (Math.abs(rate - model.rate) < constants().NATIVE_RATE_EPSILON) return;
+    rebase();
+    model.rate = rate;
+    emit('ratechange');
+  };
+
+  // Calls to the player that OWP also needs to know about, from whoever
+  // makes them (OWP, Jellyfin's player, the client's own controls).
+  const onCall = (name, args) => {
+    if (name === 'load') onLoad(args);
+    else if (name === 'seekTo') {
+      const target = Number(args[0]) / 1000;
+      const video = currentVideo();
+      if (Number.isFinite(target) && video) video._beginSeek(target);
+      else if (Number.isFinite(target)) Object.assign(model, { seeking: true, seekTarget: target, seekStartedAt: nowMs() });
+    } else if (name === 'setPlaybackRate') onRateCall(args);
+  };
+
+  const onPosition = (ms) => {
+    const position = Number(ms) / 1000;
+    if (!Number.isFinite(position)) return;
+    if (!ensureMedia()) {
+      model.position = position;
+      model.positionAt = nowMs();
+      return;
+    }
+    const types = [];
+    const wasSeeking = model.seeking;
+    if (wasSeeking) {
+      model.seeking = false;
+      types.push('seeked');
+    } else if (model.loaded && !hook?.wrapped.seekTo
+        && Math.abs(position - estimatedPosition()) > constants().NATIVE_SEEK_JUMP_SEC) {
+      types.push('seeking', 'seeked');
+    }
+    const advanced = Math.abs(position - model.position) > 0.0005;
+    model.position = position;
+    model.positionAt = nowMs();
+    emit(...types);
+    if (!model.loaded) {
+      markLoaded(false);
+    } else if (model.stalled && advanced) {
+      model.stalled = false;
+      emit('canplay', 'playing');
+    }
+    const now = nowMs();
+    if (now - (model.lastTimeupdateAt || 0) >= constants().NATIVE_TIMEUPDATE_MS) {
+      model.lastTimeupdateAt = now;
+      emit('timeupdate');
+    }
+  };
+
+  const onPlaying = () => {
+    if (!ensureMedia()) return;
+    if (!model.loaded) {
+      if (model.paused) model.awaitingPlay = true;
+      markLoaded(true);
+      return;
+    }
+    if (model.paused) {
+      rebase();
+      model.paused = false;
+      model.ended = false;
+      model.stalled = false;
+      model.waitingPlaying = false;
+      emit('play', 'playing');
+      return;
+    }
+    const types = [];
+    if (model.stalled) {
+      model.stalled = false;
+      model.positionAt = nowMs();
+      types.push('canplay');
+    }
+    if (types.length || model.waitingPlaying) types.push('playing');
+    model.waitingPlaying = false;
+    emit(...types);
+  };
+
+  const onPaused = () => {
+    // Jellium tells "paused" as it starts loading an item: not a pause.
+    if (!model.loaded || model.paused) return;
+    rebase();
+    model.paused = true;
+    model.waitingPlaying = false;
+    emit('pause');
+  };
+
+  const onBuffering = () => {
+    if (!model.loaded || model.paused || model.stalled || model.seeking) return;
+    rebase();
+    model.stalled = true;
+    emit('waiting');
+  };
+
+  const onFinished = () => {
+    if (!model.hasMedia || model.ended) return;
+    rebase();
+    model.ended = true;
+    model.stalled = false;
+    const types = [];
+    if (!model.paused) {
+      model.paused = true;
+      types.push('pause');
+    }
+    types.push('ended');
+    emit(...types);
+  };
+
+  // As a browser stopping a <video> (Jellyfin's player pauses it, then
+  // empties it): the pause comes with the video already empty.
+  const onStopped = () => {
+    if (!model.hasMedia) return;
+    const types = [];
+    model.loaded = false;
+    model.hasMedia = false;
+    model.seeking = false;
+    model.stalled = false;
+    model.waitingPlaying = false;
+    if (!model.paused) {
+      model.paused = true;
+      types.push('pause');
+    }
+    types.push('emptied');
+    emit(...types);
+  };
+
+  const onError = (message) => {
+    model.error = { code: 4, message: String(message ?? '') };
+    emit('error');
+  };
+
+  const onSignal = (name, args) => {
+    if (name === 'positionUpdate') onPosition(args[0]);
+    else if (name === 'playing') onPlaying();
+    else if (name === 'paused') onPaused();
+    else if (name === 'seeking') {
+      if (!model.seeking) onCall('seekTo', [estimatedPosition() * 1000]);
+    } else if (name === 'buffering') onBuffering();
+    else if (name === 'finished') onFinished();
+    else if (name === 'stopped' || name === 'canceled') onStopped();
+    else if (name === 'error') onError(args[0]);
+    else if (name === 'updateDuration') {
+      const duration = Number(args[0]) / 1000;
+      if (Number.isFinite(duration) && duration > 0) model.duration = duration;
+    }
+  };
+
+  // Seeks that end without a new position, and playback that stops
+  // advancing (Jellium does not tell when it buffers).
+  const checkStall = () => {
+    const now = nowMs();
+    if (model.seeking && now - (model.seekStartedAt || 0) > constants().NATIVE_SEEK_TIMEOUT_MS) {
+      model.seeking = false;
+      model.positionAt = now;
+      emit('seeked');
+      return;
+    }
+    if (!model.loaded || model.paused || model.seeking || model.stalled || !model.positionAt) return;
+    if (now - model.positionAt <= constants().NATIVE_STALL_MS) return;
+    rebase();
+    model.stalled = true;
+    emit('waiting');
+  };
+
+  const WRAPPED = ['load', 'seekTo', 'setPlaybackRate'];
+  // A player that cannot carry the mark (frozen) is remembered here.
+  const hooks = new WeakMap();
+  let hook = null;
+
+  // Listens to the player's signals and wraps the calls OWP needs to see,
+  // once per player; a later load of this module only replaces where they go.
   const attach = (player) => {
-    let hook = player[HOOK];
-    if (!hook) {
-      hook = { handle: null };
+    let found = player[HOOK] || hooks.get(player);
+    if (!found) {
+      found = { handle: null, onCall: null, wrapped: {} };
       try {
-        Object.defineProperty(player, HOOK, { value: hook, configurable: true });
+        Object.defineProperty(player, HOOK, { value: found, configurable: true });
       } catch (e) {
-        return;
+        hooks.set(player, found);
       }
+      const current = found;
       SIGNALS.forEach(name => {
         if (typeof player[name]?.connect !== 'function') return;
         player[name].connect((...args) => {
           try {
-            hook.handle?.(name, args);
+            current.handle?.(name, args);
           } catch (err) {
             console.error('[OpenWatchParty] mpv player signal failed:', name, err);
           }
         });
       });
+      WRAPPED.forEach(name => {
+        const original = player[name];
+        if (typeof original !== 'function') return;
+        const wrapper = function (...args) {
+          try {
+            current.onCall?.(name, args);
+          } catch (err) {
+            console.error('[OpenWatchParty] mpv player call failed:', name, err);
+          }
+          return original.apply(this, args);
+        };
+        wrapper.__owpOriginal = original;
+        try {
+          player[name] = wrapper;
+        } catch (e) { /* a frozen player keeps its methods */ }
+        current.wrapped[name] = player[name] === wrapper;
+      });
     }
-    hook.handle = onSignal;
+    found.handle = onSignal;
+    found.onCall = onCall;
+    hook = found;
   };
 
+  const ensureStallCheck = () => {
+    if (OWP.timers.count('native') === 0) OWP.timers.setInterval(checkStall, 250, 'native');
+  };
+
+  let attaching = false;
   const getVideo = () => {
     const player = playerApi();
     if (!player) return null;
+    if (!attaching && hook !== (player[HOOK] || hooks.get(player))) {
+      attaching = true;
+      try { attach(player); } finally { attaching = false; }
+    }
+    ensureStallCheck();
     const container = document.querySelector('.videoPlayerContainer');
     if (!container || container.querySelector('video')) return null;
-    attach(player);
     let video = videos.get(container);
     if (!video) {
       video = new NativeVideo(container, window.api);
@@ -231,7 +494,8 @@
   const reset = () => {
     videos = new WeakMap();
     model = createModel();
+    hook = null;
   };
 
-  OWP.nativePlayer = { getVideo, reset, NativeVideo };
+  OWP.nativePlayer = { getVideo, reset, checkStall, NativeVideo };
 })();
