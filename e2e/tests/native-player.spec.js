@@ -294,9 +294,21 @@ test('measure: Jellium against a browser guest', async ({ browser }) => {
     await J.jelliumJoinRoom(jellium, roomId);
     await helpers.waitForSettled(guestPage);
     await jelliumSettled();
-    for (const drift of [() => driftOf(fn => guestPage.evaluate(fn)), jelliumDrift]) {
-      await expect.poll(async () => Math.abs(await drift()), { timeout: 40_000 }).toBeLessThan(0.15);
-    }
+    // "With the drift already corrected" (design, section 6): both guests
+    // within OWP's 40 ms dead zone at normal speed for 3 s in a row.
+    const settled = () => {
+      const owp = window.OpenWatchParty;
+      const video = owp.utils.getVideo();
+      return Boolean(video && !owp.state.isInitialSync && video.playbackRate === 1
+        && Math.abs(owp.playback.expectedPosition() - video.currentTime) < 0.04);
+    };
+    let steadySince = 0;
+    await expect.poll(async () => {
+      const both = (await guestPage.evaluate(settled)) && (await jellium.evaluate(settled));
+      if (!both) steadySince = 0;
+      else if (!steadySince) steadySince = Date.now();
+      return Boolean(steadySince && Date.now() - steadySince >= 3000);
+    }, { timeout: 90_000, intervals: [250] }).toBe(true);
     await guestPage.evaluate(J.installRecorder);
     const read = () => {
       const owp = window.OpenWatchParty;
@@ -317,7 +329,15 @@ test('measure: Jellium against a browser guest', async ({ browser }) => {
 
     // 60 s of playback, every 0.5 s: each guest against the host, at one instant.
     const offsets = { browser: [], jellium: [] };
+    // The drift as each guest's OWP sees it (what its speed correction acts on).
+    const owpDrift = { browser: [], jellium: [] };
+    const seenDrift = () => {
+      const owp = window.OpenWatchParty;
+      return owp.playback.expectedPosition() - owp.utils.getVideo().currentTime;
+    };
     for (let i = 0; i < 120; i++) {
+      owpDrift.browser.push(await sources.browser(seenDrift));
+      owpDrift.jellium.push(await sources.jellium(seenDrift));
       const [host, guestB, guestJ] = await Promise.all([sample(sources.host), sample(sources.browser), sample(sources.jellium)]);
       const at = Math.max(host.at, guestB.at, guestJ.at);
       const position = s => s.time + (s.paused ? 0 : (at - s.at) / 1000 * s.rate);
@@ -359,6 +379,17 @@ test('measure: Jellium against a browser guest', async ({ browser }) => {
       offsetMs: Object.fromEntries(Object.entries(offsets).map(([name, values]) =>
         [name, { median: Math.round(percentile(values, 0.5) * 1000), p95: Math.round(percentile(values, 0.95) * 1000) }])),
       latencyMs: latencies,
+      owpDriftMs: Object.fromEntries(Object.entries(owpDrift).map(([name, values]) =>
+        [name, { median: Math.round(percentile(values, 0.5) * 1000), p05: Math.round(percentile(values, 0.05) * 1000),
+          p95: Math.round(percentile(values, 0.95) * 1000) }])),
+      jelliumRates: middle.jellium.rates.filter(entry => entry.at > (before.jellium.rates.at(-1)?.at || 0))
+        .map(entry => `${entry.rate}@${Math.round((entry.drift || 0) * 1000)}ms`),
+      // A correction: the speed leaving 1 (its later steps are the same one).
+      correctionsPerMinute: Object.fromEntries(['browser', 'jellium'].map(name => {
+        const since = before[name].rates.at(-1)?.at || 0;
+        const steps = middle[name].rates.filter(entry => entry.at > since);
+        return [name, steps.filter((entry, index) => entry.rate !== 1 && (index === 0 || steps[index - 1].rate === 1)).length];
+      })),
       rateChangesPerMinute: {
         browser: middle.browser.rateChanges - before.browser.rateChanges,
         jellium: middle.jellium.rateChanges - before.jellium.rateChanges

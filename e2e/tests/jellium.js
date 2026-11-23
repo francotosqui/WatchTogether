@@ -221,14 +221,22 @@ async function jelliumJoinRoom(jellium, roomId) {
 // Works the same in a browser page (Playwright) and in Jellium (CDP).
 function installRecorder() {
   const owp = window.OpenWatchParty;
-  if (window.__owpRecord) return;
-  const record = window.__owpRecord = { sent: [], rateChanges: 0, watched: null };
+  if (window.__owpRecord) {
+    window.__owpRecord.rates ||= [];
+    return;
+  }
+  const record = window.__owpRecord = { sent: [], rateChanges: 0, rates: [], watched: null };
   const send = owp.actions.send;
   owp.actions.send = (type, payload) => {
     record.sent.push({ type, payload, at: Date.now() });
     return send(type, payload);
   };
-  const onRate = () => { record.rateChanges++; };
+  // Each speed change with the drift OWP saw when it made it.
+  const onRate = () => {
+    record.rateChanges++;
+    const video = owp.utils.getVideo();
+    record.rates.push({ at: Date.now(), rate: video?.playbackRate, drift: owp.state.currentDrift });
+  };
   setInterval(() => {
     const video = owp.utils.getVideo();
     if (video && video !== record.watched) {
@@ -243,7 +251,8 @@ function readRecorder() {
   const record = window.__owpRecord;
   return record ? {
     sent: record.sent.map(({ type, payload, at }) => ({ type, action: payload?.action || '', at })),
-    rateChanges: record.rateChanges
+    rateChanges: record.rateChanges,
+    rates: (record.rates || []).slice(-40)
   } : null;
 }
 
