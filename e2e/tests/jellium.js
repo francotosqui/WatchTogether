@@ -1,16 +1,25 @@
-// Jellium Desktop (CEF + mpv) driven through its Chromium debugging port.
+// A desktop client that plays with mpv, driven through its Chromium
+// debugging port: Jellium Desktop (CEF) or Jellyfin Desktop (Qt WebEngine).
 // Playwright's connectOverCDP hangs on Jellium's CEF, so this is a minimal
 // CDP client: Runtime.evaluate for the page and Input for the mouse.
-// Jellium runs in a container (owp-pr/dev-tools/jellium/owp-jellium.sh).
+// The client runs in a container (owp-pr/dev-tools/jellium/owp-jellium.sh).
 const { expect } = require('@playwright/test');
 const { PASSWORD } = require('./helpers');
 
 const JELLIUM_CDP = process.env.OWP_JELLIUM_CDP || '';
 
-async function connectJellium(cdpUrl = JELLIUM_CDP) {
+const pageTarget = async (cdpUrl, match) => {
   const targets = await (await fetch(`${cdpUrl}/json/list`)).json();
-  const target = targets.find(entry => entry.type === 'page' && entry.url.includes('/web/'));
-  if (!target) throw new Error('Jellium has no Jellyfin page open');
+  return targets.find(entry => entry.type === 'page' && match(entry.url)) || null;
+};
+
+async function connectJellium(cdpUrl = JELLIUM_CDP) {
+  const target = await pageTarget(cdpUrl, url => url.includes('/web/'));
+  if (!target) throw new Error('The desktop client has no Jellyfin page open');
+  return openPage(target);
+}
+
+async function openPage(target) {
   const socket = new WebSocket(target.webSocketDebuggerUrl);
   await new Promise((resolve, reject) => {
     socket.onopen = resolve;
@@ -51,6 +60,19 @@ async function until(jellium, fn, arg, { timeout = 30_000, message } = {}) {
 }
 
 async function jelliumLogin(jellium, username) {
+  // Still signed in from an earlier run: go on from home.
+  const signedIn = await jellium.evaluate(async () => {
+    try {
+      return (await window.ApiClient?.getCurrentUser?.())?.Name || null;
+    } catch {
+      return null;
+    }
+  });
+  if (signedIn === username) {
+    await jellium.evaluate(() => { location.hash = '#/home'; });
+    await until(jellium, () => window.OpenWatchParty?.state?.ws?.readyState === 1, null, { message: 'OWP connection' });
+    return;
+  }
   await jellium.evaluate(() => { location.hash = '#/login'; });
   // Jellyfin keeps hidden copies of pages: only the visible one counts.
   await until(jellium, () => {

@@ -1,7 +1,7 @@
-// Watch parties with Jellium Desktop, a client that plays with mpv outside
-// the page. Jellium runs in a container (owp-pr/dev-tools/jellium/owp-jellium.sh)
-// and is driven through its debugging port; skipped without OWP_JELLIUM_CDP.
-// Jellium is testclient1; the browsers are testhost and testclient2.
+// Watch parties with a desktop client that plays with mpv outside the page:
+// Jellium Desktop or Jellyfin Desktop, driven through its debugging port
+// (OWP_JELLIUM_CDP; skipped without it). The tests call it "Jellium".
+// It is testclient1; the browsers are testhost and testclient2.
 const { test, expect } = require('@playwright/test');
 const helpers = require('./helpers');
 const J = require('./jellium');
@@ -146,7 +146,14 @@ test('Jellium guest corrects drift by speed, and the sync adjustment moves it', 
   await expect.poll(async () => Math.abs(await jelliumDrift()), { timeout: 20_000 }).toBeLessThan(0.1);
   expect((await jellium.evaluate(J.readRecorder)).rateChanges).toBeGreaterThan(ratesBefore);
 
-  // The sync adjustment: one step of 0.5 s toward the host.
+  // The sync adjustment: one step of 0.5 s toward the host. It moves only
+  // within what the client reports loaded: Jellyfin Desktop reports nothing.
+  const reportsLoaded = await jellium.evaluate(() => window.OpenWatchParty.utils.getVideo().buffered.length > 0);
+  if (!reportsLoaded) {
+    expect(await jellium.evaluate(() => window.OpenWatchParty.playback.nudgeState().kind)).not.toBe('behind');
+    test.info().annotations.push({ type: 'note', description: 'no loaded ranges reported: sync adjustment unavailable' });
+    return;
+  }
   await jellium.evaluate(() => {
     const video = window.OpenWatchParty.utils.getVideo();
     window.OpenWatchParty.utils.suppress();
