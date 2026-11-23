@@ -75,11 +75,11 @@
   };
 
   // A seek to target, from where playback is. The same seek again (OWP's
-  // setter, then the wrapped call) keeps where it started; a new target
-  // while seeking starts from the previous one.
+  // setter, then the wrapped call, rounded to the millisecond) keeps where
+  // it started; a new target while seeking starts from the previous one.
   const startSeek = (target) => {
     if (!model.seeking) model.seekFrom = estimatedPosition();
-    else if (target !== model.seekTarget) model.seekFrom = model.seekTarget;
+    else if (Math.round(target * 1000) !== Math.round(model.seekTarget * 1000)) model.seekFrom = model.seekTarget;
     model.seeking = true;
     model.seekTarget = target;
     model.seekStartedAt = nowMs();
@@ -345,9 +345,12 @@
       // before it 1 ms after the call). A seek told only by the seeking
       // signal has no known target: the next position is where it went.
       const toTarget = Math.abs(position - model.seekTarget);
-      const knownTarget = model.seekTarget !== model.seekFrom;
-      if (knownTarget && (toTarget > constants().NATIVE_SEEK_TOLERANCE_SEC
-          || Math.abs(position - model.seekFrom) < toTarget)) return;
+      if (model.seekTarget !== model.seekFrom) {
+        if (toTarget > constants().NATIVE_SEEK_TOLERANCE_SEC) return;
+        const distance = Math.abs(model.seekTarget - model.seekFrom);
+        if (distance >= constants().NATIVE_SEEK_STALE_MIN_SEC
+            && Math.abs(position - model.seekFrom) < toTarget) return;
+      }
       model.seeking = false;
       model.seekEndedAt = nowMs();
       types.push('seeked');

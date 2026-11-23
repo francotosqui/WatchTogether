@@ -167,6 +167,7 @@
     NATIVE_SEEK_TIMEOUT_MS: 5000, // A seek with no new position this long ends anyway
     NATIVE_SEEK_JUMP_SEC: 1.0,    // A position this far from the expected one is a seek
     NATIVE_SEEK_TOLERANCE_SEC: 2.0, // A seek ends with a position this close to its target
+    NATIVE_SEEK_STALE_MIN_SEC: 0.25, // A shorter seek ends at any close position: too short to tell one from before it
     NATIVE_SEEK_ECHO_MS: 300,     // A seeking signal this soon after a seek ended is that seek (Jellium tells it late)
     NATIVE_RATE_EPSILON: 0.0005,  // Smaller rate changes are not sent (the clients keep 0.001)
     NATIVE_SMOOTH_GAIN: 0.1,      // Share of each report's difference taken while playing steadily

@@ -590,6 +590,30 @@ describe('mpv player signals as video events', () => {
     assert.deepEqual(at, [2.5]);
   });
 
+  // Codex's review: OWP seeks to targets finer than a millisecond and the
+  // wrapped call rounds them; that is still the same seek. Jellyfin Desktop
+  // may tell the target 1 ms off.
+  it('a seek to a target finer than a millisecond keeps where it started', async () => {
+    await startPlaying();
+    const at = [];
+    video.addEventListener('seeked', () => at.push(video.currentTime));
+    video.currentTime = 0.5004;
+    assert.deepEqual(calls('seekTo'), [[500]]);
+    api.player.positionUpdate(501);
+    await take();
+    assert.deepEqual(at, [0.501]);
+    assert.equal(video.seeking, false);
+  });
+
+  // Too short to tell a position from before it apart from its target.
+  it('a seek shorter than NATIVE_SEEK_STALE_MIN_SEC ends at any close position', async () => {
+    await startPlaying();
+    video.currentTime = 0.95;
+    api.player.positionUpdate(976);
+    assert.deepEqual((await take()).filter(type => type !== 'timeupdate'), ['seeking', 'seeked']);
+    assert.equal(video.seeking, false);
+  });
+
   it('a second seek before the first ends waits for its own target', async () => {
     await startPlaying();
     const at = [];
