@@ -471,6 +471,48 @@ describe('mpv player signals as video events', () => {
     assert.deepEqual(await take(), ['canplay', 'playing']);
   });
 
+  it('buffering at 100% is not a stall', async () => {
+    await startPlaying();
+    api.player.buffering(100);
+    assert.deepEqual(await take(), []);
+    assert.equal(video.readyState, 4);
+  });
+
+  it('repeated positions do not hide a stall', async () => {
+    await startPlaying();
+    now += 500;
+    api.player.positionUpdate(1000);
+    await take();
+    assert.ok(Math.abs(video.currentTime - 1.5) < 0.001, String(video.currentTime));
+    now += 400;
+    OWP.nativePlayer.checkStall();
+    assert.deepEqual(await take(), ['waiting']);
+    assert.equal(video.currentTime, 1);
+  });
+
+  it('a stale position does not end a seek', async () => {
+    await startPlaying();
+    api.player.seekTo(60000);
+    await take();
+    api.player.positionUpdate(1050);
+    assert.deepEqual((await take()).filter(type => type !== 'timeupdate'), []);
+    assert.equal(video.seeking, true);
+    assert.equal(video.currentTime, 60);
+    api.player.positionUpdate(60000);
+    assert.equal((await take())[0], 'seeked');
+    assert.equal(video.seeking, false);
+  });
+
+  it('seek timeout keeps the target', async () => {
+    await startPlaying();
+    video.currentTime = 30;
+    await take();
+    now += OWP.constants.NATIVE_SEEK_TIMEOUT_MS + 1;
+    OWP.nativePlayer.checkStall();
+    await take();
+    assert.ok(Math.abs(video.currentTime - 30) < 0.001, String(video.currentTime));
+  });
+
   it('timeupdate is throttled', async () => {
     await startPlaying();
     now += OWP.constants.NATIVE_TIMEUPDATE_MS;

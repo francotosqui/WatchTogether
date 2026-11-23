@@ -166,6 +166,7 @@
     NATIVE_TIMEUPDATE_MS: 250,    // Shortest gap between timeupdate events, as browsers fire them
     NATIVE_SEEK_TIMEOUT_MS: 5000, // A seek with no new position this long ends anyway
     NATIVE_SEEK_JUMP_SEC: 1.0,    // A position this far from the expected one is a seek
+    NATIVE_SEEK_TOLERANCE_SEC: 2.0, // A seek ends with a position this close to its target
     NATIVE_RATE_EPSILON: 0.0005,  // Smaller rate changes are not sent (the clients keep 0.001)
     // Time sync (hybrid min-delay + EMA)
     TIME_SYNC_MAX_SAMPLES: 8,    // Number of samples in circular buffer

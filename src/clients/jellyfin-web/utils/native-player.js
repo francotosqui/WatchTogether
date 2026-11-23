@@ -27,6 +27,7 @@
     stalled: false,     // playing without progress (buffering)
     position: 0,        // seconds, as of positionAt
     positionAt: 0,
+    reported: 0,        // the last position the client reported
     rate: 1,
     duration: NaN,
     src: '',
@@ -228,6 +229,7 @@
     model.duration = NaN;
     model.src = typeof url === 'string' ? url : String(url ?? '');
     model.position = Math.max(0, Number(options?.startMilliseconds) || 0) / 1000;
+    model.reported = model.position;
     model.positionAt = nowMs();
     model.lastTimeupdateAt = 0;
     // As a <video> given a new source: emptied, paused, then played again.
@@ -282,14 +284,20 @@
     const types = [];
     const wasSeeking = model.seeking;
     if (wasSeeking) {
+      // A position from before the seek, still on its way: not its end.
+      if (Math.abs(position - model.seekTarget) > constants().NATIVE_SEEK_TOLERANCE_SEC) return;
       model.seeking = false;
       types.push('seeked');
     } else if (model.loaded && !hook?.wrapped.seekTo
         && Math.abs(position - estimatedPosition()) > constants().NATIVE_SEEK_JUMP_SEC) {
       types.push('seeking', 'seeked');
     }
-    const advanced = Math.abs(position - model.position) > 0.0005;
+    const advanced = Math.abs(position - model.reported) > 0.0005;
+    // The same position again while playing: the clock keeps running, so a
+    // client stuck there still counts as buffering.
+    if (!advanced && model.loaded && !wasSeeking) return;
     model.position = position;
+    model.reported = position;
     model.positionAt = nowMs();
     emit(...types);
     if (!model.loaded) {
@@ -341,11 +349,19 @@
     emit('pause');
   };
 
-  const onBuffering = () => {
-    if (!model.loaded || model.paused || model.stalled || model.seeking) return;
-    rebase();
+  // Buffering stops playback where the client last reported it.
+  const stall = () => {
+    model.position = model.reported;
+    model.positionAt = nowMs();
     model.stalled = true;
     emit('waiting');
+  };
+
+  // Jellyfin Desktop also reports 100 % as the buffering ends: not a stall.
+  const onBuffering = (percent) => {
+    if (Number(percent) >= 100) return;
+    if (!model.loaded || model.paused || model.stalled || model.seeking) return;
+    stall();
   };
 
   const onFinished = () => {
@@ -391,7 +407,7 @@
     else if (name === 'paused') onPaused();
     else if (name === 'seeking') {
       if (!model.seeking) onCall('seekTo', [estimatedPosition() * 1000]);
-    } else if (name === 'buffering') onBuffering();
+    } else if (name === 'buffering') onBuffering(args[0]);
     else if (name === 'finished') onFinished();
     else if (name === 'stopped' || name === 'canceled') onStopped();
     else if (name === 'error') onError(args[0]);
@@ -407,15 +423,15 @@
     const now = nowMs();
     if (model.seeking && now - (model.seekStartedAt || 0) > constants().NATIVE_SEEK_TIMEOUT_MS) {
       model.seeking = false;
+      model.position = model.seekTarget;
+      model.reported = model.seekTarget;
       model.positionAt = now;
       emit('seeked');
       return;
     }
     if (!model.loaded || model.paused || model.seeking || model.stalled || !model.positionAt) return;
     if (now - model.positionAt <= constants().NATIVE_STALL_MS) return;
-    rebase();
-    model.stalled = true;
-    emit('waiting');
+    stall();
   };
 
   const WRAPPED = ['load', 'seekTo', 'setPlaybackRate'];
