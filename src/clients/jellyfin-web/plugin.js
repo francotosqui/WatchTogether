@@ -132,6 +132,7 @@
       load('utils/url.js'),
       load('utils/i18n.js'),
       load('utils/video.js'),
+      load('utils/native-player.js'),
       load('utils/misc.js'),
     ]);
     await Promise.all([

@@ -2,8 +2,10 @@
   const OWP = window.OpenWatchParty = window.OpenWatchParty || {};
   const utils = OWP.utils = OWP.utils || {};
 
+  // A desktop client that plays with mpv has no <video>: its player stands in.
   const getVideo = () => [...document.querySelectorAll('video')]
-    .find(video => !video.closest('.page.hide')) || null;
+    .find(video => !video.closest('.page.hide'))
+    || OWP.nativePlayer?.getVideo?.() || null;
 
   const isVideoReady = () => {
     const video = getVideo();

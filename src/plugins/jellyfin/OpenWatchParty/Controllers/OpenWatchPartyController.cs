@@ -44,6 +44,7 @@ public class OpenWatchPartyController : ControllerBase
         "utils/url.js",
         "utils/i18n.js",
         "utils/video.js",
+        "utils/native-player.js",
         "utils/misc.js",
         "utils/media.js",
         "utils/log.js",

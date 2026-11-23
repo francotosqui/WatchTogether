@@ -161,6 +161,12 @@
     INITIAL_SYNC_MAX_MS: 30000,   // Max time for initial sync before allowing HARD_SEEK
     INITIAL_SYNC_DRIFT_THRESHOLD: 0.5, // Drift threshold to exit initial sync early
     INITIAL_SYNC_MAX_DRIFT: 10,  // Max drift (seconds) before forcing HARD_SEEK during initial sync
+    // Desktop clients that play with mpv (utils/native-player.js)
+    NATIVE_STALL_MS: 800,         // Playing without a new position this long counts as buffering
+    NATIVE_TIMEUPDATE_MS: 250,    // Shortest gap between timeupdate events, as browsers fire them
+    NATIVE_SEEK_TIMEOUT_MS: 5000, // A seek with no new position this long ends anyway
+    NATIVE_SEEK_JUMP_SEC: 1.0,    // A position this far from the expected one is a seek
+    NATIVE_RATE_EPSILON: 0.0005,  // Smaller rate changes are not sent (the clients keep 0.001)
     // Time sync (hybrid min-delay + EMA)
     TIME_SYNC_MAX_SAMPLES: 8,    // Number of samples in circular buffer
     TIME_SYNC_EMA_ALPHA: 0.4     // EMA smoothing coefficient
