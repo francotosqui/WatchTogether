@@ -147,6 +147,33 @@ describe('a host on Jellium sends what a host in a browser sends', () => {
     assert.deepEqual(jellium, browser);
   });
 
+  // Jellyfin Desktop tells a pause half a second late while it buffers: the
+  // room gets it where the host asked for it, as from a browser.
+  it('host: a pause from the OSD is sent where it was asked', async () => {
+    const browser = await runBrowser([
+      ['timeupdate', { currentTime: 103 }, 3000],
+      ['pause', { paused: true, currentTime: 103.03 }, 30]
+    ]);
+    const jellium = await runJellium([
+      ['positionUpdate', [103000], 3000],
+      ['pause', [], 30],
+      ['paused', [], 480]
+    ]);
+    assert.deepEqual(browser, ['player_event pause 103.03', 'state_update paused 103.03']);
+    assert.deepEqual(jellium, browser);
+  });
+
+  // A paused <video> goes on loading and the room learns the pause once it
+  // can play; a paused mpv tells no such moment, so the pause ends the wait.
+  it('host: a pause during a buffering is sent to the room', async () => {
+    const jellium = await runJellium([
+      ['positionUpdate', [103000], 3000],
+      ['buffering', [20], 0],
+      ['pause', [], 200]
+    ]);
+    assert.deepEqual(jellium, ['player_event buffering 103', 'player_event pause 103', 'state_update paused 103']);
+  });
+
   it('host: a seek from the OSD is sent once', async () => {
     const browser = await runBrowser([
       ['seeking', { seeking: true, currentTime: 300 }, 3000],

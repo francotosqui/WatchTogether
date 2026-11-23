@@ -706,6 +706,138 @@ describe('mpv player signals as video events', () => {
     assert.equal(typeof original, 'function');
     assert.equal(original.__owpOriginal, undefined);
   });
+
+  // Seen on the real clients (owp-pr/dev-tools/jellium/prueba-20261123): Jellium
+  // tells nothing of a pause asked while it loads, and Jellyfin Desktop tells it
+  // half a second late while it buffers. The call itself is what counts.
+  it('a pause from the player controls while loading holds, as Jellium tells none', async () => {
+    load();
+    api.player.paused();
+    assert.deepEqual(await take(), ['play']);
+    api.player.updateDuration(237936);
+    api.player.pause();
+    assert.deepEqual(await take(), ['pause']);
+    assert.equal(video.paused, true);
+    api.player.positionUpdate(0);
+    assert.deepEqual((await take()).filter(type => type !== 'timeupdate'), ['loadeddata', 'canplay']);
+    assert.equal(video.paused, true);
+  });
+
+  it('a pause from the player controls holds at once, before the client tells it', async () => {
+    await startPlaying();
+    now += 25;
+    api.player.pause();
+    assert.deepEqual(await take(), ['pause']);
+    assert.equal(video.paused, true);
+    const at = video.currentTime;
+    assert.ok(Math.abs(at - 1.025) < 0.001, String(at));
+    now += 480;
+    api.player.paused();
+    assert.deepEqual(await take(), []);
+    assert.equal(video.currentTime, at);
+  });
+
+  it('a play from the player controls fires play once, and playing when the client confirms', async () => {
+    await startPlaying();
+    api.player.pause();
+    api.player.paused();
+    await take();
+    api.player.play();
+    assert.deepEqual(await take(), ['play']);
+    api.player.playing();
+    assert.deepEqual(await take(), ['playing']);
+  });
+
+  it("OWP's own pause and play reach the player once and fire once", async () => {
+    await startPlaying();
+    video.pause();
+    assert.deepEqual(await take(), ['pause']);
+    video.play();
+    assert.deepEqual(await take(), ['play']);
+    assert.deepEqual(calls('pause'), [[]]);
+    assert.deepEqual(calls('play'), [[]]);
+  });
+
+  it('a pause while buffering ends the buffering, so the room sees a pause', async () => {
+    await startPlaying();
+    api.player.buffering(20);
+    assert.deepEqual(await take(), ['waiting']);
+    api.player.pause();
+    assert.deepEqual(await take(), ['canplay', 'pause']);
+    assert.equal(video.readyState, 4);
+    assert.equal(video.paused, true);
+    api.player.buffering(100);
+    api.player.paused();
+    assert.deepEqual(await take(), []);
+  });
+
+  it('a stall inferred without the buffering signal also ends with a pause', async () => {
+    await startPlaying();
+    now += 900;
+    OWP.nativePlayer.checkStall();
+    assert.deepEqual(await take(), ['waiting']);
+    api.player.paused();
+    assert.deepEqual(await take(), ['canplay', 'pause']);
+    now += 5000;
+    OWP.nativePlayer.checkStall();
+    assert.deepEqual(await take(), []);
+  });
+
+  // Jellium tells the target position first and the seeking signal right after.
+  it("Jellium's seeking signal after its seek already ended is that same seek", async () => {
+    await startPlaying();
+    now += 100;
+    api.player.seekTo(6271);
+    now += 2;
+    api.player.positionUpdate(6271);
+    now += 1;
+    api.player.seeking();
+    now += 100;
+    api.player.positionUpdate(6291);
+    assert.deepEqual((await take()).filter(type => type !== 'timeupdate'), ['seeking', 'seeked']);
+    assert.equal(video.seeking, false);
+  });
+
+  it('a seeking signal well after the last seek is a seek of its own', async () => {
+    await startPlaying();
+    now += 50;
+    api.player.positionUpdate(90000);
+    now += 1;
+    api.player.seeking();
+    now += 50;
+    api.player.positionUpdate(90050);
+    assert.deepEqual((await take()).filter(type => type !== 'timeupdate'), ['seeking', 'seeked']);
+    assert.ok(Math.abs(video.currentTime - 90.05) < 0.01, String(video.currentTime));
+  });
+
+  it('a play after the end is no longer ended once the client plays', async () => {
+    await startPlaying();
+    api.player.finished();
+    await take();
+    assert.equal(video.ended, true);
+    api.player.play();
+    api.player.playing();
+    assert.deepEqual(await take(), ['play', 'playing']);
+    assert.equal(video.ended, false);
+  });
+
+  it('buffered reads the ranges Jellyfin Desktop reports by signal', async () => {
+    await startPlaying();
+    api.player.bufferedRangesUpdated([]);
+    assert.equal(video.buffered.length, 0);
+    api.player.bufferedRangesUpdated([{ end: 2379163333, start: 0 }]);
+    assert.equal(video.buffered.length, 1);
+    assert.equal(video.buffered.start(0), 0);
+    assert.ok(Math.abs(video.buffered.end(0) - 237.9163333) < 1e-6, String(video.buffered.end(0)));
+    globalThis._bufferedRanges = [{ start: 0, end: 300000000 }];
+    try {
+      assert.equal(video.buffered.end(0), 30);
+    } finally {
+      delete globalThis._bufferedRanges;
+    }
+    load('https://media/stream?n=2');
+    assert.equal(video.buffered.length, 0);
+  });
 });
 
 describe('an mpv player whose calls cannot be wrapped', () => {

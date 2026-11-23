@@ -2,7 +2,7 @@
 // Jellyfin Desktop), for the tests of utils/native-player.js.
 
 const SIGNALS = ['playing', 'paused', 'seeking', 'positionUpdate', 'updateDuration',
-  'finished', 'stopped', 'canceled', 'error', 'buffering'];
+  'finished', 'stopped', 'canceled', 'error', 'buffering', 'bufferedRangesUpdated'];
 const METHODS = ['load', 'seekTo', 'play', 'pause', 'setPlaybackRate', 'stop'];
 
 // A Qt-style signal as window.api.player exposes them: callable to emit.

@@ -7,7 +7,7 @@
   const OWP = window.OpenWatchParty = window.OpenWatchParty || {};
 
   const SIGNALS = ['playing', 'paused', 'seeking', 'positionUpdate', 'updateDuration',
-    'finished', 'stopped', 'canceled', 'error', 'buffering'];
+    'finished', 'stopped', 'canceled', 'error', 'buffering', 'bufferedRangesUpdated'];
   // Marks a player this module already listens to, so that a second load of
   // the module (the loader runs again) takes over instead of listening twice.
   const HOOK = '__owpNativePlayer';
@@ -24,6 +24,7 @@
     seeking: false,
     seekTarget: 0,
     seekStartedAt: 0,
+    seekEndedAt: 0,
     stalled: false,     // playing without progress (buffering)
     position: 0,        // seconds, as of positionAt
     positionAt: 0,
@@ -32,6 +33,7 @@
     duration: NaN,
     src: '',
     error: null,
+    ranges: null,       // loaded ranges the client reported by signal (ticks)
     hasMedia: false,    // an item was loaded and not stopped
     seenLoad: false,    // this module saw a load or a stop: later items come with a load
     awaitingPlay: false, // loaded paused: the first playing is a play
@@ -132,10 +134,10 @@
       this._emit('ratechange');
     }
 
-    // Jellium keeps the loaded ranges in ticks (100 ns); Jellyfin Desktop
-    // gives none, and then nothing counts as loaded.
+    // The loaded ranges, in ticks (100 ns): Jellium keeps them in
+    // window._bufferedRanges, Jellyfin Desktop reports them by signal.
     get buffered() {
-      const ranges = Array.isArray(window._bufferedRanges) ? window._bufferedRanges : [];
+      const ranges = Array.isArray(window._bufferedRanges) ? window._bufferedRanges : (model.ranges || []);
       return timeRanges(ranges
         .filter(range => Number.isFinite(range?.start) && Number.isFinite(range?.end))
         .map(range => ({ start: range.start / 1e7, end: range.end / 1e7 })));
@@ -143,24 +145,16 @@
 
     closest(selector) { return this.container.closest(selector); }
 
+    // The wrapped call applies it again, which then changes nothing.
     play() {
+      applyPlay(this);
       callPlayer('play');
-      if (model.paused) {
-        rebase();
-        model.paused = false;
-        model.waitingPlaying = true;
-        this._emit('play');
-      }
       return Promise.resolve();
     }
 
     pause() {
+      applyPause(this);
       callPlayer('pause');
-      if (!model.paused) {
-        rebase();
-        model.paused = true;
-        this._emit('pause');
-      }
     }
 
     _beginSeek(target) {
@@ -196,9 +190,36 @@
 
   // The video OWP sees now, if any; signals update the model either way.
   const currentVideo = () => getVideo();
-  const emit = (...types) => {
-    const video = currentVideo();
+  const emitTo = (video, types) => {
     if (video) types.forEach(type => video._emit(type));
+  };
+  const emit = (...types) => emitTo(currentVideo(), types);
+
+  // A pause or a play asked of the player, by OWP or by Jellyfin's controls,
+  // holds at once: the clients tell it late (Jellyfin Desktop while it
+  // buffers) or not at all (Jellium while it loads).
+  const applyPause = (video = currentVideo()) => {
+    if (model.paused) return;
+    rebase();
+    model.paused = true;
+    model.waitingPlaying = false;
+    const types = [];
+    // A paused <video> goes on loading and then can play; a paused mpv tells
+    // no such moment, so the pause ends the wait.
+    if (model.stalled) {
+      model.stalled = false;
+      types.push('canplay');
+    }
+    types.push('pause');
+    emitTo(video, types);
+  };
+
+  const applyPlay = (video = currentVideo()) => {
+    if (!model.paused) return;
+    rebase();
+    model.paused = false;
+    model.waitingPlaying = true;
+    emitTo(video, ['play']);
   };
 
   // Ends loading: the item plays, or reported where it is (then it stays
@@ -228,6 +249,7 @@
     model.seeking = false;
     model.stalled = false;
     model.error = null;
+    model.ranges = null;
     model.duration = NaN;
     model.src = typeof url === 'string' ? url : String(url ?? '');
     model.position = Math.max(0, Number(options?.startMilliseconds) || 0) / 1000;
@@ -277,6 +299,8 @@
       if (Number.isFinite(target) && video) video._beginSeek(target);
       else if (Number.isFinite(target)) Object.assign(model, { seeking: true, seekTarget: target, seekStartedAt: nowMs() });
     } else if (name === 'setPlaybackRate') onRateCall(args);
+    else if (name === 'pause' && model.hasMedia) applyPause();
+    else if (name === 'play' && model.hasMedia) applyPlay();
   };
 
   // mpv reports the time of the frame on screen, a step of one frame, and the
@@ -309,6 +333,7 @@
       // A position from before the seek, still on its way: not its end.
       if (Math.abs(position - model.seekTarget) > constants().NATIVE_SEEK_TOLERANCE_SEC) return;
       model.seeking = false;
+      model.seekEndedAt = nowMs();
       types.push('seeked');
     } else if (model.loaded && !hook?.wrapped.seekTo
         && Math.abs(position - estimatedPosition()) > constants().NATIVE_SEEK_JUMP_SEC) {
@@ -352,6 +377,8 @@
       return;
     }
     const types = [];
+    // Also after a play that already set it playing (a play call).
+    model.ended = false;
     if (model.stalled) {
       model.stalled = false;
       model.positionAt = nowMs();
@@ -364,11 +391,8 @@
 
   const onPaused = () => {
     // Jellium tells "paused" as it starts loading an item: not a pause.
-    if (!model.loaded || model.paused) return;
-    rebase();
-    model.paused = true;
-    model.waitingPlaying = false;
-    emit('pause');
+    if (!model.loaded) return;
+    applyPause();
   };
 
   // Buffering stops playback where the client last reported it.
@@ -410,6 +434,7 @@
     model.seenLoad = true;
     model.seeking = false;
     model.stalled = false;
+    model.ranges = null;
     model.waitingPlaying = false;
     if (!model.paused) {
       model.paused = true;
@@ -429,8 +454,14 @@
     else if (name === 'playing') onPlaying();
     else if (name === 'paused') onPaused();
     else if (name === 'seeking') {
-      if (!model.seeking) onCall('seekTo', [estimatedPosition() * 1000]);
+      // Jellium tells the target position first and then seeking: a seeking
+      // signal right after a seek ended is that same seek.
+      const echo = nowMs() - model.seekEndedAt < constants().NATIVE_SEEK_ECHO_MS;
+      if (!model.seeking && !echo) onCall('seekTo', [estimatedPosition() * 1000]);
     } else if (name === 'buffering') onBuffering(args[0]);
+    else if (name === 'bufferedRangesUpdated') {
+      if (Array.isArray(args[0])) model.ranges = args[0];
+    }
     else if (name === 'finished') onFinished();
     else if (name === 'stopped' || name === 'canceled') onStopped();
     else if (name === 'error') onError(args[0]);
@@ -450,6 +481,7 @@
         // Ends at its target; still buffering if it was (the next position
         // that advances ends that).
         model.seeking = false;
+        model.seekEndedAt = now;
         model.position = model.seekTarget;
         model.reported = model.seekTarget;
         model.positionAt = now;
@@ -466,7 +498,7 @@
     stall();
   };
 
-  const WRAPPED = ['load', 'seekTo', 'setPlaybackRate'];
+  const WRAPPED = ['load', 'seekTo', 'setPlaybackRate', 'play', 'pause'];
   // A player that cannot carry the mark (frozen) is remembered here.
   const hooks = new WeakMap();
   let hook = null;
