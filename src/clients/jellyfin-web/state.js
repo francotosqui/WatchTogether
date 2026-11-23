@@ -168,6 +168,8 @@
     NATIVE_SEEK_JUMP_SEC: 1.0,    // A position this far from the expected one is a seek
     NATIVE_SEEK_TOLERANCE_SEC: 2.0, // A seek ends with a position this close to its target
     NATIVE_RATE_EPSILON: 0.0005,  // Smaller rate changes are not sent (the clients keep 0.001)
+    NATIVE_SMOOTH_GAIN: 0.1,      // Share of each report's difference taken while playing steadily
+    NATIVE_SMOOTH_MAX_SEC: 0.25,  // A report this far from the estimate is taken at once
     // Time sync (hybrid min-delay + EMA)
     TIME_SYNC_MAX_SAMPLES: 8,    // Number of samples in circular buffer
     TIME_SYNC_EMA_ALPHA: 0.4     // EMA smoothing coefficient

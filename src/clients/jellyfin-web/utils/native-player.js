@@ -273,6 +273,21 @@
     } else if (name === 'setPlaybackRate') onRateCall(args);
   };
 
+  // mpv reports the time of the frame on screen, a step of one frame, and the
+  // report reaches the page a few ms late: taken as is, the position jumps by
+  // tens of ms and OWP keeps correcting the speed. While playing steadily each
+  // report moves the estimate a share of the way (NATIVE_SMOOTH_GAIN); after
+  // a seek, a stall, a pause or a far report, the report is taken as is.
+  const smoothedPosition = (position, wasSeeking) => {
+    const steady = model.loaded && !model.paused && !model.stalled && !wasSeeking && model.positionAt
+      && nowMs() - model.positionAt < constants().NATIVE_STALL_MS;
+    if (!steady) return position;
+    const estimate = estimatedPosition();
+    const difference = position - estimate;
+    if (Math.abs(difference) > constants().NATIVE_SMOOTH_MAX_SEC) return position;
+    return estimate + difference * constants().NATIVE_SMOOTH_GAIN;
+  };
+
   const onPosition = (ms) => {
     const position = Number(ms) / 1000;
     if (!Number.isFinite(position)) return;
@@ -296,7 +311,7 @@
     // The same position again while playing: the clock keeps running, so a
     // client stuck there still counts as buffering.
     if (!advanced && model.loaded && !wasSeeking) return;
-    model.position = position;
+    model.position = smoothedPosition(position, wasSeeking);
     model.reported = position;
     model.positionAt = nowMs();
     emit(...types);

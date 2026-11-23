@@ -513,6 +513,58 @@ describe('mpv player signals as video events', () => {
     assert.ok(Math.abs(video.currentTime - 30) < 0.001, String(video.currentTime));
   });
 
+  // mpv reports the shown frame's time: steps of one frame (24 fps here),
+  // arriving every 100 ms as Jellyfin Desktop sends them, a few ms late or
+  // early. What OWP reads must not jump with each report.
+  const playFrameReports = async (reportEveryMs, seconds) => {
+    await startPlaying();
+    const startAt = now;
+    const frame = 1 / 24;
+    const errors = [];
+    const lateness = [0, 7, 3, 9, 1, 5];
+    let nextReport = startAt + reportEveryMs;
+    let index = 0;
+    for (let t = startAt; t <= startAt + seconds * 1000; t += 10) {
+      now = t;
+      if (t >= nextReport) {
+        const shownAt = nextReport - lateness[index++ % lateness.length];
+        const truePosition = 1 + (shownAt - startAt) / 1000;
+        api.player.positionUpdate(Math.floor(truePosition / frame) * frame * 1000);
+        nextReport += reportEveryMs;
+      }
+      if (t - startAt > 3000) errors.push(video.currentTime - (1 + (t - startAt) / 1000));
+    }
+    return Math.max(...errors) - Math.min(...errors);
+  };
+
+  it('frame-stepped reports every 100 ms do not make the position jitter', async () => {
+    const spread = await playFrameReports(100, 10);
+    assert.ok(spread < 0.015, `spread ${spread.toFixed(4)} s`);
+  });
+
+  // Jellium reported every ~47 ms on this 24 fps video (measured 22/11).
+  it('frame-stepped reports every 47 ms do not make the position jitter', async () => {
+    const spread = await playFrameReports(47, 10);
+    assert.ok(spread < 0.015, `spread ${spread.toFixed(4)} s`);
+  });
+
+  it('a report far from the estimate is taken at once', async () => {
+    await startPlaying();
+    now += 100;
+    api.player.positionUpdate(1100);
+    now += 100;
+    api.player.positionUpdate(1700);
+    assert.ok(Math.abs(video.currentTime - 1.7) < 0.001, String(video.currentTime));
+  });
+
+  it('the first report after a seek is taken at once', async () => {
+    await startPlaying();
+    api.player.seekTo(60000);
+    now += 50;
+    api.player.positionUpdate(60020);
+    assert.ok(Math.abs(video.currentTime - 60.02) < 0.001, String(video.currentTime));
+  });
+
   it('timeupdate is throttled', async () => {
     await startPlaying();
     now += OWP.constants.NATIVE_TIMEUPDATE_MS;
