@@ -553,6 +553,69 @@ describe('mpv player signals as video events', () => {
     assert.equal(video.seeking, false);
   });
 
+  // Seen on Jellium: a seek of half a second back, with the position from
+  // before it told 1 ms after the call and the target 7 ms later.
+  it('a position from before a short seek does not end it', async () => {
+    await startPlaying();
+    const at = [];
+    video.addEventListener('seeked', () => at.push(video.currentTime));
+    now += 100;
+    api.player.positionUpdate(1100);
+    await take();
+    api.player.seekTo(600);
+    now += 1;
+    api.player.positionUpdate(1100);
+    await flush();
+    now += 7;
+    api.player.positionUpdate(600);
+    await flush();
+    now += 1;
+    api.player.seeking();
+    assert.deepEqual((await take()).filter(type => type !== 'timeupdate'), ['seeking', 'seeked']);
+    assert.deepEqual(at, [0.6]);
+  });
+
+  it('a short seek while paused ends at its target, not at the position before', async () => {
+    await startPlaying();
+    api.player.pause();
+    api.player.paused();
+    await take();
+    const at = [];
+    video.addEventListener('seeked', () => at.push(video.currentTime));
+    video.currentTime = 2.5;
+    api.player.positionUpdate(1000);
+    await flush();
+    api.player.positionUpdate(2500);
+    assert.deepEqual((await take()).filter(type => type !== 'timeupdate'), ['seeking', 'seeked']);
+    assert.deepEqual(at, [2.5]);
+  });
+
+  it('a second seek before the first ends waits for its own target', async () => {
+    await startPlaying();
+    const at = [];
+    video.addEventListener('seeked', () => at.push(video.currentTime));
+    api.player.seekTo(50000);
+    api.player.seekTo(52000);
+    api.player.positionUpdate(50000);
+    await flush();
+    api.player.positionUpdate(52000);
+    await take();
+    assert.deepEqual(at, [52]);
+  });
+
+  // Codex's case: a seek told only by the seeking signal (a control outside
+  // the page) has no known target; the next position is where it went.
+  it('a seek told only by its signal ends at the next position, however far', async () => {
+    await startPlaying();
+    now += 50;
+    api.player.seeking();
+    now += 50;
+    api.player.positionUpdate(90000);
+    assert.deepEqual((await take()).filter(type => type !== 'timeupdate'), ['seeking', 'seeked']);
+    assert.equal(video.currentTime, 90);
+    assert.equal(video.seeking, false);
+  });
+
   it('seek timeout keeps the target', async () => {
     await startPlaying();
     video.currentTime = 30;

@@ -23,6 +23,7 @@
     ended: false,
     seeking: false,
     seekTarget: 0,
+    seekFrom: 0,        // where playback was when the seek started
     seekStartedAt: 0,
     seekEndedAt: 0,
     stalled: false,     // playing without progress (buffering)
@@ -71,6 +72,17 @@
       position += elapsed / 1000 * model.rate;
     }
     return Number.isFinite(model.duration) ? Math.min(position, model.duration) : position;
+  };
+
+  // A seek to target, from where playback is. The same seek again (OWP's
+  // setter, then the wrapped call) keeps where it started; a new target
+  // while seeking starts from the previous one.
+  const startSeek = (target) => {
+    if (!model.seeking) model.seekFrom = estimatedPosition();
+    else if (target !== model.seekTarget) model.seekFrom = model.seekTarget;
+    model.seeking = true;
+    model.seekTarget = target;
+    model.seekStartedAt = nowMs();
   };
 
   // Starts counting from the current estimate (before a change of state or
@@ -159,9 +171,7 @@
 
     _beginSeek(target) {
       const wasSeeking = model.seeking;
-      model.seeking = true;
-      model.seekTarget = target;
-      model.seekStartedAt = nowMs();
+      startSeek(target);
       if (!wasSeeking) this._emit('seeking');
     }
 
@@ -297,7 +307,7 @@
       const target = Number(args[0]) / 1000;
       const video = currentVideo();
       if (Number.isFinite(target) && video) video._beginSeek(target);
-      else if (Number.isFinite(target)) Object.assign(model, { seeking: true, seekTarget: target, seekStartedAt: nowMs() });
+      else if (Number.isFinite(target)) startSeek(target);
     } else if (name === 'setPlaybackRate') onRateCall(args);
     else if (name === 'pause' && model.hasMedia) applyPause();
     else if (name === 'play' && model.hasMedia) applyPlay();
@@ -330,8 +340,14 @@
     const types = [];
     const wasSeeking = model.seeking;
     if (wasSeeking) {
-      // A position from before the seek, still on its way: not its end.
-      if (Math.abs(position - model.seekTarget) > constants().NATIVE_SEEK_TOLERANCE_SEC) return;
+      // A position from before the seek, still on its way, is not its end:
+      // the clients tell the target first (Jellium may tell the position
+      // before it 1 ms after the call). A seek told only by the seeking
+      // signal has no known target: the next position is where it went.
+      const toTarget = Math.abs(position - model.seekTarget);
+      const knownTarget = model.seekTarget !== model.seekFrom;
+      if (knownTarget && (toTarget > constants().NATIVE_SEEK_TOLERANCE_SEC
+          || Math.abs(position - model.seekFrom) < toTarget)) return;
       model.seeking = false;
       model.seekEndedAt = nowMs();
       types.push('seeked');
