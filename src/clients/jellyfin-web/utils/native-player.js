@@ -33,6 +33,7 @@
     src: '',
     error: null,
     hasMedia: false,    // an item was loaded and not stopped
+    seenLoad: false,    // this module saw a load or a stop: later items come with a load
     awaitingPlay: false, // loaded paused: the first playing is a play
     waitingPlaying: false, // a play waits for the client to confirm it
     lastTimeupdateAt: 0
@@ -222,6 +223,7 @@
     const autoplay = Boolean(options?.autoplay);
     model.loaded = false;
     model.hasMedia = true;
+    model.seenLoad = true;
     model.ended = false;
     model.seeking = false;
     model.stalled = false;
@@ -241,15 +243,19 @@
     emit(...types);
   };
 
-  // Whether an item is loaded. Without the load wrapper (a frozen player),
-  // the first signal of an item is its load.
+  // Whether an item is loaded. Its first signal counts as its load when this
+  // module could not have seen the load: the player is frozen (no wrapper),
+  // or the item started before this module found window.api or before it
+  // was loaded again. A position only comes while the item plays (or seeks),
+  // so an item taken from one plays. After a stop seen here, the next item
+  // comes with a load.
   let loadCount = 0;
   const ensureMedia = () => {
     if (model.hasMedia) return true;
-    if (hook?.wrapped.load) return false;
+    if (hook?.wrapped.load && model.seenLoad) return false;
     loadCount++;
-    Object.assign(model, { hasMedia: true, loaded: false, ended: false, src: `mpv:${loadCount}` });
-    return true;
+    Object.assign(model, { hasMedia: true, loaded: false, ended: false, src: `mpv:${loadCount}`, awaitingPlay: true });
+    return 'adopted';
   };
 
   const onRateCall = (args) => {
@@ -291,7 +297,8 @@
   const onPosition = (ms) => {
     const position = Number(ms) / 1000;
     if (!Number.isFinite(position)) return;
-    if (!ensureMedia()) {
+    const media = ensureMedia();
+    if (!media) {
       model.position = position;
       model.positionAt = nowMs();
       return;
@@ -316,7 +323,7 @@
     model.positionAt = nowMs();
     emit(...types);
     if (!model.loaded) {
-      markLoaded(false);
+      markLoaded(media === 'adopted');
     } else if (model.stalled && advanced) {
       model.stalled = false;
       emit('canplay', 'playing');
@@ -400,6 +407,7 @@
     const types = [];
     model.loaded = false;
     model.hasMedia = false;
+    model.seenLoad = true;
     model.seeking = false;
     model.stalled = false;
     model.waitingPlaying = false;
@@ -436,12 +444,21 @@
   // advancing (Jellium does not tell when it buffers).
   const checkStall = () => {
     const now = nowMs();
-    if (model.seeking && now - (model.seekStartedAt || 0) > constants().NATIVE_SEEK_TIMEOUT_MS) {
-      model.seeking = false;
-      model.position = model.seekTarget;
-      model.reported = model.seekTarget;
-      model.positionAt = now;
-      emit('seeked');
+    if (model.seeking) {
+      const seekingFor = now - (model.seekStartedAt || 0);
+      if (seekingFor > constants().NATIVE_SEEK_TIMEOUT_MS) {
+        // Ends at its target; still buffering if it was (the next position
+        // that advances ends that).
+        model.seeking = false;
+        model.position = model.seekTarget;
+        model.reported = model.seekTarget;
+        model.positionAt = now;
+        emit('seeked');
+      } else if (seekingFor > constants().NATIVE_STALL_MS && model.loaded && !model.paused && !model.stalled) {
+        // A slow seek (a converted stream) waits for data, as a <video> does.
+        model.stalled = true;
+        emit('waiting');
+      }
       return;
     }
     if (!model.loaded || model.paused || model.seeking || model.stalled || !model.positionAt) return;

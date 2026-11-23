@@ -421,6 +421,56 @@ describe('mpv player signals as video events', () => {
     assert.deepEqual((await take()).filter(type => type !== 'timeupdate'), ['seeking', 'seeked']);
   });
 
+  it('a slow seek shows as buffering, as a <video> waiting for data', async () => {
+    await startPlaying();
+    api.player.seekTo(60000);
+    api.player.seeking();
+    await take();
+    now += OWP.constants.NATIVE_STALL_MS + 1;
+    OWP.nativePlayer.checkStall();
+    assert.deepEqual(await take(), ['waiting']);
+    assert.equal(video.readyState, 2);
+    now += 2000;
+    api.player.positionUpdate(60000);
+    assert.deepEqual((await take()).filter(type => type !== 'timeupdate'), ['seeked', 'canplay', 'playing']);
+    assert.equal(video.readyState, 4);
+  });
+
+  it('a module loaded again during playback takes the item that plays', async () => {
+    await startPlaying();
+    delete require.cache[require.resolve('../utils/native-player.js')];
+    require('../utils/native-player.js');
+    const again = OWP.nativePlayer.getVideo();
+    const events = [];
+    ['play', 'playing'].forEach(type => again.addEventListener(type, () => events.push(type)));
+    now += 50;
+    api.player.positionUpdate(1050);
+    now += 50;
+    api.player.positionUpdate(1100);
+    await take();
+    assert.equal(again.readyState, 4);
+    assert.equal(again.paused, false);
+    assert.deepEqual(events, ['play', 'playing']);
+  });
+
+  it('an item that started before OWP found window.api is taken when it plays', async () => {
+    const late = fakeApi();
+    globalThis.api = undefined;
+    OWP.nativePlayer.reset();
+    late.player.load('https://media/early', { startMilliseconds: 0, autoplay: true }, { type: 'video' }, 1, 1, 0, null, null, () => {});
+    late.player.playing();
+    globalThis.api = late;
+    const found = OWP.nativePlayer.getVideo();
+    now += 50;
+    late.player.positionUpdate(3000);
+    await take();
+    assert.equal(found.readyState, 4);
+    assert.equal(found.paused, false);
+    late.player.canceled();
+    late.player.positionUpdate(3100);
+    assert.equal(found.readyState, 0, 'a stray position after a stop does not revive it');
+  });
+
   it('seek timeout', async () => {
     await startPlaying();
     video.currentTime = 30;
