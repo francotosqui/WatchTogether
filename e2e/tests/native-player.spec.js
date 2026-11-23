@@ -147,7 +147,8 @@ test('Jellium guest corrects drift by speed, and the sync adjustment moves it', 
   expect((await jellium.evaluate(J.readRecorder)).rateChanges).toBeGreaterThan(ratesBefore);
 
   // The sync adjustment: one step of 0.5 s toward the host. It moves only
-  // within what the client reports loaded: Jellyfin Desktop reports nothing.
+  // within what the client reports loaded (Jellium and Jellyfin Desktop 2.1
+  // both report it; a client that does not leaves it unavailable).
   const reportsLoaded = await jellium.evaluate(() => window.OpenWatchParty.utils.getVideo().buffered.length > 0);
   if (!reportsLoaded) {
     expect(await jellium.evaluate(() => window.OpenWatchParty.playback.nudgeState().kind)).not.toBe('behind');
