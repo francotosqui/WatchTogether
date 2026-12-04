@@ -5,6 +5,8 @@
   const t = OWP.i18n.t;
   const utils = OWP.utils;
 
+  const { MEMBER_IDS_MAX } = OWP.constants;
+
   const connected = () => state.ws?.readyState === 1 && state.connectionPhase === 'authenticated';
 
   const send = (type, payload = {}, roomOverride = null) => {
@@ -131,7 +133,10 @@
       || 'Anonymous';
     const payload = { user_name: userName };
     if (inviteTicket) payload.invite_ticket = inviteTicket;
-    if (state.previousClientId) payload.previous_client_id = state.previousClientId;
+    // Until the room answers, this connection may or may not be in it.
+    const previousIds = state.memberIds.filter(memberId => memberId !== state.clientId);
+    if (previousIds.length) payload.previous_client_ids = previousIds;
+    state.memberIds = [...previousIds, state.clientId].slice(-MEMBER_IDS_MAX);
     state.joinTarget = id;
     send('join_room', payload, id);
   };

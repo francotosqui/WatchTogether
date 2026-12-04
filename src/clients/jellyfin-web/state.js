@@ -146,6 +146,7 @@
     PARTICIPANT_STATUS_HOLD_MS: 1000, // A status must hold this long before it is sent to the room
     RECONNECT_BASE_MS: 1000,      // Base reconnect delay (1s)
     RECONNECT_MAX_MS: 30000,      // Max reconnect delay (30s)
+    MEMBER_IDS_MAX: 8,            // Connections a rejoin may ask the server to replace (the server takes no more)
     AUTH_RETRY_BASE_MS: 5000,     // First retry delay after a blocked authentication (5s)
     AUTH_RETRY_MAX_MS: 300000,    // Max retry delay after a blocked authentication (5min)
     AUTH_TOAST_SUPPRESS_MS: 30000, // Do not repeat the same auth error toast (30s)
@@ -303,7 +304,7 @@
     serverFeatures: [],
     desiredRoomId: '',
     rejoinPending: false,
-    previousClientId: '',        // This client's id in the room it lost, for the rejoin to replace it
+    memberIds: [],               // The ids this client may still be in its room under, for a rejoin to replace them
     rejectedRejoinRoomIds: [],
     roomRejoinTimer: null,
     serverOffsetMs: 0,

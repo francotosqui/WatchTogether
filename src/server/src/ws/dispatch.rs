@@ -5,7 +5,7 @@ use super::handlers::{
     handle_participant_tracks, handle_ping, handle_playback, handle_queue,
     handle_queue_suggestions, handle_readiness, handle_ready, handle_remove_participant,
     handle_set_room_administrator, handle_set_room_permissions, handle_start_now, handle_unknown,
-    replace_previous_connection,
+    replace_previous_connections,
 };
 use crate::auth::JwtConfig;
 use crate::messaging::{send_room_list, send_to_client};
@@ -342,7 +342,7 @@ pub(super) async fn client_msg(
         ClientMessageType::ListRooms => handle_list_rooms(client_id, state).await,
         ClientMessageType::CreateRoom => handle_create_room(client_id, &parsed, state).await,
         ClientMessageType::JoinRoom => {
-            replace_previous_connection(client_id, &parsed, state, tasks).await;
+            replace_previous_connections(client_id, &parsed, state, jwt_config, tasks).await;
             handle_join_room(client_id, &parsed, state, jwt_config).await
         }
         ClientMessageType::Ready => handle_ready(client_id, &parsed, state).await,
@@ -1015,7 +1015,7 @@ mod tests {
         }
         let join = serde_json::json!({
             "type": "join_room", "room": "room-1",
-            "payload": { "previous_client_id": "old" }, "ts": 0
+            "payload": { "previous_client_ids": ["old"] }, "ts": 0
         });
 
         let ended = client_msg(

@@ -137,7 +137,7 @@ Join an existing room.
 }
 ```
 
-A client that lost its connection adds `payload.previous_client_id`, its id in the room until then. If that connection is still in the room and both were authenticated as the same Jellyfin user, the server takes it out first as if it had just dropped, and closes it: the user isn't in the room twice and a host keeps its role. Any other value is ignored.
+A client that lost its connection adds `payload.previous_client_ids`, up to 8 ids: the last one the room confirmed and those of later rejoins that were lost before the room answered. The server takes out first, as if it had just dropped, each of those connections that is still in the room, when both were authenticated as the same Jellyfin user, and closes it: the user isn't in the room twice and a host keeps its role. Any other id is ignored, and a join refused for its invite ticket replaces nothing.
 
 **Response:** `room_state`
 

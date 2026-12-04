@@ -398,21 +398,26 @@ pub(crate) async fn handle_disconnect_if(
 }
 
 /// Like [`handle_disconnect_if`], for a connection its own client replaced.
-/// The disconnect request tells the connection's task why it was removed.
+/// Once it is removed, the disconnect request tells its task why; until then
+/// the kept sender hides the removal from the task.
 pub(crate) async fn handle_replaced_if(
     client_id: &str,
     state: &SharedState,
     tasks: &AppTasks,
     is_replaced: impl FnOnce(&Client) -> bool,
 ) -> bool {
-    handle_disconnect_if(client_id, state, tasks, |client| {
-        let replaced = is_replaced(client);
-        if replaced {
-            client.sender.request_disconnect();
-        }
-        replaced
+    let mut sender = None;
+    let removed = handle_disconnect_if(client_id, state, tasks, |client| {
+        sender = Some(client.sender.clone());
+        is_replaced(client)
     })
-    .await
+    .await;
+    if removed {
+        if let Some(sender) = sender {
+            sender.request_disconnect();
+        }
+    }
+    removed
 }
 
 #[cfg(test)]
@@ -421,6 +426,36 @@ mod tests {
     use crate::tasks::AppTasks;
     use crate::test_helpers;
     use crate::types::PendingPlay;
+
+    #[tokio::test]
+    async fn a_replacement_waits_for_a_room_being_saved_without_closing_the_connection() {
+        let state = test_helpers::create_state();
+        let (sender, _rx, disconnect) = ClientSender::channel(10);
+        {
+            let mut locked = state.write().await;
+            let crate::types::ServerState { clients, rooms, .. } = &mut *locked;
+            test_helpers::setup_room_with_host(clients, rooms, "host-1");
+            clients.get_mut("host-1").unwrap().sender = sender;
+            rooms.get_mut("room-1").unwrap().saving = Some(crate::types::SaveReservation {
+                generation: 1,
+                captured_at_ms: 0,
+                play_state: crate::types::PlayState::Paused,
+                pending_play: None,
+                countdown: None,
+                countdown_pending: false,
+                deferred_disconnects: Default::default(),
+            });
+        }
+        let tasks = AppTasks::new();
+
+        assert!(!handle_replaced_if("host-1", &state, &tasks, |_| true).await);
+
+        assert!(!*disconnect.borrow());
+        let locked = state.read().await;
+        assert!(locked.clients.contains_key("host-1"));
+        let saving = locked.rooms["room-1"].saving.as_ref().unwrap();
+        assert!(saving.deferred_disconnects.contains("host-1"));
+    }
 
     #[test]
     fn detach_client_removes_from_room() {

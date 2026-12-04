@@ -134,8 +134,6 @@
         reason: String(e?.reason || '').slice(0, 120) || 'none'
       });
     }
-    // Only a confirmed member: a rejoin still under way may not have gone in.
-    if (state.inRoom) state.previousClientId = state.clientId;
     resetConnectionSession();
     clearRoomRejoinTimer();
     // An older server closes the room when its host disconnects, so there is
