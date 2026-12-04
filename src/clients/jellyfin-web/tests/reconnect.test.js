@@ -158,6 +158,21 @@ describe('room reconnection lifecycle', () => {
   const joinOf = socket => socket.sent.find(message => message.type === 'join_room');
   const hello = (socket, id) => socket.receive({ type: 'client_hello', payload: { client_id: id } });
 
+  it('answers the server heartbeat at once, in a room or out of it', async () => {
+    await OWP.actions.connect();
+    sockets[0].open();
+    hello(sockets[0], 'first-client');
+    sockets[0].receive({ type: 'auth_success', payload: { user_name: 'Guest' } });
+    for (const inRoom of [false, true]) {
+      Object.assign(OWP.state, { inRoom, roomId: inRoom ? 'room-a' : '' });
+      sockets[0].sent.length = 0;
+
+      sockets[0].receive({ type: 'heartbeat', payload: {} });
+
+      assert.deepEqual(sockets[0].sent.map(message => message.type), ['heartbeat']);
+    }
+  });
+
   it('names the connection it lost when it rejoins', async () => {
     await OWP.actions.connect();
     sockets[0].open();

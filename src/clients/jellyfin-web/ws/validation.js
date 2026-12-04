@@ -356,6 +356,7 @@
     player_event: validatePlayerEvent,
     state_update: validateStateUpdate,
     pong: validatePong,
+    heartbeat: message => object(message.payload) && onlyKeys(message.payload, []) ? null : 'heartbeat is invalid',
     chat_message: validateChat,
     chat_typing: validateChatTyping,
     queue_state: validateQueueState,

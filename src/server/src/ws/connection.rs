@@ -57,6 +57,7 @@ fn register_client(
         supports_chat_history: false,
         supports_chat_typing: false,
         supports_user_avatars: false,
+        supports_app_heartbeat: false,
         last_typing_ms: 0,
         message_count: 0,
         last_reset: now,

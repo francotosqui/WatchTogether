@@ -1,4 +1,5 @@
-use crate::types::SharedState;
+use crate::types::{ServerMessageType, SharedState, WsMessage};
+use crate::utils::now_ms;
 use log::{debug, info, warn};
 use std::collections::HashMap;
 use std::future::Future;
@@ -19,25 +20,52 @@ fn is_zombie(client: &crate::types::Client, now: Instant) -> bool {
     crate::utils::elapsed_saturating(now, client.last_seen) > ZOMBIE_TIMEOUT
 }
 
-/// Sends a protocol-level ping to every connected client.
+/// Sends a heartbeat to every connected client: a message to those that answer
+/// it themselves, a protocol-level ping to the others.
 ///
 /// This keeps liveness fresh for clients whose timers are throttled in a
 /// background tab and for receive-only clients that never send an application
-/// ping. Browsers answer a ping with a pong without any application logic.
+/// ping. Browsers answer a ping with a pong without any application logic, but
+/// a proxy can answer it too, for a client that is already gone; only the page
+/// answers the message.
 pub async fn send_heartbeats(state: &SharedState) {
-    let senders: Vec<(String, crate::messaging::ClientSender)> = {
+    let senders: Vec<(String, bool, crate::messaging::ClientSender)> = {
         let locked_state = state.read().await;
         locked_state
             .clients
             .iter()
-            .map(|(id, client)| (id.clone(), client.sender.clone()))
+            .map(|(id, client)| {
+                (
+                    id.clone(),
+                    client.supports_app_heartbeat,
+                    client.sender.clone(),
+                )
+            })
             .collect()
     };
-    for (client_id, sender) in senders {
+    let message = WsMessage {
+        msg_type: ServerMessageType::Heartbeat,
+        room: None,
+        client: None,
+        payload: Some(serde_json::json!({})),
+        ts: now_ms(),
+        server_ts: Some(now_ms()),
+    };
+    let json = serde_json::to_string(&message).expect("a heartbeat serializes");
+    for (client_id, supports_app_heartbeat, sender) in senders {
+        let frame = if supports_app_heartbeat {
+            warp::ws::Message::text(json.clone())
+        } else {
+            warp::ws::Message::ping(Vec::new())
+        };
         // A heartbeat that does not fit must not disconnect a client that is
         // simply behind; only a closed channel means the writer is gone.
-        match sender.try_send_keep_alive(Ok(warp::ws::Message::ping(Vec::new()))) {
-            Ok(()) => {}
+        match sender.try_send_keep_alive(Ok(frame)) {
+            Ok(()) => {
+                if supports_app_heartbeat {
+                    crate::metrics::metrics().message_delivered(&message);
+                }
+            }
             Err(tokio::sync::mpsc::error::TrySendError::Full(_)) => {
                 debug!("Skipping a heartbeat, buffer momentarily full client_id={client_id}");
             }
@@ -391,6 +419,43 @@ mod tests {
             let frame = frame.expect("heartbeat frame is valid");
             assert!(frame.is_ping(), "heartbeats must be protocol pings");
         }
+    }
+
+    #[tokio::test]
+    async fn a_client_with_the_application_heartbeat_gets_it_as_a_message() {
+        use crate::test_helpers;
+
+        let state = test_helpers::create_state();
+        let (mut client, mut rx) = test_helpers::create_client_with_rx("u1", "A", true);
+        client.supports_app_heartbeat = true;
+        state.write().await.clients.insert("c1".to_string(), client);
+
+        send_heartbeats(&state).await;
+
+        let message = test_helpers::recv_msg(&mut rx).expect("a text message");
+        assert_eq!(message.msg_type, crate::types::ServerMessageType::Heartbeat);
+        assert_eq!(message.room, None);
+        assert_eq!(message.payload, Some(serde_json::json!({})));
+        assert!(rx.try_recv().is_err(), "one heartbeat is enough");
+    }
+
+    #[tokio::test]
+    async fn a_heartbeat_message_that_does_not_fit_keeps_the_client() {
+        use crate::test_helpers;
+
+        let state = test_helpers::create_state();
+        let (mut client, _unused) = test_helpers::create_client_with_rx("u1", "A", true);
+        let (sender, _rx, disconnect) = crate::messaging::ClientSender::channel(1);
+        sender
+            .try_send(Ok(warp::ws::Message::text("queued")))
+            .unwrap();
+        client.sender = sender;
+        client.supports_app_heartbeat = true;
+        state.write().await.clients.insert("c1".to_string(), client);
+
+        send_heartbeats(&state).await;
+
+        assert!(!*disconnect.borrow());
     }
 
     #[tokio::test(start_paused = true)]

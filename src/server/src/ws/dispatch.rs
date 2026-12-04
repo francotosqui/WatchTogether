@@ -21,7 +21,6 @@ use tokio::time::Instant;
 fn update_rate_limit(client: &mut crate::types::Client, now: Instant) -> bool {
     use super::constants::{RATE_LIMIT_MESSAGES, RATE_LIMIT_WINDOW_MS};
 
-    client.last_seen = now;
     if crate::utils::elapsed_saturating(now, client.last_reset)
         > Duration::from_millis(RATE_LIMIT_WINDOW_MS)
     {
@@ -32,10 +31,21 @@ fn update_rate_limit(client: &mut crate::types::Client, now: Instant) -> bool {
     client.message_count > RATE_LIMIT_MESSAGES
 }
 
-pub(super) async fn check_rate_limit(client_id: &str, state: &SharedState) -> bool {
+/// Counts a received frame against the client's rate limit and, unless it is
+/// a control frame of a client that answers the application heartbeat, as a
+/// sign of life.
+pub(super) async fn check_rate_limit(
+    client_id: &str,
+    control_frame: bool,
+    state: &SharedState,
+) -> bool {
     let mut state = state.write().await;
     if let Some(client) = state.clients.get_mut(client_id) {
-        return update_rate_limit(client, Instant::now());
+        let now = Instant::now();
+        if !control_frame || !client.supports_app_heartbeat {
+            client.last_seen = now;
+        }
+        return update_rate_limit(client, now);
     }
     false
 }
@@ -197,7 +207,8 @@ pub(super) async fn client_msg(
     jwt_config: &Arc<JwtConfig>,
     tasks: &crate::tasks::AppTasks,
 ) -> bool {
-    if check_rate_limit(client_id, state).await {
+    let control_frame = msg.is_ping() || msg.is_pong();
+    if check_rate_limit(client_id, control_frame, state).await {
         warn!("Rate limited client_id={client_id}");
         metrics().rate_limited(RateLimitScope::Messages);
         metrics().connection_closed(CloseReason::RateLimited);
@@ -212,11 +223,11 @@ pub(super) async fn client_msg(
         return true;
     }
 
-    if msg.is_ping() || msg.is_pong() {
+    if control_frame {
         // Protocol-level control frames are not application messages. Browsers
-        // answer the server heartbeat with a pong, which must refresh liveness
-        // (already done by the rate limit bookkeeping above) instead of being
-        // reported as an unsupported format.
+        // answer the server's ping with a pong, whose liveness the rate limit
+        // bookkeeping above already settled, instead of being reported as an
+        // unsupported format.
         return false;
     }
 
@@ -346,6 +357,8 @@ pub(super) async fn client_msg(
             handle_playback(client_id, parsed, state, tasks).await
         }
         ClientMessageType::Ping => handle_ping(client_id, &parsed, state).await,
+        // Receiving it already refreshed the client's liveness.
+        ClientMessageType::Heartbeat => {}
         ClientMessageType::ClientLog => handle_client_log(client_id, &parsed),
         ClientMessageType::ChatMessage => handle_chat_message(client_id, &parsed, state).await,
         ClientMessageType::ChatTyping => handle_chat_typing(client_id, &parsed, state).await,
@@ -759,7 +772,7 @@ mod tests {
         let state = test_helpers::create_state();
         let (client, _rx) = test_helpers::create_client_with_rx("u1", "User", true);
         state.write().await.clients.insert("c1".to_string(), client);
-        let limited = check_rate_limit("c1", &state).await;
+        let limited = check_rate_limit("c1", false, &state).await;
         assert!(!limited);
     }
 
@@ -770,10 +783,10 @@ mod tests {
         let (client, _rx) = test_helpers::create_client_with_rx("u1", "User", true);
         state.write().await.clients.insert("c1".to_string(), client);
         for _ in 0..RATE_LIMIT_MESSAGES {
-            check_rate_limit("c1", &state).await;
+            check_rate_limit("c1", false, &state).await;
         }
         // Next message should be rate limited
-        let limited = check_rate_limit("c1", &state).await;
+        let limited = check_rate_limit("c1", false, &state).await;
         assert!(limited);
     }
 
@@ -916,6 +929,70 @@ mod tests {
                 "Rate limit exceeded"
             ))
         );
+    }
+
+    /// Sends only pongs for longer than the zombie timeout and returns whether
+    /// the cleanup kept the client.
+    async fn survives_on_pongs_alone(supports_app_heartbeat: bool) -> bool {
+        let state = test_helpers::create_state();
+        let (mut client, _rx) = test_helpers::create_client_with_rx("u1", "User", true);
+        client.supports_app_heartbeat = supports_app_heartbeat;
+        state.write().await.clients.insert("c1".to_string(), client);
+        let tasks = crate::tasks::AppTasks::new();
+        for _ in 0..4 {
+            tokio::time::advance(Duration::from_secs(20)).await;
+            let pong = warp::ws::Message::pong(Vec::new());
+            assert!(!client_msg("c1", pong, &state, &insecure_jwt_config(), &tasks).await);
+        }
+        crate::tasks::remove_zombie("c1", &state, &tasks).await;
+        let kept = state.read().await.clients.contains_key("c1");
+        kept
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn pongs_keep_only_clients_without_the_application_heartbeat() {
+        assert!(survives_on_pongs_alone(false).await);
+        // A proxy can answer the pings of a client that is long gone.
+        assert!(!survives_on_pongs_alone(true).await);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn an_answered_application_heartbeat_keeps_the_client_without_a_response() {
+        let state = test_helpers::create_state();
+        let (mut client, mut rx) = test_helpers::create_client_with_rx("u1", "User", true);
+        client.supports_app_heartbeat = true;
+        state.write().await.clients.insert("c1".to_string(), client);
+        let tasks = crate::tasks::AppTasks::new();
+        let answer = serde_json::json!({ "type": "heartbeat", "payload": {}, "ts": 0 }).to_string();
+        for _ in 0..4 {
+            tokio::time::advance(Duration::from_secs(20)).await;
+            let answer = warp::ws::Message::text(answer.clone());
+            assert!(!client_msg("c1", answer, &state, &insecure_jwt_config(), &tasks).await);
+        }
+        crate::tasks::remove_zombie("c1", &state, &tasks).await;
+
+        assert!(state.read().await.clients.contains_key("c1"));
+        assert!(rx.try_recv().is_err(), "a heartbeat gets no response");
+    }
+
+    #[tokio::test]
+    async fn pongs_still_count_against_the_rate_limit() {
+        let state = test_helpers::create_state();
+        let (mut client, _rx) = test_helpers::create_client_with_rx("u1", "User", true);
+        client.supports_app_heartbeat = true;
+        client.message_count = super::super::constants::RATE_LIMIT_MESSAGES;
+        state.write().await.clients.insert("c1".to_string(), client);
+
+        let ended = client_msg(
+            "c1",
+            warp::ws::Message::pong(Vec::new()),
+            &state,
+            &insecure_jwt_config(),
+            &crate::tasks::AppTasks::new(),
+        )
+        .await;
+
+        assert!(ended);
     }
 
     #[tokio::test]

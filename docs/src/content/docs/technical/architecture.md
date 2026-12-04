@@ -329,8 +329,12 @@ No eligible participant: close room and notify members
 
 **Notes**:
 - Each WebSocket receives a separate client ID, even for the same Jellyfin user.
-- The server sends WebSocket control-frame heartbeats every 20s. Browsers answer
-  these independently of JavaScript timers in background tabs.
+- The server sends a heartbeat every 20s: a message to clients that negotiated
+  `app_heartbeat`, a WebSocket ping to the others. Both are answered
+  independently of JavaScript timers in background tabs; a proxy can answer the
+  ping for a client that is gone, so only the message proves the page is alive.
+- A rejoin names the connection the client lost, and the server takes it out at
+  once when both belong to the same signed user.
 - Zombie cleanup checks every 30s for connections inactive for more than 60s;
   these are detection intervals, not the host recovery window.
 - An eligible host's 10s grace begins when the server handles its disconnect.

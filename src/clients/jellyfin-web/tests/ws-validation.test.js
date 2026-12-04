@@ -25,6 +25,11 @@ describe('WebSocket message schema validation', () => {
     invalid(envelope('room_capabilities', { features: [] }));
   });
 
+  it('validates heartbeats', () => {
+    valid(envelope('heartbeat', {}));
+    for (const payload of [null, [], 'x', { extra: true }]) invalid(envelope('heartbeat', payload));
+  });
+
   it('validates Jellyfin user ids and chat typing notices', () => {
     const id = 'aaaaaaaabbbbccccddddeeeeeeeeeeee';
     valid(envelope('participant_list', { participants: [{ name: 'Ana', is_host: true, id: 'c1', user_id: id }] }, { room: 'room-1' }));

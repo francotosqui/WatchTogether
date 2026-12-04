@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use crate::types::ServerState;
 
 /// Message types a client can send, as named on the wire.
-pub const CLIENT_MESSAGE_TYPES: [&str; 37] = [
+pub const CLIENT_MESSAGE_TYPES: [&str; 38] = [
     "set_room_access",
     "cancel_join",
     "answer_join",
@@ -31,6 +31,7 @@ pub const CLIENT_MESSAGE_TYPES: [&str; 37] = [
     "player_event",
     "state_update",
     "ping",
+    "heartbeat",
     "client_log",
     "chat_message",
     "chat_typing",
@@ -52,7 +53,7 @@ pub const CLIENT_MESSAGE_TYPES: [&str; 37] = [
 ];
 
 /// Message types the server sends, plus `other` for anything not listed.
-pub const SERVER_MESSAGE_TYPES: [&str; 32] = [
+pub const SERVER_MESSAGE_TYPES: [&str; 33] = [
     "room_access",
     "join_requests",
     "join_pending",
@@ -74,6 +75,7 @@ pub const SERVER_MESSAGE_TYPES: [&str; 32] = [
     "player_event",
     "state_update",
     "pong",
+    "heartbeat",
     "client_left",
     "room_closed",
     "room_left",
@@ -722,5 +724,11 @@ mod chat_typing_metric_tests {
     fn chat_typing_wire_names_are_counted() {
         assert!(CLIENT_MESSAGE_TYPES.contains(&"chat_typing"));
         assert!(SERVER_MESSAGE_TYPES.contains(&"chat_typing"));
+    }
+
+    #[test]
+    fn heartbeat_wire_names_are_counted() {
+        assert!(CLIENT_MESSAGE_TYPES.contains(&"heartbeat"));
+        assert!(SERVER_MESSAGE_TYPES.contains(&"heartbeat"));
     }
 }
