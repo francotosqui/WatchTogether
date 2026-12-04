@@ -21,7 +21,7 @@ pub(in crate::ws) use administrator::handle_set_room_administrator;
 pub(in crate::ws) use auth::handle_auth;
 pub(in crate::ws) use chat::{handle_chat_message, handle_chat_typing};
 pub(in crate::ws) use create::handle_create_room;
-pub(in crate::ws) use join::handle_join_room;
+pub(in crate::ws) use join::{handle_join_room, replace_previous_connection};
 pub(in crate::ws) use misc::{
     handle_client_log, handle_close_room, handle_leave_room, handle_ping, handle_ready,
     handle_unknown,

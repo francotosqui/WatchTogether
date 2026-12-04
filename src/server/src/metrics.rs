@@ -157,9 +157,11 @@ pub enum CloseReason {
     MessageTooLarge,
     /// The session missed the heartbeat and was removed.
     HeartbeatTimeout,
+    /// The client came back with a new connection that replaced this one.
+    Replaced,
 }
 
-const CLOSE_REASONS: [&str; 10] = [
+const CLOSE_REASONS: [&str; 11] = [
     "client_closed",
     "client_disconnected",
     "receive_error",
@@ -170,6 +172,7 @@ const CLOSE_REASONS: [&str; 10] = [
     "server_shutdown",
     "message_too_large",
     "heartbeat_timeout",
+    "replaced",
 ];
 
 impl CloseReason {
@@ -273,7 +276,7 @@ pub struct Metrics {
     invalid_messages: LabeledCounter<3>,
     errors_sent: LabeledCounter<{ ERROR_CODES.len() }>,
     rate_limited: LabeledCounter<2>,
-    closes: LabeledCounter<10>,
+    closes: LabeledCounter<11>,
     zombies_removed: AtomicU64,
 }
 
@@ -582,6 +585,7 @@ mod tests {
         assert_eq!(CloseReason::ClientClosed.as_str(), "client_closed");
         assert_eq!(CloseReason::ServerShutdown.as_str(), "server_shutdown");
         assert_eq!(CloseReason::HeartbeatTimeout.as_str(), "heartbeat_timeout");
+        assert_eq!(CloseReason::Replaced.as_str(), "replaced");
         assert_eq!(
             REJECTION_REASONS[RejectionReason::ConnectionLimit as usize],
             "connection_limit"

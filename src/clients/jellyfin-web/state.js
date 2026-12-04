@@ -303,6 +303,7 @@
     serverFeatures: [],
     desiredRoomId: '',
     rejoinPending: false,
+    previousClientId: '',        // This client's id in the room it lost, for the rejoin to replace it
     rejectedRejoinRoomIds: [],
     roomRejoinTimer: null,
     serverOffsetMs: 0,

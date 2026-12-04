@@ -397,6 +397,24 @@ pub(crate) async fn handle_disconnect_if(
     removed
 }
 
+/// Like [`handle_disconnect_if`], for a connection its own client replaced.
+/// The disconnect request tells the connection's task why it was removed.
+pub(crate) async fn handle_replaced_if(
+    client_id: &str,
+    state: &SharedState,
+    tasks: &AppTasks,
+    is_replaced: impl FnOnce(&Client) -> bool,
+) -> bool {
+    handle_disconnect_if(client_id, state, tasks, |client| {
+        let replaced = is_replaced(client);
+        if replaced {
+            client.sender.request_disconnect();
+        }
+        replaced
+    })
+    .await
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

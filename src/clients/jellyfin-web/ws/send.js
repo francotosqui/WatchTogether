@@ -131,6 +131,7 @@
       || 'Anonymous';
     const payload = { user_name: userName };
     if (inviteTicket) payload.invite_ticket = inviteTicket;
+    if (state.previousClientId) payload.previous_client_id = state.previousClientId;
     state.joinTarget = id;
     send('join_room', payload, id);
   };

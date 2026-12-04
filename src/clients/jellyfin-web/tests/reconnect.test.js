@@ -97,6 +97,7 @@ describe('room reconnection lifecycle', () => {
       userName: 'Guest',
       userId: 'user',
       clientId: 'old-client',
+      previousClientId: '',
       inRoom: false,
       roomId: '',
       desiredRoomId: '',
@@ -152,6 +153,55 @@ describe('room reconnection lifecycle', () => {
     assert.equal(OWP.state.intervals.ping, null);
     assert.equal(OWP.state.reconnectTimer, null);
     assert.equal(OWP.state.roomRejoinTimer, null);
+  });
+
+  const joinOf = socket => socket.sent.find(message => message.type === 'join_room');
+  const hello = (socket, id) => socket.receive({ type: 'client_hello', payload: { client_id: id } });
+
+  it('names the connection it lost when it rejoins', async () => {
+    await OWP.actions.connect();
+    sockets[0].open();
+    hello(sockets[0], 'first-client');
+    Object.assign(OWP.state, { inRoom: true, roomId: 'room-a', isHost: false });
+
+    sockets[0].serverClose();
+    await new Promise(resolve => setTimeout(resolve, 10));
+    sockets[1].open();
+    hello(sockets[1], 'second-client');
+    sockets[1].receive({ type: 'auth_success', payload: { user_name: 'Guest' } });
+
+    assert.equal(joinOf(sockets[1]).payload.previous_client_id, 'first-client');
+  });
+
+  it('still names the lost member when a rejoin dies before the room answers', async () => {
+    await OWP.actions.connect();
+    sockets[0].open();
+    hello(sockets[0], 'first-client');
+    Object.assign(OWP.state, { inRoom: true, roomId: 'room-a', isHost: false });
+
+    sockets[0].serverClose();
+    await new Promise(resolve => setTimeout(resolve, 10));
+    sockets[1].open();
+    hello(sockets[1], 'second-client');
+    sockets[1].receive({ type: 'auth_success', payload: { user_name: 'Guest' } });
+    sockets[1].serverClose();
+    await new Promise(resolve => setTimeout(resolve, 10));
+    sockets[2].open();
+    hello(sockets[2], 'third-client');
+    sockets[2].receive({ type: 'auth_success', payload: { user_name: 'Guest' } });
+
+    assert.equal(joinOf(sockets[2]).payload.previous_client_id, 'first-client');
+  });
+
+  it('names no connection when it has lost none', async () => {
+    await OWP.actions.connect();
+    sockets[0].open();
+    hello(sockets[0], 'first-client');
+    sockets[0].receive({ type: 'auth_success', payload: { user_name: 'Guest' } });
+
+    OWP.actions.joinRoom('room-a');
+
+    assert.equal('previous_client_id' in joinOf(sockets[0]).payload, false);
   });
 
   it('reauthenticates before rejoining a guest room', async () => {

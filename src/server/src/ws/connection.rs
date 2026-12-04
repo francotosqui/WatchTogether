@@ -250,10 +250,14 @@ pub async fn client_connection(
             }
             result = disconnect_requested.changed() => {
                 if result.is_err() || *disconnect_requested.borrow() {
-                    // Only the zombie cleanup removes a client while its
-                    // connection task runs; that drops the disconnect signal.
+                    // Only a replacement, which asks for the disconnect, and
+                    // the zombie cleanup, which doesn't, remove a client
+                    // while its connection task runs.
                     let removed = !state.read().await.clients.contains_key(&temp_id);
-                    if removed {
+                    if removed && *disconnect_requested.borrow() {
+                        info!("Session replaced by its client client_id={temp_id}");
+                        metrics().connection_closed(CloseReason::Replaced);
+                    } else if removed {
                         info!("Session removed after the heartbeat client_id={temp_id}");
                         metrics().connection_closed(CloseReason::HeartbeatTimeout);
                     } else {

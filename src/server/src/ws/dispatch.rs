@@ -5,6 +5,7 @@ use super::handlers::{
     handle_participant_tracks, handle_ping, handle_playback, handle_queue,
     handle_queue_suggestions, handle_readiness, handle_ready, handle_remove_participant,
     handle_set_room_administrator, handle_set_room_permissions, handle_start_now, handle_unknown,
+    replace_previous_connection,
 };
 use crate::auth::JwtConfig;
 use crate::messaging::{send_room_list, send_to_client};
@@ -330,6 +331,7 @@ pub(super) async fn client_msg(
         ClientMessageType::ListRooms => handle_list_rooms(client_id, state).await,
         ClientMessageType::CreateRoom => handle_create_room(client_id, &parsed, state).await,
         ClientMessageType::JoinRoom => {
+            replace_previous_connection(client_id, &parsed, state, tasks).await;
             handle_join_room(client_id, &parsed, state, jwt_config).await
         }
         ClientMessageType::Ready => handle_ready(client_id, &parsed, state).await,
@@ -914,6 +916,42 @@ mod tests {
                 "Rate limit exceeded"
             ))
         );
+    }
+
+    #[tokio::test]
+    async fn a_join_that_names_its_previous_connection_replaces_it() {
+        let state = test_helpers::create_state();
+        {
+            let mut locked = state.write().await;
+            for (id, room) in [("old", Some("room-1")), ("new", None)] {
+                let (mut client, _rx) = test_helpers::create_client_with_rx("user", "User", true);
+                client.room_id = room.map(str::to_string);
+                client.session_expires_at = Some(u64::MAX);
+                locked.clients.insert(id.to_string(), client);
+            }
+            let (mut host, _rx) = test_helpers::create_client_with_rx("user-host", "Host", true);
+            host.room_id = Some("room-1".to_string());
+            locked.clients.insert("host".to_string(), host);
+            let mut room = test_helpers::create_room("room-1", "host");
+            room.clients.push("old".to_string());
+            locked.rooms.insert("room-1".to_string(), room);
+        }
+        let join = serde_json::json!({
+            "type": "join_room", "room": "room-1",
+            "payload": { "previous_client_id": "old" }, "ts": 0
+        });
+
+        let ended = client_msg(
+            "new",
+            warp::ws::Message::text(join.to_string()),
+            &state,
+            &insecure_jwt_config(),
+            &crate::tasks::AppTasks::new(),
+        )
+        .await;
+
+        assert!(!ended);
+        assert_eq!(state.read().await.rooms["room-1"].clients, ["host", "new"]);
     }
 
     #[tokio::test]

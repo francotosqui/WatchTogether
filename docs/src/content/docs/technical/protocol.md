@@ -137,6 +137,8 @@ Join an existing room.
 }
 ```
 
+A client that lost its connection adds `payload.previous_client_id`, its id in the room until then. If that connection is still in the room and both were authenticated as the same Jellyfin user, the server takes it out first as if it had just dropped, and closes it: the user isn't in the room twice and a host keeps its role. Any other value is ignored.
+
 **Response:** `room_state`
 
 **Effects:**
