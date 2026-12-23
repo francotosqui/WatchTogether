@@ -1,5 +1,94 @@
 # Changelog
 
+## [0.9.0] - Unreleased
+
+This release targets Jellyfin 12.0 and 12.1 with target ABI
+`12.0.0.0`. The WebSocket protocol remains version 1. Rust builds retain the
+1.88 minimum supported toolchain. Plugin automatic updates remain disabled by
+default.
+
+### Added
+
+- Host controls over guests: allow them to seek, change what is playing or edit
+  the queue (all off by default), and remove or block a participant.
+- A room Administrator: the host can give one participant control of playback
+  and the queue and the ability to remove or block guests. That person is first
+  in line to take over if the host leaves.
+- Private rooms: "Ask to join" lets the host accept or reject each guest, and
+  "Hide from the room list" leaves the invite link as the only way in.
+- Saved sessions: the host can save and close a room, then resume it later,
+  paused, with its content, position and queue, even after a server restart.
+  Saves are visible only to the account that made them.
+- A library search in the queue to add any movie, series episode or video, and
+  queue suggestions from guests. The queue warns when a member cannot open an
+  item.
+- Each participant's current audio and subtitle tracks, shown in the
+  participants list.
+- Chat: earlier messages for people who join later, Jellyfin profile pictures
+  (also in room lists), typing notices, `@` mentions and a choice between
+  notifications for all messages or for mentions only.
+- Watch parties from Jellium Desktop and Jellyfin Desktop, which play video
+  with mpv.
+- An **Active rooms** section on the plugin page, where Jellyfin administrators
+  see open rooms live and can close them; `owpctl rooms list` and
+  `owpctl rooms close` do the same from the command line.
+- More checks in `owpctl doctor` (readiness, versions, authentication, mixed
+  content and the reason a WebSocket check fails) and `owpctl ui`, a local
+  read-only diagnostics dashboard.
+- Appearance themes: Glass (the default), Solid dark, Light, High contrast and
+  Jellyfin.
+
+### Changed
+
+- Jellyfin's **Skip Intro**, **Skip Recap** and **Skip Credits** buttons now
+  follow the room: the host's press is announced to guests, and a guest without
+  seek permission stays with the room, even when Jellyfin skips automatically.
+- To show profile pictures, room members now receive each other's Jellyfin user
+  ids, and room lists include the host's user id and name.
+- Updated dependencies with published security advisories.
+
+### Fixed
+
+- Token requests failing with a 500 error every second time when the RSA
+  signing key was active
+  ([#259](https://github.com/mhbxyz/OpenWatchParty/issues/259)).
+- RSA signing setups: an unreadable or invalid key is now reported as a
+  configuration error, a working key without a shared secret no longer shows as
+  blocked or insecure, and the settings page can be saved without a secret.
+- Ghost participants: a client that reconnects replaces its lost connection,
+  and lost clients are detected behind proxies that answer pings themselves,
+  such as Cloudflare.
+- Diagnostics no longer report a working session server as unreachable behind a
+  reverse proxy that forwards only `/ws` and `/invite`, and no longer fail on an
+  unexpected `/health` response.
+- Playback synchronization: guests who join while a video loads follow the
+  latest room state, drift correction waits for seeks and scheduled commands,
+  blocked autoplay waits for the viewer to press play, and a guest changing
+  audio or subtitle tracks no longer sends the reload to the room.
+- A rejected sign-in no longer makes the client retry every few seconds with an
+  error each time, and a failed queue fill is retried.
+- Interface: clicking or scrolling in the emoji picker no longer closes the
+  panel or changes the volume, chat messages that arrive while the player
+  controls are hidden are no longer counted as read, and the lobby buttons stay
+  inside narrow screens.
+
+### Upgrade notes
+
+- Update the plugin and the session server together, then reload Jellyfin Web.
+  Most new features appear only when the server and the client both support
+  them, and ghost detection also needs both.
+- Saved sessions are disabled by default. To enable them, set
+  `PERSISTENT_ROOMS_DIR` on the session server to a persistent directory (for
+  the server image, a volume or bind mount at `/data/openwatchparty`, writable
+  by user 1000) and keep JWT authentication enabled. Include that directory in
+  backups. Optional limits: `MAX_SAVED_ROOMS_PER_USER` (20),
+  `MAX_SAVED_ROOMS` (1000) and `SAVED_ROOMS_RETENTION_DAYS` (0, no expiry).
+- The **Active rooms** section and `owpctl rooms` need authentication (a JWT
+  secret or an active pairing key) on both the plugin and the session server.
+
+Thanks to @adamvalt for reporting the RSA token error, and to @iammanish17 for
+the emoji picker fixes.
+
 ## [0.8.0] - 2026-10-25
 
 This release targets Jellyfin 12.0 and 12.1 with target ABI
