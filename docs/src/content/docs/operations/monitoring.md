@@ -175,6 +175,7 @@ Close reasons for `owp_websocket_closes_total`:
 | `server_shutdown` | The server is shutting down |
 | `message_too_large` | The client sent a message over the 64 KiB limit |
 | `heartbeat_timeout` | The session missed the heartbeat and was removed (also counted by `owp_zombie_connections_removed_total`) |
+| `replaced` | The client came back with a new connection that replaced this one |
 
 ### Prometheus Scrape Configuration
 

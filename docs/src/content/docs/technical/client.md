@@ -203,7 +203,7 @@ On socket open the client sends a JSON `ping` immediately, before JWT
 authentication completes, then starts an adaptive interval: every 2s until five
 valid pong samples, then every 30s. An offset change greater than 50ms restores
 the fast cadence. These JSON pings measure clock offset and latency; the server's
-separate WebSocket control-frame heartbeat maintains transport liveness even
+separate `heartbeat` message, answered as it arrives, maintains liveness even
 when JavaScript timers are throttled. The server also supplies an initial clock
 sample in `client_hello` before authentication.
 

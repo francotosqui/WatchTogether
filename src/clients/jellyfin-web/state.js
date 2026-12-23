@@ -114,7 +114,7 @@
     },
     HOME_SECTION_ID: 'owp-home-section',
     PROTOCOL_VERSION: 1,          // WebSocket protocol version declared in the auth message
-    CLIENT_FEATURES: ['host_transfer', 'participant_status', 'participant_tracks', 'shared_playback_control', 'room_moderation', 'media_queue', 'queue_suggestions', 'start_when_ready', 'room_permissions', 'chat_history', 'room_access', 'room_administrator', 'persistent_rooms', 'chat_typing', 'user_avatars'],
+    CLIENT_FEATURES: ['host_transfer', 'participant_status', 'participant_tracks', 'shared_playback_control', 'room_moderation', 'media_queue', 'queue_suggestions', 'start_when_ready', 'room_permissions', 'chat_history', 'room_access', 'room_administrator', 'persistent_rooms', 'chat_typing', 'user_avatars', 'app_heartbeat'],
     protocol,
     host,
     DEFAULT_WS_URL: `${protocol}//${host}:3000/ws`,
@@ -146,6 +146,7 @@
     PARTICIPANT_STATUS_HOLD_MS: 1000, // A status must hold this long before it is sent to the room
     RECONNECT_BASE_MS: 1000,      // Base reconnect delay (1s)
     RECONNECT_MAX_MS: 30000,      // Max reconnect delay (30s)
+    MEMBER_IDS_MAX: 8,            // Connections a rejoin may ask the server to replace (the server takes no more)
     AUTH_RETRY_BASE_MS: 5000,     // First retry delay after a blocked authentication (5s)
     AUTH_RETRY_MAX_MS: 300000,    // Max retry delay after a blocked authentication (5min)
     AUTH_TOAST_SUPPRESS_MS: 30000, // Do not repeat the same auth error toast (30s)
@@ -303,6 +304,7 @@
     serverFeatures: [],
     desiredRoomId: '',
     rejoinPending: false,
+    memberIds: [],               // The ids this client may still be in its room under, for a rejoin to replace them
     rejectedRejoinRoomIds: [],
     roomRejoinTimer: null,
     serverOffsetMs: 0,

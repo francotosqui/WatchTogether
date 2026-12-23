@@ -23,6 +23,7 @@ const START_WHEN_READY_FEATURE: &str = "start_when_ready";
 const CHAT_HISTORY_FEATURE: &str = "chat_history";
 const CHAT_TYPING_FEATURE: &str = "chat_typing";
 const USER_AVATARS_FEATURE: &str = "user_avatars";
+const APP_HEARTBEAT_FEATURE: &str = "app_heartbeat";
 
 async fn refresh_room_capabilities(client_id: &str, state: &SharedState) {
     let state = state.read().await;
@@ -101,6 +102,9 @@ fn declared_features(payload: Option<&serde_json::Value>) -> Option<Vec<String>>
     }
     if declared.contains(&USER_AVATARS_FEATURE) {
         supported.push(USER_AVATARS_FEATURE.to_string());
+    }
+    if declared.contains(&APP_HEARTBEAT_FEATURE) {
+        supported.push(APP_HEARTBEAT_FEATURE.to_string());
     }
     if declared.contains(&ROOM_ACCESS_FEATURE) {
         supported.push(ROOM_ACCESS_FEATURE.to_string());
@@ -230,6 +234,9 @@ async fn handle_jwt_auth(
                         .is_some_and(|features| features.iter().any(|f| f == CHAT_TYPING_FEATURE));
                     client.supports_user_avatars = features
                         .is_some_and(|features| features.iter().any(|f| f == USER_AVATARS_FEATURE));
+                    client.supports_app_heartbeat = features.is_some_and(|features| {
+                        features.iter().any(|f| f == APP_HEARTBEAT_FEATURE)
+                    });
                     info!("Client authenticated client_id={client_id} user={user_name:?}");
                 }
                 sender
@@ -346,6 +353,8 @@ async fn handle_identity(
                 features.is_some_and(|features| features.iter().any(|f| f == CHAT_TYPING_FEATURE));
             client.supports_user_avatars =
                 features.is_some_and(|features| features.iter().any(|f| f == USER_AVATARS_FEATURE));
+            client.supports_app_heartbeat = features
+                .is_some_and(|features| features.iter().any(|f| f == APP_HEARTBEAT_FEATURE));
             (Some(client.sender.clone()), client.user_name.clone())
         } else {
             (None, String::new())
@@ -1242,7 +1251,7 @@ mod tests {
             "client",
             &auth_message(serde_json::json!({
                 "token": token,
-                "features": ["host_transfer", "shared_playback_control", "room_moderation", "room_permissions", "media_queue", "queue_suggestions", "start_when_ready", "chat_history", "chat_typing", "user_avatars", "future"]
+                "features": ["host_transfer", "shared_playback_control", "room_moderation", "room_permissions", "media_queue", "queue_suggestions", "start_when_ready", "chat_history", "chat_typing", "user_avatars", "app_heartbeat", "future"]
             })),
             &state,
             &jwt_config,
@@ -1259,6 +1268,7 @@ mod tests {
         assert!(state.read().await.clients["client"].supports_chat_history);
         assert!(state.read().await.clients["client"].supports_chat_typing);
         assert!(state.read().await.clients["client"].supports_user_avatars);
+        assert!(state.read().await.clients["client"].supports_app_heartbeat);
         assert_eq!(
             test_helpers::recv_msg(&mut rx).unwrap().payload.unwrap()["features"],
             serde_json::json!([
@@ -1271,7 +1281,8 @@ mod tests {
                 "start_when_ready",
                 "chat_history",
                 "chat_typing",
-                "user_avatars"
+                "user_avatars",
+                "app_heartbeat"
             ])
         );
     }
@@ -1305,6 +1316,29 @@ mod tests {
                 } else {
                     serde_json::json!([])
                 }
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn insecure_app_heartbeat_is_negotiated_and_cleared_on_reauth() {
+        let state = test_helpers::create_state();
+        let (client, _rx) = test_helpers::create_client_with_rx("user", "Guest", true);
+        state.write().await.clients.insert("client".into(), client);
+        for (declared, expected) in [
+            (serde_json::json!(["app_heartbeat"]), true),
+            (serde_json::json!([]), false),
+        ] {
+            handle_auth(
+                "client",
+                &auth_message(serde_json::json!({ "user_name": "Guest", "features": declared })),
+                &state,
+                &insecure_jwt_config(),
+            )
+            .await;
+            assert_eq!(
+                state.read().await.clients["client"].supports_app_heartbeat,
+                expected
             );
         }
     }

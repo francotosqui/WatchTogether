@@ -24,7 +24,7 @@ The WebSocket protocol has its own version, independent of the product release. 
 
 **Compatibility rules:**
 
-- Protocol version 1 supports additive, feature-negotiated message extensions. Clients advertise supported features in `auth`; `auth_success.features` acknowledges the server-supported subset. Current extensions include `host_transfer`, `participant_status`, `participant_tracks`, `shared_playback_control`, `room_moderation`, `room_permissions`, `media_queue`, `queue_suggestions`, `start_when_ready`, `chat_history`, `chat_typing`, `user_avatars` and `room_access`.
+- Protocol version 1 supports additive, feature-negotiated message extensions. Clients advertise supported features in `auth`; `auth_success.features` acknowledges the server-supported subset. Current extensions include `host_transfer`, `participant_status`, `participant_tracks`, `shared_playback_control`, `room_moderation`, `room_permissions`, `media_queue`, `queue_suggestions`, `start_when_ready`, `chat_history`, `chat_typing`, `user_avatars`, `app_heartbeat` and `room_access`.
 - The web client validates known message and payload schemas strictly. An unknown server message type or unknown field is warned about and dropped by the client; the session continues. An unknown client request type receives `UNKNOWN_MESSAGE_TYPE`. Do not assume new fields on an existing payload are ignored by every client.
 - A server may send an optional extension only to clients that advertised the corresponding feature, or use a new message whose absence leaves legacy behavior intact. Version 1 remains unchanged for these additive extensions; changing an existing field's meaning or removing/retyping it requires a compatibility review and protocol version change.
 
@@ -66,7 +66,7 @@ Authenticate with a JWT token (if authentication is enabled), declare the client
   "payload": {
     "token": "eyJhbGciOiJIUzI1NiIs...",
     "protocol_version": 1,
-    "features": ["host_transfer", "participant_status", "participant_tracks", "shared_playback_control", "room_moderation", "room_permissions", "media_queue", "queue_suggestions", "start_when_ready", "chat_history", "chat_typing", "user_avatars", "room_access"]
+    "features": ["host_transfer", "participant_status", "participant_tracks", "shared_playback_control", "room_moderation", "room_permissions", "media_queue", "queue_suggestions", "start_when_ready", "chat_history", "chat_typing", "user_avatars", "app_heartbeat", "room_access"]
   },
   "ts": 1678900000000
 }
@@ -76,7 +76,7 @@ Authenticate with a JWT token (if authentication is enabled), declare the client
 |---------------|------|----------|-------------|
 | `token` | string | No | JWT issued by the `/OpenWatchParty/Token` endpoint |
 | `protocol_version` | number | No | Client protocol version; defaults to `1` when omitted |
-| `features` | array of strings | No | Optional client capabilities. The server currently recognizes `host_transfer`, `participant_status`, `participant_tracks`, `shared_playback_control`, `room_moderation`, `room_permissions`, `media_queue`, `queue_suggestions`, `start_when_ready`, `chat_history`, `chat_typing`, `user_avatars` and `room_access` |
+| `features` | array of strings | No | Optional client capabilities. The server currently recognizes `host_transfer`, `participant_status`, `participant_tracks`, `shared_playback_control`, `room_moderation`, `room_permissions`, `media_queue`, `queue_suggestions`, `start_when_ready`, `chat_history`, `chat_typing`, `user_avatars`, `app_heartbeat` and `room_access` |
 
 On a protocol version mismatch the server answers with `error` (`PROTOCOL_VERSION_UNSUPPORTED`) and closes the connection.
 Unknown feature names, non-string array entries, and a non-array `features` value are ignored. A client is eligible to become host only when it declared `host_transfer`, gets participant ids only when it declared `room_moderation`, and gets `queue_state` only when it declared `media_queue`, and gets `queue_details` only when it declared `queue_suggestions`; the web client sends the [room queue](#room-queue) messages only to a server that acknowledged the corresponding feature. The web client sends `participant_status` to a server that declared `participant_status`, or one that already sent `participant_statuses` for its room. A client gets `start_state` only when it declared `start_when_ready`, and the web client sends `readiness` and `start_now` (see [Start when ready](#start-when-ready)) only to a server that acknowledged it.
@@ -136,6 +136,8 @@ Join an existing room.
   "ts": 1678900000000
 }
 ```
+
+A client that lost its connection adds `payload.previous_client_ids`, up to 8 ids: the last one the room confirmed and those of later rejoins that were lost before the room answered. The server takes out first, as if it had just dropped, each of those connections that is still in the room, when both were authenticated as the same Jellyfin user, and closes it: the user isn't in the room twice and a host keeps its role. Any other id is ignored, and a join refused for its invite ticket replaces nothing.
 
 **Response:** `room_state`
 
@@ -385,6 +387,12 @@ or invalid `client_ts` produces a bounded pong without a `payload` field. The we
 client discards that pong as a schema error and logs a warning; normal clock-sync
 pings always include a valid timestamp.
 
+### `heartbeat`
+
+Answers the server's `heartbeat`, with an empty payload and no response. The web
+client sends it from the message handler itself, so a hidden tab's throttled
+timers don't delay it.
+
 ### `chat_message`
 
 Send a text message to the room.
@@ -574,7 +582,7 @@ Sent after a successful `auth` with a JWT, and for feature-aware clients in inse
   "payload": {
     "user_name": "Alice",
     "protocol_version": 1,
-    "features": ["host_transfer", "participant_status", "participant_tracks", "shared_playback_control", "room_moderation", "room_permissions", "media_queue", "queue_suggestions", "start_when_ready", "chat_history", "chat_typing", "user_avatars", "room_access"]
+    "features": ["host_transfer", "participant_status", "participant_tracks", "shared_playback_control", "room_moderation", "room_permissions", "media_queue", "queue_suggestions", "start_when_ready", "chat_history", "chat_typing", "user_avatars", "app_heartbeat", "room_access"]
   },
   "ts": 1678900000000,
   "server_ts": 1678900000000
@@ -970,6 +978,13 @@ A participant left the room.
 | Payload Field | Type | Description |
 |---------------|------|-------------|
 | `participant_count` | number | Updated participant count after the client left |
+
+### `heartbeat`
+
+Sent every 20 s, with an empty payload, to clients that declared
+`app_heartbeat`, instead of a WebSocket ping. They answer it with a `heartbeat`.
+For them only application messages count as activity: a proxy can answer a
+WebSocket ping for a client that is already gone.
 
 ### `pong`
 

@@ -103,6 +103,7 @@ Represents a connected WebSocket client.
 | `supports_host_transfer` | `bool` | Negotiated host-transfer capability |
 | `supports_shared_playback_control` | `bool` | Negotiated shared-control capability |
 | `supports_media_queue` | `bool` | Negotiated room-queue capability: the client gets `queue_state` |
+| `supports_app_heartbeat` | `bool` | Negotiated `app_heartbeat`: only application messages refresh `last_seen` |
 | `message_count` | `u32` | Messages sent in current rate-limit window |
 | `last_reset` | `Instant` | Monotonic time of last rate-limit window reset |
 | `last_seen` | `Instant` | Monotonic time of last activity (for zombie detection) |
@@ -269,6 +270,10 @@ authentication is still pending. The response copies only a valid unsigned
 64-bit `payload.client_ts`; it omits `payload` when the timestamp is missing or
 malformed and never reflects request `room`, `client` or other payload fields.
 The server timestamp is carried in the pong envelope.
+
+#### `heartbeat`
+The answer to the server's `heartbeat` message. Receiving it refreshes
+`last_seen`; it has no other effect and no response.
 
 #### `queue_add`, `queue_remove`, `queue_move`, `queue_advance`, `queue_countdown`
 Host only. Change the server-authoritative room queue and send `queue_state`

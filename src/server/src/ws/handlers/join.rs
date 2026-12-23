@@ -6,9 +6,11 @@ use crate::messaging::{
     broadcast_room_list, collect_room_senders, send_message, send_to_senders, ClientSender,
 };
 use crate::room::{
-    handle_leave_without_transfer, host_changed_message, participant_statuses_message,
-    participant_tracks_message, send_leave_notification, send_room_participant_list,
+    handle_leave_without_transfer, handle_replaced_if, host_changed_message,
+    participant_statuses_message, participant_tracks_message, send_leave_notification,
+    send_room_participant_list,
 };
+use crate::tasks::AppTasks;
 use crate::types::{Client, IncomingMessage, Room, ServerMessageType, SharedState, WsMessage};
 use crate::utils::now_ms;
 use log::info;
@@ -188,6 +190,81 @@ async fn reject_invalid_invite_ticket(
             )
             .await;
             true
+        }
+    }
+}
+
+/// The connections a rejoin may name: the last one the room confirmed and the
+/// rejoins after it that were lost before the room answered.
+const MAX_PREVIOUS_CONNECTIONS: usize = 8;
+
+fn invite_ticket_is_valid(parsed: &IncomingMessage, room_id: &str, jwt_config: &JwtConfig) -> bool {
+    parsed
+        .payload
+        .as_ref()
+        .and_then(|payload| payload.get("invite_ticket"))
+        .is_none_or(|ticket| {
+            ticket
+                .as_str()
+                .is_some_and(|ticket| jwt_config.validate_invite_ticket(ticket, room_id).is_ok())
+        })
+}
+
+/// Takes out the connections a rejoin replaces, as if they had just dropped:
+/// their user isn't in the room twice, and a host keeps its role. A proxy can
+/// keep the server's side of a dead connection open long after the client
+/// lost it.
+pub(in crate::ws) async fn replace_previous_connections(
+    client_id: &str,
+    parsed: &IncomingMessage,
+    state: &SharedState,
+    jwt_config: &JwtConfig,
+    tasks: &AppTasks,
+) {
+    let Some(room_id) = parsed.room.as_deref() else {
+        return;
+    };
+    let Some(previous_ids) = parsed
+        .payload
+        .as_ref()
+        .and_then(|payload| payload.get("previous_client_ids"))
+        .and_then(serde_json::Value::as_array)
+    else {
+        return;
+    };
+    // A join that will be refused must not cost the user its place.
+    if !is_authenticated(client_id, state).await
+        || !invite_ticket_is_valid(parsed, room_id, jwt_config)
+    {
+        return;
+    }
+    // Every member knows the others' ids: only the signed user says whose
+    // connection it is.
+    let signed_user = |client: &Client| {
+        (client.session_expires_at.is_some() && !client.user_id.is_empty())
+            .then(|| client.user_id.clone())
+    };
+    let (user_id, previous_ids) = {
+        let state = state.read().await;
+        let Some(user_id) = state.clients.get(client_id).and_then(signed_user) else {
+            return;
+        };
+        let previous_ids: Vec<&str> = previous_ids
+            .iter()
+            .take(MAX_PREVIOUS_CONNECTIONS)
+            .filter_map(serde_json::Value::as_str)
+            .filter(|id| *id != client_id && state.clients.contains_key(*id))
+            .collect();
+        (user_id, previous_ids)
+    };
+    for previous_id in previous_ids {
+        let replaced = handle_replaced_if(previous_id, state, tasks, |previous| {
+            signed_user(previous).as_ref() == Some(&user_id)
+                && previous.room_id.as_deref() == Some(room_id)
+        })
+        .await;
+        if replaced {
+            info!("Client {client_id} replaced its connection {previous_id} in room {room_id}");
         }
     }
 }
@@ -417,7 +494,6 @@ fn enqueue_join_notifications(client_id: &str, notifications: JoinNotifications)
 mod tests {
     use super::*;
     use crate::auth::{InviteClaims, INVITE_TICKET_MARKER};
-    use crate::tasks::AppTasks;
     use crate::test_helpers;
     use crate::types::{ClientMessageType, IncomingMessage};
     use jsonwebtoken::{encode, Algorithm, EncodingKey, Header};
@@ -733,6 +809,244 @@ mod tests {
 
         tasks.cancel();
         tasks.wait().await;
+    }
+
+    fn rejoin_message(previous: serde_json::Value) -> IncomingMessage {
+        IncomingMessage {
+            payload: Some(serde_json::json!({ "previous_client_ids": previous })),
+            ..join_message("room")
+        }
+    }
+
+    fn signed_in(
+        user_id: &str,
+        room_id: Option<&str>,
+    ) -> (
+        Client,
+        tokio::sync::mpsc::Receiver<Result<warp::ws::Message, warp::Error>>,
+    ) {
+        let (mut client, rx) = test_helpers::create_client_with_rx(user_id, "User", true);
+        client.room_id = room_id.map(str::to_string);
+        client.supports_host_transfer = true;
+        client.session_expires_at = Some(u64::MAX);
+        (client, rx)
+    }
+
+    /// A room hosted by `host` with the member `old` of `user`, whose
+    /// replacement connection `new` is authenticated and in no room.
+    async fn room_with_a_dropped_member() -> SharedState {
+        let state = test_helpers::create_state();
+        let mut locked = state.write().await;
+        for (id, user, room) in [
+            ("host", "user-host", Some("room")),
+            ("old", "user", Some("room")),
+            ("new", "user", None),
+        ] {
+            let (client, _rx) = signed_in(user, room);
+            locked.clients.insert(id.to_string(), client);
+        }
+        let mut room = test_helpers::create_room("room", "host");
+        room.clients.push("old".to_string());
+        locked.rooms.insert("room".to_string(), room);
+        drop(locked);
+        state
+    }
+
+    async fn rejoin(state: &SharedState, client_id: &str, previous: serde_json::Value) {
+        let tasks = AppTasks::new();
+        let message = rejoin_message(previous);
+        replace_previous_connections(client_id, &message, state, &test_jwt_config(), &tasks).await;
+        handle_join_room(client_id, &message, state, &test_jwt_config()).await;
+        tasks.cancel();
+        tasks.wait().await;
+    }
+
+    async fn members(state: &SharedState) -> Vec<String> {
+        state.read().await.rooms["room"].clients.clone()
+    }
+
+    #[tokio::test]
+    async fn a_rejoin_replaces_the_connection_it_names() {
+        let state = room_with_a_dropped_member().await;
+
+        rejoin(&state, "new", serde_json::json!(["old"])).await;
+
+        assert_eq!(members(&state).await, ["host", "new"]);
+        assert!(!state.read().await.clients.contains_key("old"));
+    }
+
+    #[tokio::test]
+    async fn a_host_that_replaces_its_connection_keeps_its_role() {
+        let state = test_helpers::create_state();
+        {
+            let mut locked = state.write().await;
+            for (id, user, room) in [
+                ("old", "user", Some("room")),
+                ("guest", "user-guest", Some("room")),
+                ("new", "user", None),
+            ] {
+                let (client, _rx) = signed_in(user, room);
+                locked.clients.insert(id.to_string(), client);
+            }
+            let mut room = test_helpers::create_room("room", "old");
+            room.clients.push("guest".to_string());
+            locked.rooms.insert("room".to_string(), room);
+        }
+
+        rejoin(&state, "new", serde_json::json!(["old"])).await;
+
+        assert_eq!(members(&state).await, ["new", "guest"]);
+        let locked = state.read().await;
+        assert_eq!(locked.rooms["room"].host_id, "new");
+        assert!(locked.rooms["room"].pending_host_reconnect.is_none());
+    }
+
+    #[tokio::test]
+    async fn a_host_whose_rejoin_went_unconfirmed_replaces_that_connection_too() {
+        // `old` was replaced by `unconfirmed`, which died before its client
+        // heard from the room: the client names both.
+        let state = test_helpers::create_state();
+        {
+            let mut locked = state.write().await;
+            for (id, user, room) in [
+                ("unconfirmed", "user", Some("room")),
+                ("guest", "user-guest", Some("room")),
+                ("new", "user", None),
+            ] {
+                let (client, _rx) = signed_in(user, room);
+                locked.clients.insert(id.to_string(), client);
+            }
+            let mut room = test_helpers::create_room("room", "unconfirmed");
+            room.clients.push("guest".to_string());
+            locked.rooms.insert("room".to_string(), room);
+        }
+
+        rejoin(&state, "new", serde_json::json!(["old", "unconfirmed"])).await;
+
+        assert_eq!(members(&state).await, ["new", "guest"]);
+        assert_eq!(state.read().await.rooms["room"].host_id, "new");
+    }
+
+    #[tokio::test]
+    async fn a_rejoin_names_a_bounded_number_of_connections() {
+        let state = room_with_a_dropped_member().await;
+        let mut ids = vec!["gone"; MAX_PREVIOUS_CONNECTIONS];
+        ids.push("old");
+
+        rejoin(&state, "new", serde_json::json!(ids)).await;
+
+        assert_eq!(members(&state).await, ["host", "old", "new"]);
+    }
+
+    #[tokio::test]
+    async fn a_join_refused_for_its_invite_replaces_nothing() {
+        let state = room_with_a_dropped_member().await;
+        let config = test_jwt_config();
+        let now = crate::utils::now_ms() as usize / 1000;
+        let expired = manual_invite_ticket(&config, "room", now - 10, now - 20);
+        let valid = manual_invite_ticket(&config, "room", now + 600, now);
+        for (ticket, expected) in [
+            (serde_json::json!(expired), ["host", "old"]),
+            (serde_json::json!(7), ["host", "old"]),
+            (serde_json::json!(valid), ["host", "new"]),
+        ] {
+            let tasks = AppTasks::new();
+            let mut message = rejoin_message(serde_json::json!(["old"]));
+            message.payload.as_mut().unwrap()["invite_ticket"] = ticket;
+            replace_previous_connections("new", &message, &state, &config, &tasks).await;
+            handle_join_room("new", &message, &state, &config).await;
+
+            assert_eq!(members(&state).await, expected);
+        }
+    }
+
+    #[tokio::test]
+    async fn a_rejoin_never_replaces_another_users_connection() {
+        let state = room_with_a_dropped_member().await;
+
+        rejoin(&state, "new", serde_json::json!(["host"])).await;
+
+        assert_eq!(members(&state).await, ["host", "old", "new"]);
+    }
+
+    #[tokio::test]
+    async fn a_rejoin_leaves_the_users_other_rooms_alone() {
+        let state = room_with_a_dropped_member().await;
+        {
+            let mut locked = state.write().await;
+            let room = locked.rooms.get_mut("room").unwrap();
+            room.clients.retain(|id| id != "old");
+            let mut other = test_helpers::create_room("other", "old");
+            other.clients = vec!["old".to_string()];
+            locked.rooms.insert("other".to_string(), other);
+            locked.clients.get_mut("old").unwrap().room_id = Some("other".to_string());
+        }
+
+        rejoin(&state, "new", serde_json::json!(["old"])).await;
+
+        let locked = state.read().await;
+        assert_eq!(locked.rooms["other"].clients, ["old"]);
+        assert!(locked.clients.contains_key("old"));
+    }
+
+    #[tokio::test]
+    async fn insecure_identities_never_replace_a_connection() {
+        for unsigned in ["old", "new"] {
+            let state = room_with_a_dropped_member().await;
+            state
+                .write()
+                .await
+                .clients
+                .get_mut(unsigned)
+                .unwrap()
+                .session_expires_at = None;
+
+            rejoin(&state, "new", serde_json::json!(["old"])).await;
+
+            assert_eq!(members(&state).await, ["host", "old", "new"], "{unsigned}");
+        }
+    }
+
+    #[tokio::test]
+    async fn an_expired_session_replaces_nothing() {
+        let state = room_with_a_dropped_member().await;
+        state
+            .write()
+            .await
+            .clients
+            .get_mut("new")
+            .unwrap()
+            .session_expires_at = Some(1);
+
+        rejoin(&state, "new", serde_json::json!(["old"])).await;
+
+        assert_eq!(members(&state).await, ["host", "old"]);
+    }
+
+    #[tokio::test]
+    async fn a_rejoin_ignores_an_id_that_names_no_previous_connection() {
+        for previous in [
+            serde_json::json!(["gone"]),
+            serde_json::json!(["new"]),
+            serde_json::json!([7, null]),
+            serde_json::json!("old"),
+            serde_json::json!(null),
+        ] {
+            let state = room_with_a_dropped_member().await;
+
+            rejoin(&state, "new", previous).await;
+
+            assert_eq!(members(&state).await, ["host", "old", "new"]);
+        }
+    }
+
+    #[tokio::test]
+    async fn a_member_that_names_itself_stays_in_its_room() {
+        let state = room_with_a_dropped_member().await;
+
+        rejoin(&state, "old", serde_json::json!(["old"])).await;
+
+        assert_eq!(members(&state).await, ["host", "old"]);
     }
 
     #[test]

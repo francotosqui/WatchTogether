@@ -1772,6 +1772,54 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_replaced_session_is_closed_and_counted_with_its_own_reason() {
+        use crate::metrics::{metrics, CloseReason};
+        let before = (
+            metrics().closed(CloseReason::Replaced),
+            metrics().closed(CloseReason::OutboundQueueFailed),
+            metrics().zombies(),
+        );
+        let state = crate::test_helpers::create_state();
+        let route = build_ws_route(
+            state.clone(),
+            test_jwt_config(false),
+            Arc::new(vec!["https://example.com".to_string()]),
+            test_ingress_config(Duration::from_secs(5)),
+        );
+        let mut client = warp::test::ws()
+            .path("/ws")
+            .header("origin", "https://example.com")
+            .handshake(route)
+            .await
+            .unwrap();
+        client.recv().await.unwrap(); // client_hello
+        let id = state.read().await.clients.keys().next().unwrap().clone();
+
+        let tasks = crate::tasks::AppTasks::new();
+        assert!(crate::room::handle_replaced_if(&id, &state, &tasks, |_| true).await);
+
+        // The room list it got on connecting may still be queued before it.
+        let closed = tokio::time::timeout(Duration::from_secs(1), async {
+            while client.recv().await.is_ok_and(|message| !message.is_close()) {}
+        });
+        assert!(closed.await.is_ok(), "the old socket must be closed");
+        for _ in 0..20 {
+            if metrics().closed(CloseReason::Replaced) > before.0 {
+                break;
+            }
+            tokio::task::yield_now().await;
+        }
+        assert_eq!(
+            (
+                metrics().closed(CloseReason::Replaced),
+                metrics().closed(CloseReason::OutboundQueueFailed),
+                metrics().zombies(),
+            ),
+            (before.0 + 1, before.1, before.2)
+        );
+    }
+
+    #[tokio::test]
     async fn a_zombie_session_is_counted_once_with_the_heartbeat_reason() {
         use crate::metrics::{metrics, CloseReason};
         let before = (

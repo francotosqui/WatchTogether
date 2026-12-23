@@ -201,6 +201,8 @@
       case 'player_event': h.handlePlayerEvent(msg, video); break;
       case 'state_update': h.handleStateUpdate(msg, video); break;
       case 'pong': h.handlePong(msg); break;
+      // Answered from the message itself: a hidden tab's timers are throttled.
+      case 'heartbeat': actions.send('heartbeat'); break;
       case 'chat_message': if (OWP.chat && msg.payload) OWP.chat.receive(msg); break;
       case 'chat_typing': OWP.chatTyping?.onMessage(msg); break;
       case 'queue_state': h.handleQueueState(msg); break;

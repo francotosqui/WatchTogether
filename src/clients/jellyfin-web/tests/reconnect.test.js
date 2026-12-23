@@ -97,6 +97,7 @@ describe('room reconnection lifecycle', () => {
       userName: 'Guest',
       userId: 'user',
       clientId: 'old-client',
+      memberIds: [],
       inRoom: false,
       roomId: '',
       desiredRoomId: '',
@@ -152,6 +153,97 @@ describe('room reconnection lifecycle', () => {
     assert.equal(OWP.state.intervals.ping, null);
     assert.equal(OWP.state.reconnectTimer, null);
     assert.equal(OWP.state.roomRejoinTimer, null);
+  });
+
+  const joinOf = socket => socket.sent.find(message => message.type === 'join_room');
+  const hello = (socket, id) => socket.receive({ type: 'client_hello', payload: { client_id: id } });
+
+  it('answers the server heartbeat at once, in a room or out of it', async () => {
+    await OWP.actions.connect();
+    sockets[0].open();
+    hello(sockets[0], 'first-client');
+    sockets[0].receive({ type: 'auth_success', payload: { user_name: 'Guest' } });
+    for (const inRoom of [false, true]) {
+      Object.assign(OWP.state, { inRoom, roomId: inRoom ? 'room-a' : '' });
+      sockets[0].sent.length = 0;
+
+      sockets[0].receive({ type: 'heartbeat', payload: {} });
+
+      assert.deepEqual(sockets[0].sent.map(message => message.type), ['heartbeat']);
+    }
+  });
+
+  const reconnect = async (index, id) => {
+    await new Promise(resolve => setTimeout(resolve, 10));
+    sockets[index].open();
+    hello(sockets[index], id);
+    sockets[index].receive({ type: 'auth_success', payload: { user_name: 'Guest' } });
+  };
+  const enterRoom = async () => {
+    await OWP.actions.connect();
+    await reconnect(0, 'first');
+    OWP.actions.joinRoom('room-a');
+    sockets[0].receive(roomState());
+  };
+
+  it('names the connection it lost when it rejoins', async () => {
+    await enterRoom();
+    sockets[0].serverClose();
+    await reconnect(1, 'second');
+
+    assert.deepEqual(joinOf(sockets[1]).payload.previous_client_ids, ['first']);
+  });
+
+  it('names the creator connection of the room it lost', async () => {
+    await OWP.actions.connect();
+    await reconnect(0, 'first');
+    OWP.state.createRoomPending = true;
+    const created = roomState();
+    created.payload.host_id = 'first';
+    sockets[0].receive(created);
+    OWP.state.serverFeatures = ['host_transfer'];
+    sockets[0].serverClose();
+    await reconnect(1, 'second');
+
+    assert.deepEqual(joinOf(sockets[1]).payload.previous_client_ids, ['first']);
+  });
+
+  it('also names a rejoin that died before the room answered', async () => {
+    await enterRoom();
+    sockets[0].serverClose();
+    await reconnect(1, 'second');
+    sockets[1].serverClose();
+    await reconnect(2, 'third');
+
+    assert.deepEqual(joinOf(sockets[2]).payload.previous_client_ids, ['first', 'second']);
+  });
+
+  it('forgets the older connections once the room answers', async () => {
+    await enterRoom();
+    sockets[0].serverClose();
+    await reconnect(1, 'second');
+    sockets[1].receive(roomState());
+    sockets[1].serverClose();
+    await reconnect(2, 'third');
+
+    assert.deepEqual(joinOf(sockets[2]).payload.previous_client_ids, ['second']);
+  });
+
+  it('names at most the last eight connections', async () => {
+    await enterRoom();
+    for (let index = 0; index < 10; index++) {
+      sockets[index].serverClose();
+      await reconnect(index + 1, `client-${index}`);
+    }
+
+    assert.deepEqual(joinOf(sockets[10]).payload.previous_client_ids,
+      ['client-1', 'client-2', 'client-3', 'client-4', 'client-5', 'client-6', 'client-7', 'client-8']);
+  });
+
+  it('names no connection when it has lost none', async () => {
+    await enterRoom();
+
+    assert.equal('previous_client_ids' in joinOf(sockets[0]).payload, false);
   });
 
   it('reauthenticates before rejoining a guest room', async () => {

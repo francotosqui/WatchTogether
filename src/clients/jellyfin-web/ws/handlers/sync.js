@@ -183,6 +183,7 @@
       state.joinTarget = '';
     }
     if (state.joinTarget === msg.room) state.joinTarget = '';
+    state.memberIds = [state.clientId];
     if (state.pendingJoin?.roomId === msg.room) state.pendingJoin = null;
     if (state.joinOutcome?.roomId === msg.room) state.joinOutcome = null;
     if (msg.payload.host_id === state.clientId) state.createAccess = { approval: false, unlisted: false };
