@@ -176,12 +176,12 @@ apply_sed 'src/plugins/jellyfin/Directory.Build.props' 'plugin MSBuild version' 
     's#(<OpenWatchPartyVersion>)[^<]*(</OpenWatchPartyVersion>)#\1'"$new_version"'\2#'
 
 apply_sed 'README.md' 'README product badge' \
-    'OpenWatchParty-[0-9]+\.[0-9]+\.[0-9]+-' \
-    's/OpenWatchParty-[0-9]+\.[0-9]+\.[0-9]+-/OpenWatchParty-'"$new_version"'-/'
+    'badge/version-[0-9]+\.[0-9]+\.[0-9]+' \
+    's#badge/version-[0-9]+\.[0-9]+\.[0-9]+#badge/version-'"$new_version"'#'
 
 apply_sed 'README.md' 'README product badge alt text' \
-    'alt="OpenWatchParty [0-9]+\.[0-9]+\.[0-9]+"' \
-    's/alt="OpenWatchParty [0-9]+\.[0-9]+\.[0-9]+"/alt="OpenWatchParty '"$new_version"'"/'
+    'alt="Version [0-9]+\.[0-9]+\.[0-9]+' \
+    's/alt="Version [0-9]+\.[0-9]+\.[0-9]+/alt="Version '"$new_version"'/'
 
 update_compatibility_row
 

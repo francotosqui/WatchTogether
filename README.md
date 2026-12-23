@@ -1,59 +1,55 @@
 <p align="center">
-  <img src="docs/public/readme-logo.png" alt="OpenWatchParty — Real-time sync for Jellyfin" width="640">
+  <img src="docs/public/assets/readme/banner.png" alt="WatchTogether, watch parties for Jellyfin" width="100%">
 </p>
 
 <p align="center">
-  <strong>Watch movies together, no matter the distance.</strong>
+  <strong>Press play once. It plays for everyone.</strong><br>
+  Shared rooms for your own Jellyfin server, with chat, a queue and private invites.
 </p>
 
 <p align="center">
-  <a href="https://github.com/mhbxyz/OpenWatchParty/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/mhbxyz/OpenWatchParty/ci.yml?branch=main&style=flat-square&label=CI" alt="CI"></a>
-  <img src="https://img.shields.io/badge/OpenWatchParty-0.9.0-blue?style=flat-square" alt="OpenWatchParty 0.9.0">
-  <img src="https://img.shields.io/badge/Jellyfin-12.1-00a4dc?style=flat-square&logo=jellyfin" alt="Jellyfin 12.1">
-  <img src="https://img.shields.io/badge/License-MIT-green?style=flat-square" alt="MIT License">
+  <img src="https://img.shields.io/badge/version-0.9.0%20test-b35900?style=flat-square" alt="Version 0.9.0 test release">
+  <img src="https://img.shields.io/badge/Jellyfin-12%2B-0077a8?style=flat-square" alt="Jellyfin 12+">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2c7a3f?style=flat-square" alt="MIT license"></a>
 </p>
-
----
-
-OpenWatchParty enables synchronized media playback for [Jellyfin](https://jellyfin.org/). It consists of a **Jellyfin Plugin** (C#) that integrates the UI and a **Session Server** (Rust) that manages rooms and synchronization via WebSocket.
 
 <p align="center">
-  <img src="docs/public/assets/images/watch-party-panel.png" alt="A synchronized watch party in the Jellyfin player" width="720">
+  <a href="#install">Install</a> &nbsp;·&nbsp; <a href="https://francotosqui.github.io/WatchTogether/product/first-watch-party/">First watch party</a> &nbsp;·&nbsp; <a href="https://francotosqui.github.io/WatchTogether/product/">Documentation</a> &nbsp;·&nbsp; <a href="https://github.com/francotosqui/WatchTogether/issues">Report a problem</a>
 </p>
 
-OpenWatchParty 0.7 adds shared playback controls for room members, room queues
-with an up-next countdown, expiring room invite links, and host recovery and
-transfer. Browse the [feature guide](https://openwatchparty.com/product/features/)
-for the current capabilities and the [first watch-party tutorial](https://openwatchparty.com/product/first-watch-party/)
-for an illustrated setup.
+## In the room
 
-## Quick Start
+<table>
+<tr>
+<td width="50%"><img src="docs/public/assets/images/watch-party-panel-closeup.png" alt="Room chat"><br><strong>Talk beside the film</strong><br>Chat with mentions and emoji. Latecomers can read what they missed.</td>
+<td width="50%"><img src="docs/public/assets/images/watch-party-up-next.png" alt="Room queue"><br><strong>Line up the next one</strong><br>Episodes queue themselves. Guests can suggest films from your library.</td>
+</tr>
+<tr>
+<td><img src="docs/public/assets/readme/audio-subtitles.png" alt="Audio and subtitles of each person"><br><strong>Keep your own language</strong><br>Each person picks audio and subtitles.</td>
+<td><img src="docs/public/assets/readme/guest-controls.png" alt="Guest controls"><br><strong>Decide who can touch what</strong><br>Allow or block seeking, changing the film and editing the queue.</td>
+</tr>
+</table>
 
-### Users
+## Install
 
-Already running Jellyfin? Follow the [illustrated first watch-party tutorial](https://openwatchparty.com/product/first-watch-party/) to install the plugin and session server, verify them, and invite a second user. The server needs authentication configured on **both** sides; starting its container alone is not a complete installation.
+You need Jellyfin 12+, Docker and administrator access.
 
-### Developers
+1. In Jellyfin, open **Dashboard > Plugins > Repositories** and add:
 
-```bash
-git clone https://github.com/mhbxyz/OpenWatchParty.git
-cd OpenWatchParty
-just setup
-just up
-```
+   ```text
+   https://francotosqui.github.io/WatchTogether/jellyfin-plugin-repo/manifest.json
+   ```
 
-The development Compose stack binds to loopback and defaults to unauthenticated local development when `JWT_SECRET` is empty. Production requires JWT authentication configured on both the plugin and session server. See the [Development Setup Guide](https://openwatchparty.com/development/setup/) for details, then follow the [illustrated two-user walkthrough](https://openwatchparty.com/product/first-watch-party/#host-create-a-room).
+2. Install **WatchTogether** from the catalog and restart Jellyfin.
+3. Start the session server and connect it to the plugin. The [install guide](https://francotosqui.github.io/WatchTogether/operations/installation/) has the commands.
+4. Open a film and press **Watch Party**.
 
-## Documentation
+## Coming from OpenWatchParty
 
-**[openwatchparty.com](https://openwatchparty.com/)**
+WatchTogether continues [OpenWatchParty](https://github.com/mhbxyz/OpenWatchParty), created by Manoah B. It replaces the plugin in place and keeps your settings. Read the [upgrade notes](https://francotosqui.github.io/WatchTogether/operations/plugin-updates/) first.
 
-## Contributing
+## About the project
 
-- [Report bugs](https://github.com/mhbxyz/OpenWatchParty/issues)
-- [Submit pull requests](https://github.com/mhbxyz/OpenWatchParty/pulls)
-- [Contributing Guide](CONTRIBUTING.md)
+Maintained in free time, with AI assistance. [Issues](https://github.com/francotosqui/WatchTogether/issues) and [pull requests](CONTRIBUTING.md) are welcome.
 
-## License
-
-MIT
+MIT license. Not affiliated with the Jellyfin project. Films in the images: *Wing It!* and *Sprite Fright* by Blender Studio, CC BY 4.0.
