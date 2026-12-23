@@ -25,7 +25,7 @@ This uses the current user's configuration and Docker access. For a system-wide 
 
 ### Version Selection
 
-- **OpenWatchParty `0.8.0`** targets Jellyfin ABI `12.0.0.0`
+- **OpenWatchParty `0.9.0`** targets Jellyfin ABI `12.0.0.0`
 - **Jellyfin 10.11 line**: use the compatible `0.3.4` plugin release; do not install the Jellyfin 12 plugin on that line
 - **Validated environment**: Jellyfin packages `12.0.0` and image `12.1`
 - **Session protocol**: version `1`; it is independent of the plugin ABI
@@ -70,7 +70,7 @@ docker run -d \
   -p 127.0.0.1:3000:3000 \
   -e ALLOWED_ORIGINS="https://jellyfin.example.com" \
   -e JWT_SECRET="$JWT_SECRET" \
-  ghcr.io/mhbxyz/owp-session-server:0.8.0@sha256:e0634bf2fafd59bcb612c0ec93cb7e54190eb5b00c8c37ee0680b9e92ee29f68
+  ghcr.io/mhbxyz/owp-session-server:0.9.0@sha256:e0634bf2fafd59bcb612c0ec93cb7e54190eb5b00c8c37ee0680b9e92ee29f68
 ```
 
 Keep the generated value temporarily. It must be entered in the plugin configuration in the next step.
@@ -130,7 +130,7 @@ docker run -d \
   -p 127.0.0.1:3000:3000 \
   -e ALLOWED_ORIGINS="https://jellyfin.example.com" \
   -e JWT_SECRET="$JWT_SECRET" \
-  ghcr.io/mhbxyz/owp-session-server:0.8.0@sha256:e0634bf2fafd59bcb612c0ec93cb7e54190eb5b00c8c37ee0680b9e92ee29f68
+  ghcr.io/mhbxyz/owp-session-server:0.9.0@sha256:e0634bf2fafd59bcb612c0ec93cb7e54190eb5b00c8c37ee0680b9e92ee29f68
 ```
 
 Avoid floating `latest` or preview tags in production. When using a repository checkout, inspect the rendered Compose image: an immutable release source tag can still pin the previous release's image, because the digest is only known after the release image is built. Verify the pinned digest against the published release build before deploying, as described in [the release process](/development/release/).
@@ -194,7 +194,7 @@ This method provides automatic update notifications when new versions are releas
    Download the canonical plugin archive from the [releases page](https://github.com/mhbxyz/OpenWatchParty/releases):
 
    ```bash
-   curl -fLO https://github.com/mhbxyz/OpenWatchParty/releases/download/v0.8.0/OpenWatchParty-v0.8.0.zip
+   curl -fLO https://github.com/mhbxyz/OpenWatchParty/releases/download/v0.9.0/OpenWatchParty-v0.9.0.zip
    ```
 
    The archive contains the canonical `OpenWatchPartyPlugin.dll` assembly, its dependencies, and `meta.json`.
@@ -205,11 +205,11 @@ This method provides automatic update notifications when new versions are releas
 
    ```bash
    # Linux (Docker)
-   unzip OpenWatchParty-v0.8.0.zip -d /tmp/owp
+   unzip OpenWatchParty-v0.9.0.zip -d /tmp/owp
    docker cp /tmp/owp/. jellyfin:/config/plugins/OpenWatchParty/
 
    # Linux (native)
-   sudo unzip OpenWatchParty-v0.8.0.zip -d /var/lib/jellyfin/plugins/OpenWatchParty/
+   sudo unzip OpenWatchParty-v0.9.0.zip -d /var/lib/jellyfin/plugins/OpenWatchParty/
 
    # Windows
    # Extract to: C:\ProgramData\Jellyfin\Server\plugins\OpenWatchParty\
@@ -287,7 +287,7 @@ docker run -d \
   -e ALLOWED_ORIGINS="https://jellyfin.example.com" \
   -e JWT_SECRET="$JWT_SECRET" \
   -e LOG_LEVEL="debug" \
-  ghcr.io/mhbxyz/owp-session-server:0.8.0@sha256:e0634bf2fafd59bcb612c0ec93cb7e54190eb5b00c8c37ee0680b9e92ee29f68
+  ghcr.io/mhbxyz/owp-session-server:0.9.0@sha256:e0634bf2fafd59bcb612c0ec93cb7e54190eb5b00c8c37ee0680b9e92ee29f68
 ```
 
 ## Firewall Configuration
