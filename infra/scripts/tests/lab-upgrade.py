@@ -102,7 +102,6 @@ class Lab:
             "SessionServerUrl": "wss://upgrade.example/ws",
             "AppearanceOpacity": 80,
             "AppearanceTextSize": 17,
-            "AppearancePreset": "contrast",
             "InviteTtlSeconds": 120,
             "HideNativeSyncPlayButton": True,
             "ShowSyncNudgeButton": True,
@@ -264,8 +263,11 @@ class Lab:
         info = self.ready()
         require(field(info, "StartupWizardCompleted") is False,
                 "el contenedor no tiene una configuración inicial vacía")
+        # Jellyfin's temporary startup server already answers the public info,
+        # but returns 503 here until the real server takes over.
+        self.wait(lambda timeout: self.api("/Startup/Configuration", timeout=timeout) or True,
+                  "asistente inicial listo")
         for path, method, data in (
-                ("/Startup/Configuration", "GET", None),
                 ("/Startup/Configuration", "POST", {
                     "ServerName": self.name, "UICulture": "en-US",
                     "MetadataCountryCode": "US", "PreferredMetadataLanguage": "en"}),
@@ -475,11 +477,11 @@ class Lab:
                 if version_key(actual) > version_key(version):
                     self.api(f"/Plugins/{GUID}/{quote(actual, safe='')}/Disable",
                              "POST", expected=(204,))
-            if any(version_key(field(p, "Version")) == version_key(version)
-                   for p in installed):
-                self.enable(version)
-            else:
-                self.install(version, repository)
+        # Installing a version that is already on disk lists it twice until the
+        # next restart, so select it with Enable instead.
+        if any(version_key(field(p, "Version")) == version_key(version)
+               for p in self.plugins()):
+            self.enable(version)
         else:
             self.install(version, repository)
         self.restart()
@@ -508,7 +510,7 @@ class Lab:
 
         self.step = "3"
         if baseline:
-            self.check("guardar los ocho valores de prueba", self.configure)
+            self.check("guardar los valores de prueba", self.configure)
             self.configuration_checks()
             self.check("/OpenWatchParty/Token HTTP 200 con JWT", self.token_check)
         else:
