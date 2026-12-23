@@ -113,7 +113,7 @@ assert_contains 'Setup site Node.js version' "$setup_document" "Node.js $node_do
 site_engines=$(jq -er '.engines.node' "$documentation_root/package.json")
 assert_contains 'Setup site Node.js engine range' "$setup_document" "\`$site_engines\`"
 
-assert_contains 'CI product image version' "$ci_document" "owp-session-server:v$version"
+assert_contains 'CI product image version' "$ci_document" "watchtogether-session-server:v$version"
 assert_contains 'CI Rust toolchain version' "$ci_document" "Rust \`$rust_toolchain\`"
 assert_contains 'CI Jellyfin package version' "$ci_document" "Version=\"$jellyfin_package\""
 assert_contains 'File Transformation integration version' "$transformation_document" "File Transformation \`$file_transformation\`"

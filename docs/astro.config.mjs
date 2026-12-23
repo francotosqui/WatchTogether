@@ -7,7 +7,7 @@ import remarkSiteLinks from './src/lib/remark-site-links.mjs';
 const base = process.env.SITE_BASE ?? '/';
 
 export default defineConfig({
-  site: process.env.SITE_URL ?? 'https://openwatchparty.com',
+  site: process.env.SITE_URL ?? 'https://francotosqui.github.io',
   base,
   output: 'static',
   trailingSlash: 'always',
@@ -16,7 +16,7 @@ export default defineConfig({
   },
   integrations: [
     starlight({
-      title: 'OpenWatchParty',
+      title: 'WatchTogether',
       description: 'Watch Jellyfin movies and shows together, with synchronized playback, room chat and episode queues.',
       defaultLocale: 'en',
       locales: { root: { label: 'English', lang: 'en' } },
@@ -27,7 +27,7 @@ export default defineConfig({
       components: {
         Header: './src/components/DocsHeader.astro',
       },
-      editLink: { baseUrl: 'https://github.com/mhbxyz/OpenWatchParty/edit/main/docs/' },
+      editLink: { baseUrl: 'https://github.com/francotosqui/WatchTogether/edit/main/docs/' },
       credits: false,
       expressiveCode: { shiki: { langAlias: { caddyfile: 'text', promql: 'text', cron: 'text' } } },
     }),

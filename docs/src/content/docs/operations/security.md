@@ -4,7 +4,7 @@ title: "Security Guide"
 
 <span id="security-guide" class="legacy-anchor"></span>
 
-Report vulnerabilities privately through the repository [Security Policy](https://github.com/mhbxyz/OpenWatchParty/security/policy), never through a public issue.
+Report vulnerabilities privately through the repository [Security Policy](https://github.com/francotosqui/WatchTogether/security/policy), never through a public issue.
 
 ## Overview
 
@@ -521,7 +521,7 @@ services:
 ## Security Updates
 
 Stay informed about security updates:
-- Watch the [GitHub repository](https://github.com/mhbxyz/OpenWatchParty)
+- Watch the [GitHub repository](https://github.com/francotosqui/WatchTogether)
 - Check release notes for security fixes
 - Update promptly when security patches are available
 - Monitor the Security tab for vulnerability alerts
@@ -531,7 +531,7 @@ Stay informed about security updates:
 If you discover a security vulnerability:
 
 1. **Do not** open a public issue
-2. Use [GitHub Private Vulnerability Reporting](https://github.com/mhbxyz/OpenWatchParty/security/advisories/new), as described in `SECURITY.md`.
+2. Use [GitHub Private Vulnerability Reporting](https://github.com/francotosqui/WatchTogether/security/advisories/new), as described in `SECURITY.md`.
 3. Include:
    - Description of the vulnerability
    - Steps to reproduce

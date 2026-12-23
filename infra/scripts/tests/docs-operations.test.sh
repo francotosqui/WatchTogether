@@ -7,7 +7,7 @@ deployment="$repository_root/docs/src/content/docs/operations/deployment.md"
 packager="$repository_root/infra/scripts/package-plugin.sh"
 version=$(jq -er '.version' "$repository_root/version.json")
 archive="OpenWatchParty-v${version}.zip"
-release_url="https://github.com/mhbxyz/OpenWatchParty/releases/download/v${version}/${archive}"
+release_url="https://github.com/francotosqui/WatchTogether/releases/download/v${version}/${archive}"
 documented_archive_variable="\$archive"
 
 require_literal() {
@@ -28,12 +28,13 @@ reject_literal() {
     fi
 }
 
-require_literal "$installation" "ghcr.io/mhbxyz/owp-session-server:${version}@sha256:"
-reject_literal "$installation" "ghcr.io/mhbxyz/owp-session-server:v${version}"
+require_literal "$installation" "ghcr.io/francotosqui/watchtogether-session-server:${version}"
+reject_literal "$installation" "ghcr.io/francotosqui/watchtogether-session-server:v${version}"
+reject_literal "$installation" 'ghcr.io/mhbxyz/'
 require_literal "$installation" "$release_url"
 require_literal "$installation" "unzip $archive"
 require_literal "$installation" 'OpenWatchPartyPlugin.dll'
-require_literal "$installation" 'https://openwatchparty.com/jellyfin-plugin-repo/manifest.json'
+require_literal "$installation" 'https://francotosqui.github.io/WatchTogether/jellyfin-plugin-repo/manifest.json'
 require_literal "$installation" '-f infra/docker/server.Dockerfile'
 require_literal "$installation" '-t owp-session-server ./src/server'
 require_literal "$deployment" "$release_url"

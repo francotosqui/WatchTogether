@@ -115,11 +115,11 @@ See [Troubleshooting Guide](/operations/troubleshooting/#room-closes-unexpectedl
 ## Support
 
 ### Where can I report bugs?
-Open an issue on the [GitHub repository](https://github.com/mhbxyz/OpenWatchParty/issues).
+Open an issue on the [GitHub repository](https://github.com/francotosqui/WatchTogether/issues).
 
 ### How can I contribute?
 See the [Contributing Guide](/development/contributing/) for how to submit pull requests.
 
 ### Where can I get help?
-- [GitHub Issues](https://github.com/mhbxyz/OpenWatchParty/issues/new/choose) for bugs, feature requests, and questions
+- [GitHub Issues](https://github.com/francotosqui/WatchTogether/issues/new/choose) for bugs, feature requests, and questions
 - Jellyfin community forums

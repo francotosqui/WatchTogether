@@ -16,8 +16,8 @@ Rust server work uses Rust 1.88.0, pinned in `rust-toolchain.toml` and CI. The J
 ## Start the development stack
 
 ```bash
-git clone https://github.com/mhbxyz/OpenWatchParty.git
-cd OpenWatchParty
+git clone https://github.com/francotosqui/WatchTogether.git
+cd WatchTogether
 just setup  # install client development dependencies and configure Git hooks
 just up     # build and start Jellyfin and the session server
 ```
@@ -167,4 +167,4 @@ npm ci
 npm run dev
 ```
 
-Open the printed address with the `/OpenWatchParty/` base path. `npm run build` checks the Astro components, builds the static site and search index, and verifies local links. See [the site README](https://github.com/mhbxyz/OpenWatchParty/blob/main/docs/README.md) for source organization and deployment settings.
+Open the printed address with the `/OpenWatchParty/` base path. `npm run build` checks the Astro components, builds the static site and search index, and verifies local links. See [the site README](https://github.com/francotosqui/WatchTogether/blob/main/docs/README.md) for source organization and deployment settings.

@@ -29,7 +29,7 @@ timestamp='2026-08-24T08:00:00Z'
 [[ $(jq -r '.[0].versions[0].changelog' "$manifest") == "$changelog" ]]
 [[ $(jq -r '.[0].versions[0].timestamp' "$manifest") == "$timestamp" ]]
 [[ $(jq -r '.[0].versions[0].targetAbi' "$manifest") == "$target_abi" ]]
-[[ $(jq -r '.[0].versions[0].sourceUrl' "$manifest") == "https://github.com/mhbxyz/OpenWatchParty/releases/download/${release_tag}/OpenWatchParty-${release_tag}.zip" ]]
+[[ $(jq -r '.[0].versions[0].sourceUrl' "$manifest") == "https://github.com/francotosqui/WatchTogether/releases/download/${release_tag}/OpenWatchParty-${release_tag}.zip" ]]
 read -r expected_checksum _ < <(md5sum "$archive")
 [[ $(jq -r '.[0].versions[0].checksum' "$manifest") == "$expected_checksum" ]]
 "$script_dir/update-plugin-manifest.sh" "$manifest" "$archive" "$release_tag" "$changelog" "$timestamp"

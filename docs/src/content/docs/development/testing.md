@@ -44,7 +44,7 @@ export ALLOW_INSECURE_NO_AUTH=false
 just e2e
 ```
 
-The CI workflow creates an ephemeral key and uses the same authenticated development setup. For iteration against an already running stack built from current source, run `npm ci && npm test` in `e2e/`. The suite uses installed Google Chrome by default so H.264 playback is available; see [`e2e/README.md`](https://github.com/mhbxyz/OpenWatchParty/blob/main/e2e/README.md) for environment variables and scenario limits.
+The CI workflow creates an ephemeral key and uses the same authenticated development setup. For iteration against an already running stack built from current source, run `npm ci && npm test` in `e2e/`. The suite uses installed Google Chrome by default so H.264 playback is available; see [`e2e/README.md`](https://github.com/francotosqui/WatchTogether/blob/main/e2e/README.md) for environment variables and scenario limits.
 
 ## Manual Testing
 
@@ -59,11 +59,11 @@ Start the development environment with `just up`, then sign in as `testhost` and
 | Host Leave | Host uses Leave to transfer the room; use Close for everyone to end the room. |
 | Client refresh | Reload the Jellyfin page and confirm injection, session connection, and room state recover as expected. |
 
-These are manual checks against the development stack. The automated E2E scenarios cover additional lifecycle orderings and report their limits in [`e2e/README.md`](https://github.com/mhbxyz/OpenWatchParty/blob/main/e2e/README.md).
+These are manual checks against the development stack. The automated E2E scenarios cover additional lifecycle orderings and report their limits in [`e2e/README.md`](https://github.com/francotosqui/WatchTogether/blob/main/e2e/README.md).
 
 ## Fuzz and load workflows
 
-The `Server Hardening` workflow runs a bounded inbound WebSocket fuzz campaign on pushes and pull requests, with a longer weekly campaign. It replays the committed corpus and runs a disposable load smoke scenario. These jobs exercise test builds under stated time and resource limits; they do not prove the absence of defects or establish production RSS, memory exhaustion, or OOM behavior. See the [fuzzing guide](https://github.com/mhbxyz/OpenWatchParty/blob/main/src/server/fuzz/README.md) for local reproduction.
+The `Server Hardening` workflow runs a bounded inbound WebSocket fuzz campaign on pushes and pull requests, with a longer weekly campaign. It replays the committed corpus and runs a disposable load smoke scenario. These jobs exercise test builds under stated time and resource limits; they do not prove the absence of defects or establish production RSS, memory exhaustion, or OOM behavior. See the [fuzzing guide](https://github.com/francotosqui/WatchTogether/blob/main/src/server/fuzz/README.md) for local reproduction.
 
 ## Test Data
 

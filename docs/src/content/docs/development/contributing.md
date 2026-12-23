@@ -12,7 +12,7 @@ Thank you for your interest in contributing to OpenWatchParty!
 2. **Clone your fork**:
    ```bash
    git clone https://github.com/YOUR-USERNAME/OpenWatchParty.git
-   cd OpenWatchParty
+   cd WatchTogether
    ```
 3. **Set up development environment**:
    ```bash
@@ -118,7 +118,7 @@ docs: update installation instructions
 - [ ] Documentation updated
 - [ ] Commit messages are clear
 - [ ] Branch is up to date with main
-- [ ] The [Code of Conduct](https://github.com/mhbxyz/OpenWatchParty/blob/main/CODE_OF_CONDUCT.md) has been reviewed
+- [ ] The [Code of Conduct](https://github.com/francotosqui/WatchTogether/blob/main/CODE_OF_CONDUCT.md) has been reviewed
 
 For staged GitHub Actions workflows, the pre-commit hook requires both
 `actionlint` and `shellcheck` on PATH, or Docker to run the pinned validator
@@ -246,7 +246,7 @@ See [CI/CD](/development/ci/) for workflow coverage, triggers, and security scan
 
 ## Code of Conduct
 
-Please read the [Code of Conduct](https://github.com/mhbxyz/OpenWatchParty/blob/main/CODE_OF_CONDUCT.md) for community expectations and how to report unacceptable behavior.
+Please read the [Code of Conduct](https://github.com/francotosqui/WatchTogether/blob/main/CODE_OF_CONDUCT.md) for community expectations and how to report unacceptable behavior.
 
 ## Recognition
 

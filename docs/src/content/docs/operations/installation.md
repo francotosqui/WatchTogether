@@ -49,7 +49,7 @@ This uses the current user's configuration and Docker access. For a system-wide 
 2. Add:
 
 ```text
-https://openwatchparty.com/jellyfin-plugin-repo/manifest.json
+https://francotosqui.github.io/WatchTogether/jellyfin-plugin-repo/manifest.json
 ```
 
 3. Open **Catalog**, install **OpenWatchParty**, and restart Jellyfin.
@@ -70,7 +70,7 @@ docker run -d \
   -p 127.0.0.1:3000:3000 \
   -e ALLOWED_ORIGINS="https://jellyfin.example.com" \
   -e JWT_SECRET="$JWT_SECRET" \
-  ghcr.io/mhbxyz/owp-session-server:0.9.0@sha256:e0634bf2fafd59bcb612c0ec93cb7e54190eb5b00c8c37ee0680b9e92ee29f68
+  ghcr.io/francotosqui/watchtogether-session-server:0.9.0
 ```
 
 Keep the generated value temporarily. It must be entered in the plugin configuration in the next step.
@@ -123,17 +123,17 @@ Use the official image from GitHub Container Registry:
 JWT_SECRET="$(openssl rand -base64 32)"
 printf 'Configure this same JWT secret in the OpenWatchParty plugin: %s\n' "$JWT_SECRET"
 
-# Pin the fixed release by version and digest. Keep port 3000 on loopback
+# Use a versioned image, never a floating tag. Keep port 3000 on loopback
 # when a reverse proxy on the same host connects to it.
 docker run -d \
   --name owp-session \
   -p 127.0.0.1:3000:3000 \
   -e ALLOWED_ORIGINS="https://jellyfin.example.com" \
   -e JWT_SECRET="$JWT_SECRET" \
-  ghcr.io/mhbxyz/owp-session-server:0.9.0@sha256:e0634bf2fafd59bcb612c0ec93cb7e54190eb5b00c8c37ee0680b9e92ee29f68
+  ghcr.io/francotosqui/watchtogether-session-server:0.9.0
 ```
 
-Avoid floating `latest` or preview tags in production. When using a repository checkout, inspect the rendered Compose image: an immutable release source tag can still pin the previous release's image, because the digest is only known after the release image is built. Verify the pinned digest against the published release build before deploying, as described in [the release process](/development/release/).
+Avoid floating `latest` or preview tags in production. The digest of a release image is only known after it is built, so these examples name the version tag only: add `@sha256:<digest>` from the published release before deploying. When using a repository checkout, inspect the rendered Compose image: an immutable release source tag can still name or pin an older image. Verify the digest against the published release build, as described in [the release process](/development/release/).
 
 #### Option B: Build from Source (Docker)
 
@@ -178,7 +178,7 @@ Install directly from Jellyfin's plugin interface:
 1. Go to **Dashboard** > **Plugins** > **Repositories**
 2. Click **Add** and enter:
    ```
-   https://openwatchparty.com/jellyfin-plugin-repo/manifest.json
+   https://francotosqui.github.io/WatchTogether/jellyfin-plugin-repo/manifest.json
    ```
 3. Go to **Catalog** tab
 4. Find **OpenWatchParty** and click **Install**
@@ -191,10 +191,10 @@ This method provides automatic update notifications when new versions are releas
 
 1. **Download the Plugin**
 
-   Download the canonical plugin archive from the [releases page](https://github.com/mhbxyz/OpenWatchParty/releases):
+   Download the canonical plugin archive from the [releases page](https://github.com/francotosqui/WatchTogether/releases):
 
    ```bash
-   curl -fLO https://github.com/mhbxyz/OpenWatchParty/releases/download/v0.9.0/OpenWatchParty-v0.9.0.zip
+   curl -fLO https://github.com/francotosqui/WatchTogether/releases/download/v0.9.0/OpenWatchParty-v0.9.0.zip
    ```
 
    The archive contains the canonical `OpenWatchPartyPlugin.dll` assembly, its dependencies, and `meta.json`.
@@ -275,7 +275,7 @@ curl http://localhost:3000/health
 | `ALLOW_INSECURE_NO_AUTH` | `false` | Explicit development-only override; never enable in production |
 | `LOG_LEVEL` | `info` | Logging level |
 
-Releases include SHA-256 checksums, Sigstore signature bundles, build attestations and SBOMs for downloadable plugin and CLI artifacts. For the session-server container, use a version and digest pin rather than a floating tag. See [Plugin Updates](/operations/plugin-updates/) for upgrade checks.
+Releases include SHA-256 checksums, Sigstore signature bundles, build attestations and SBOMs for downloadable plugin and CLI artifacts. For the session-server container, use a version tag plus the published digest rather than a floating tag. See [Plugin Updates](/operations/plugin-updates/) for upgrade checks.
 
 ### Example
 
@@ -287,7 +287,7 @@ docker run -d \
   -e ALLOWED_ORIGINS="https://jellyfin.example.com" \
   -e JWT_SECRET="$JWT_SECRET" \
   -e LOG_LEVEL="debug" \
-  ghcr.io/mhbxyz/owp-session-server:0.9.0@sha256:e0634bf2fafd59bcb612c0ec93cb7e54190eb5b00c8c37ee0680b9e92ee29f68
+  ghcr.io/francotosqui/watchtogether-session-server:0.9.0
 ```
 
 ## Firewall Configuration

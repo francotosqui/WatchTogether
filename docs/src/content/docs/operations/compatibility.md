@@ -15,7 +15,7 @@ This page summarizes the compatibility encoded by the repository's canonical ver
 | `0.7.0` | `12.0.0` | `12.0.0.0` | `12.1` | `3.0.1.0` | Supported |
 | `0.3.4` | `10.11.3` | `10.11.0.0` | `10.11.3` | `2.5.3.0` | Supported |
 
-This matrix lists the current recommended plugin release for each Jellyfin line; it is not the complete support policy. The project also supports plugin `0.4.x` on Jellyfin 12 as stated in the [root security policy](https://github.com/mhbxyz/OpenWatchParty/blob/main/SECURITY.md#supported-versions). A release omitted from this recommendation matrix is not thereby unsupported.
+This matrix lists the current recommended plugin release for each Jellyfin line; it is not the complete support policy. The project also supports plugin `0.4.x` on Jellyfin 12 as stated in the [root security policy](https://github.com/francotosqui/WatchTogether/blob/main/SECURITY.md#supported-versions). A release omitted from this recommendation matrix is not thereby unsupported.
 
 ## Notes
 

@@ -48,7 +48,7 @@ services:
       - internal
 
   session-server:
-    image: ghcr.io/mhbxyz/owp-session-server:0.9.0@sha256:e0634bf2fafd59bcb612c0ec93cb7e54190eb5b00c8c37ee0680b9e92ee29f68
+    image: ghcr.io/francotosqui/watchtogether-session-server:0.9.0
     container_name: owp-session
     environment:
       - ALLOWED_ORIGINS=https://jellyfin.example.com
@@ -81,7 +81,7 @@ volumes:
   caddy_config:
 ```
 
-The session-server image is pinned to the published 0.7.0 digest, which fixes [GHSA-fjpr-3g28-27r9](https://github.com/mhbxyz/OpenWatchParty/security/advisories/GHSA-fjpr-3g28-27r9). Do not use a floating `latest` tag for production. The immutable `v0.7.0` source tag still contains a Compose file pointing to the 0.6.0 image; if deploying from that checkout, update the image reference to the 0.7.0 release and verify the effective Compose configuration before pulling.
+The session-server example names the release version tag; add `@sha256:<digest>` from the published release to pin it. Every release since 0.7.0 includes the fix for [GHSA-fjpr-3g28-27r9](https://github.com/mhbxyz/OpenWatchParty/security/advisories/GHSA-fjpr-3g28-27r9). Do not use a floating `latest` tag for production. The immutable `v0.7.0` source tag still contains a Compose file pointing to the 0.6.0 image; if deploying from that checkout, update the image reference to the 0.7.0 release and verify the effective Compose configuration before pulling.
 
 ### Environment File
 
@@ -449,7 +449,7 @@ Before pulling, update the session-server image to the intended fixed release an
 ```bash
 # Download the canonical plugin package
 archive=/tmp/OpenWatchParty-v0.9.0.zip
-release=https://github.com/mhbxyz/OpenWatchParty/releases/download/v0.9.0/OpenWatchParty-v0.9.0.zip
+release=https://github.com/francotosqui/WatchTogether/releases/download/v0.9.0/OpenWatchParty-v0.9.0.zip
 curl -fL "$release" -o "$archive"
 curl -fL "$release.sha256" -o "$archive.sha256"
 (cd /tmp && sha256sum -c "$(basename "$archive").sha256")

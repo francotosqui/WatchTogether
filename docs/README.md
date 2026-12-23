@@ -20,7 +20,7 @@ npm run build     # Diagnostics, static build, search index and link verificatio
 npm run preview   # Serve the production build locally
 ```
 
-`SITE_BASE` selects the deployment path and defaults to `/`. `SITE_URL` controls the canonical site origin and defaults to `https://openwatchparty.com`. The deployment workflow sets both explicitly for the custom domain.
+`SITE_BASE` selects the deployment path and defaults to `/`. `SITE_URL` controls the canonical site origin and defaults to `https://francotosqui.github.io`. The deployment workflow sets both explicitly; the site is a GitHub Pages project site under `/WatchTogether/`.
 
 ## Source organization
 

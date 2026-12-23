@@ -444,7 +444,7 @@ validation and dispatch with a committed seed corpus, bounded input/time/RSS
 and room-state assertions. It runs for 30 seconds on pull requests and 300
 seconds weekly. Crash reproducers are retained as workflow artifacts; every
 server panic discovered must become a deterministic regression test.
-See the [fuzzing instructions](https://github.com/mhbxyz/OpenWatchParty/tree/main/src/server/fuzz).
+See the [fuzzing instructions](https://github.com/francotosqui/WatchTogether/tree/main/src/server/fuzz).
 
 ### Scaling Considerations
 

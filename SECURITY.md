@@ -18,7 +18,7 @@
 
 Do not open a public issue for a suspected vulnerability.
 
-Use [GitHub Private Vulnerability Reporting](https://github.com/mhbxyz/OpenWatchParty/security/advisories/new). Include affected versions, reproduction steps, impact, and any proposed mitigation. Avoid including real credentials, tokens, media, or personal data.
+Use [GitHub Private Vulnerability Reporting](https://github.com/francotosqui/WatchTogether/security/advisories/new). Include affected versions, reproduction steps, impact, and any proposed mitigation. Avoid including real credentials, tokens, media, or personal data.
 
 You should receive an acknowledgement within 3 business days and an initial assessment within 7 business days. Confirmed issues are coordinated privately until a fix and advisory are ready. Disclosure timing depends on severity and deployment impact.
 

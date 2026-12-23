@@ -15,7 +15,7 @@ on:
 
 env:
   REGISTRY: ghcr.io
-  IMAGE_NAME: mhbxyz/owp-session-server
+  IMAGE_NAME: francotosqui/watchtogether-session-server
 
 permissions: {}
 
@@ -81,11 +81,13 @@ jobs:
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          # The raw entry below is the only source of `latest`.
+          flavor: latest=false
           tags: |
             type=raw,value=beta,enable=${{ github.event_name == 'push' }}
             type=semver,pattern={{version}},enable=${{ github.event_name == 'release' }}
             type=semver,pattern={{major}}.{{minor}},enable=${{ github.event_name == 'release' }}
-            type=raw,value=latest,enable=${{ github.event_name == 'release' }}
+            type=raw,value=latest,enable=${{ github.event_name == 'release' && !github.event.release.prerelease }}
 
       - name: Build and push
         id: push
@@ -113,7 +115,7 @@ jobs:
       packages: write
     env:
       CERTIFICATE_IDENTITY: https://github.com/${{ github.workflow_ref }}
-      IMAGE_REF: ghcr.io/mhbxyz/owp-session-server@${{ needs.build-and-push.outputs.digest }}
+      IMAGE_REF: ghcr.io/francotosqui/watchtogether-session-server@${{ needs.build-and-push.outputs.digest }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 

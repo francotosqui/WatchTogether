@@ -539,8 +539,8 @@ When reporting issues, include:
 
 ### Where to Get Help
 
-- [GitHub Issues](https://github.com/mhbxyz/OpenWatchParty/issues) - Bug reports
-- [GitHub Issues](https://github.com/mhbxyz/OpenWatchParty/issues/new/choose) - Questions (choose the question template)
+- [GitHub Issues](https://github.com/francotosqui/WatchTogether/issues) - Bug reports
+- [GitHub Issues](https://github.com/francotosqui/WatchTogether/issues/new/choose) - Questions (choose the question template)
 - [Jellyfin Forums](https://forum.jellyfin.org/) - Community help
 
 ## Reset Procedures

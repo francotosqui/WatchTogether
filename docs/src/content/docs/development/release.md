@@ -54,42 +54,49 @@ The verified 0.7 release image is available as `ghcr.io/mhbxyz/owp-session-serve
 After the release workflow reports a successful image build and the image is available in GHCR, resolve its digest from the workflow output or registry. The current maintainer must update `infra/docker/prod/docker-compose.yml` to pair the release version tag with that exact registry digest, for example:
 
 ```yaml
-image: ghcr.io/mhbxyz/owp-session-server:0.8.0@sha256:<digest-from-the-successful-release-build>
+image: ghcr.io/francotosqui/watchtogether-session-server:0.9.0@sha256:<digest-from-the-successful-release-build>
 ```
 
 Commit the Compose pin update, then run `infra/scripts/verify-pins.sh` and review the pinned digest against the successful release build. For the 0.7 source after the follow-up update, the reference is `ghcr.io/mhbxyz/owp-session-server:0.7.0@sha256:8e925305e4fc750ad08c1bf50318ea4fa45996c6130a63486cbaf4a9d4b41c20`. Production Compose keeps JWT authentication required (`ALLOW_INSECURE_NO_AUTH=false`); coordinate server and plugin JWT configuration as described in [deployment](/operations/deployment/) and [configuration](/operations/configuration/).
+
+### First WatchTogether release
+
+The first image under the WatchTogether name has no digest until it is published, so the production Compose file and the installation, deployment and configuration examples name `ghcr.io/francotosqui/watchtogether-session-server:0.9.0` without one. After the 0.9.0 image is published:
+
+1. Append `@sha256:<digest-from-the-successful-release-build>` to that reference in the Compose file and in those examples.
+2. Delete the `watchtogether-session-server:0.9.0` exception from `infra/scripts/verify-pins.sh`, then run it.
 
 ## Artifact verification
 
 The release includes checksum files for the plugin ZIP and `owpctl` binaries, plus Sigstore bundles and provenance files for those artifacts and the session-server image. The image is identified by its registry digest rather than a downloadable checksum file; release SBOMs describe the shipped components. Confirm the GitHub Release and versioned GHCR image are available first, then verify checksums, signatures, and attestations before advising users to upgrade. For example, after installing Cosign and GitHub CLI, download the release assets and confirm they are published:
 
 ```bash
-gh release view vX.Y.Z --repo mhbxyz/OpenWatchParty
-gh release download vX.Y.Z --repo mhbxyz/OpenWatchParty --dir artifacts
+gh release view vX.Y.Z --repo francotosqui/WatchTogether
+gh release download vX.Y.Z --repo francotosqui/WatchTogether --dir artifacts
 (cd artifacts && sha256sum --check OpenWatchParty-vX.Y.Z.zip.sha256)
 
 cosign verify-blob \
   --bundle artifacts/OpenWatchParty-vX.Y.Z.zip.sigstore.json \
-  --certificate-identity 'https://github.com/mhbxyz/OpenWatchParty/.github/workflows/publish.yml@refs/tags/vX.Y.Z' \
+  --certificate-identity 'https://github.com/francotosqui/WatchTogether/.github/workflows/publish.yml@refs/tags/vX.Y.Z' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
   artifacts/OpenWatchParty-vX.Y.Z.zip
 gh attestation verify artifacts/OpenWatchParty-vX.Y.Z.zip \
-  --repo mhbxyz/OpenWatchParty \
+  --repo francotosqui/WatchTogether \
   --bundle artifacts/OpenWatchParty-vX.Y.Z.zip.provenance.jsonl \
-  --cert-identity 'https://github.com/mhbxyz/OpenWatchParty/.github/workflows/publish.yml@refs/tags/vX.Y.Z'
+  --cert-identity 'https://github.com/francotosqui/WatchTogether/.github/workflows/publish.yml@refs/tags/vX.Y.Z'
 ```
 
 Use the exact asset names, release tag and certificate identity from the release. Verify the image too, using the image digest and the release's `owp-session-server.sigstore.json` and `owp-session-server.provenance.jsonl` assets:
 
 ```bash
 cosign verify \
-  --certificate-identity 'https://github.com/mhbxyz/OpenWatchParty/.github/workflows/publish.yml@refs/tags/vX.Y.Z' \
+  --certificate-identity 'https://github.com/francotosqui/WatchTogether/.github/workflows/publish.yml@refs/tags/vX.Y.Z' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-  ghcr.io/mhbxyz/owp-session-server@sha256:<release-digest>
-gh attestation verify oci://ghcr.io/mhbxyz/owp-session-server@sha256:<release-digest> \
-  --repo mhbxyz/OpenWatchParty \
+  ghcr.io/francotosqui/watchtogether-session-server@sha256:<release-digest>
+gh attestation verify oci://ghcr.io/francotosqui/watchtogether-session-server@sha256:<release-digest> \
+  --repo francotosqui/WatchTogether \
   --bundle artifacts/owp-session-server.provenance.jsonl \
-  --cert-identity 'https://github.com/mhbxyz/OpenWatchParty/.github/workflows/publish.yml@refs/tags/vX.Y.Z'
+  --cert-identity 'https://github.com/francotosqui/WatchTogether/.github/workflows/publish.yml@refs/tags/vX.Y.Z'
 ```
 
 The workflow performs these checks during publication; maintainers should independently verify the published assets and image before announcing availability. Inspect the attached SBOMs if dependency inventory is needed.

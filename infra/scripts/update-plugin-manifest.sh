@@ -32,7 +32,7 @@ fi
 
 read -r checksum _ < <(md5sum -- "$zip_file")
 archive_name=$(basename -- "$zip_file")
-source_url="https://github.com/mhbxyz/OpenWatchParty/releases/download/${release_tag}/${archive_name}"
+source_url="https://github.com/francotosqui/WatchTogether/releases/download/${release_tag}/${archive_name}"
 temporary_file=$(mktemp "${manifest}.tmp.XXXXXX")
 trap 'rm -f -- "$temporary_file"' EXIT
 

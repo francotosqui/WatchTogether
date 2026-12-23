@@ -85,5 +85,6 @@ and release checksums available as a recovery path.
 For a downloaded plugin ZIP, fetch its `.sha256` file from the same release
 and verify it before extracting. Release workflows also publish Sigstore
 bundles, build attestations and SBOMs; verify these when your deployment
-process requires provenance checks. For the session server, pin the version
-and OCI digest shown in the current [deployment example](/operations/deployment/#docker-compose-deployment).
+process requires provenance checks. For the session server, use the version
+shown in the current [deployment example](/operations/deployment/#docker-compose-deployment)
+and pin the OCI digest published by that release.

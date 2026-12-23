@@ -18,8 +18,8 @@ title: "Guided Setup with owpctl"
 
 ```bash
 # Linux x86_64 example
-curl -fLO https://github.com/mhbxyz/OpenWatchParty/releases/latest/download/owpctl-linux-x86_64
-curl -fLO https://github.com/mhbxyz/OpenWatchParty/releases/latest/download/owpctl-linux-x86_64.sha256
+curl -fLO https://github.com/francotosqui/WatchTogether/releases/latest/download/owpctl-linux-x86_64
+curl -fLO https://github.com/francotosqui/WatchTogether/releases/latest/download/owpctl-linux-x86_64.sha256
 sha256sum -c owpctl-linux-x86_64.sha256
 chmod +x owpctl-linux-x86_64
 sudo install -m 0755 owpctl-linux-x86_64 /usr/local/bin/owpctl

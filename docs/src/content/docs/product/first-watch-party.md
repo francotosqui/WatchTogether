@@ -28,8 +28,8 @@ and `unzip`. Allow about 176 MB for the films plus space for Docker images
 and build caches. In a terminal:
 
 ```bash
-git clone https://github.com/mhbxyz/OpenWatchParty.git
-cd OpenWatchParty
+git clone https://github.com/francotosqui/WatchTogether.git
+cd WatchTogether
 just setup
 just up
 just status
