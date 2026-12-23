@@ -7,7 +7,7 @@ use url::Url;
 
 pub const PLUGIN_ID: &str = "0f2fd0fd-09ff-4f49-9f1c-4a8f421a4b7d";
 pub const REPOSITORY_URL: &str =
-    "https://mhbxyz.github.io/OpenWatchParty/jellyfin-plugin-repo/manifest.json";
+    "https://francotosqui.github.io/WatchTogether/jellyfin-plugin-repo/manifest.json";
 
 #[derive(Debug, Clone)]
 pub struct JellyfinClient {
@@ -193,7 +193,7 @@ impl JellyfinClient {
             return Ok(false);
         }
         repositories.push(RepositoryInfo {
-            name: "OpenWatchParty".to_string(),
+            name: "WatchTogether".to_string(),
             url: REPOSITORY_URL.to_string(),
             enabled: true,
         });
@@ -203,7 +203,7 @@ impl JellyfinClient {
 
     pub fn install_plugin(&self, version: &str) -> anyhow::Result<()> {
         let endpoint = format!(
-            "Packages/Installed/OpenWatchParty?assemblyGuid={PLUGIN_ID}&version={version}&repositoryUrl={}",
+            "Packages/Installed/WatchTogether?assemblyGuid={PLUGIN_ID}&version={version}&repositoryUrl={}",
             url::form_urlencoded::byte_serialize(REPOSITORY_URL.as_bytes()).collect::<String>()
         );
         self.post_empty::<serde_json::Value>(&endpoint, None)
@@ -300,6 +300,49 @@ fn checked_json<T: DeserializeOwned>(response: reqwest::blocking::Response) -> a
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::io::{Read, Write};
+
+    // Records one request and answers 204, as Jellyfin does for an installation.
+    fn capture_request(send: impl FnOnce(JellyfinClient)) -> String {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/", listener.local_addr().unwrap());
+        let server = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut buffer = [0; 4096];
+            let read = stream.read(&mut buffer).unwrap();
+            stream
+                .write_all(b"HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n")
+                .unwrap();
+            String::from_utf8_lossy(&buffer[..read]).into_owned()
+        });
+        send(
+            JellyfinClient::new(Url::parse(&url).unwrap())
+                .unwrap()
+                .with_token("test-token"),
+        );
+        server.join().unwrap()
+    }
+
+    #[test]
+    fn install_asks_the_watchtogether_catalog_for_the_plugin_guid() {
+        let request = capture_request(|client| client.install_plugin("0.9.0").unwrap());
+        let line = request.lines().next().unwrap();
+        assert!(
+            line.starts_with("POST /Packages/Installed/WatchTogether?"),
+            "{line}"
+        );
+        // With the GUID, Jellyfin ignores the name, which may still be
+        // OpenWatchParty when the previous catalog is configured too.
+        assert!(
+            line.contains(&format!("assemblyGuid={PLUGIN_ID}")),
+            "{line}"
+        );
+        assert!(line.contains("version=0.9.0"), "{line}");
+        assert!(
+            line.contains("repositoryUrl=https%3A%2F%2Ffrancotosqui.github.io%2FWatchTogether%2Fjellyfin-plugin-repo%2Fmanifest.json"),
+            "{line}"
+        );
+    }
     #[test]
     fn base_path_is_preserved_when_building_api_urls() {
         let client =

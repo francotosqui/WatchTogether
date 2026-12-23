@@ -138,7 +138,7 @@ mod tests {
     fn plan_summary_is_human_readable() {
         let plan = InstallationPlan {
             version: "0.3.3".to_string(),
-            image: "ghcr.io/mhbxyz/owp-session-server:0.3.3".to_string(),
+            image: "ghcr.io/francotosqui/watchtogether-session-server:0.3.3".to_string(),
             operations: vec!["validate Docker and Jellyfin"],
         };
         let summary = plan.summary();

@@ -66,7 +66,7 @@ pub fn plan(version: &str) -> anyhow::Result<InstallationPlan> {
     validate_version(version)?;
     Ok(InstallationPlan {
         version: version.to_string(),
-        image: format!("ghcr.io/mhbxyz/owp-session-server:{version}"),
+        image: format!("ghcr.io/francotosqui/watchtogether-session-server:{version}"),
         operations: vec![
             "validate Docker and Jellyfin",
             "install or update the Jellyfin plugin",
@@ -148,7 +148,7 @@ pub fn install(
             crate::storage::write_json(&paths.trust_store, &crate::trust::TrustStore::empty())?;
         }
 
-        let image = format!("ghcr.io/mhbxyz/owp-session-server:{version}");
+        let image = format!("ghcr.io/francotosqui/watchtogether-session-server:{version}");
         require_command("docker", &["pull", &image])?;
         let digest = image_digest(&image)?;
         let pinned_image = digest.clone().unwrap_or(image);

@@ -170,7 +170,11 @@ mod tests {
         let mut config = base_config();
         config.session_server.log_level = "debug".to_string();
         config.session_server.auth_mode = "asymmetric".to_string();
-        let compose = render_with(&config, "ghcr.io/mhbxyz/owp-session-server:0.3.3").unwrap();
+        let compose = render_with(
+            &config,
+            "ghcr.io/francotosqui/watchtogether-session-server:0.3.3",
+        )
+        .unwrap();
         assert!(compose.contains("LOG_LEVEL: debug"));
         assert!(compose.contains("JWT_AUTH_MODE: asymmetric"));
     }
@@ -179,7 +183,11 @@ mod tests {
     fn unsupported_log_level_is_rejected() {
         let mut config = base_config();
         config.session_server.log_level = "verbose".to_string();
-        let error = render_with(&config, "ghcr.io/mhbxyz/owp-session-server:0.3.3").unwrap_err();
+        let error = render_with(
+            &config,
+            "ghcr.io/francotosqui/watchtogether-session-server:0.3.3",
+        )
+        .unwrap_err();
         assert!(error.to_string().contains("session.log-level"));
     }
 
@@ -187,11 +195,19 @@ mod tests {
     fn newline_injection_is_rejected() {
         let mut config = base_config();
         config.session_server.log_level = "info\n      PRIVILEGED: \"true\"".to_string();
-        assert!(render_with(&config, "ghcr.io/mhbxyz/owp-session-server:0.3.3").is_err());
+        assert!(render_with(
+            &config,
+            "ghcr.io/francotosqui/watchtogether-session-server:0.3.3"
+        )
+        .is_err());
 
         let mut config = base_config();
         config.plugin.jwt_audience = "OpenWatchParty\"\n      EXTRA: x".to_string();
-        let error = render_with(&config, "ghcr.io/mhbxyz/owp-session-server:0.3.3").unwrap_err();
+        let error = render_with(
+            &config,
+            "ghcr.io/francotosqui/watchtogether-session-server:0.3.3",
+        )
+        .unwrap_err();
         assert!(error.to_string().contains("plugin.jwt-audience"));
     }
 
