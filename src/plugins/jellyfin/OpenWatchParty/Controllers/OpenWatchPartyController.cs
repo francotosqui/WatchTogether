@@ -592,15 +592,29 @@ public class OpenWatchPartyController : ControllerBase
         PluginConfiguration config,
         string? tokenType = null,
         int? ttlSeconds = null)
+        => GenerateJwtToken(userId, userName, config, RsaSigningKeyStore.ForPlugin(), tokenType, ttlSeconds);
+
+    internal static string GenerateJwtToken(
+        string userId,
+        string userName,
+        PluginConfiguration config,
+        RsaSigningKeyStore? keyStore,
+        string? tokenType = null,
+        int? ttlSeconds = null)
     {
         var ttl = ttlSeconds ?? config.TokenTtlSeconds;
-        var keyStore = RsaSigningKeyStore.ForPlugin();
         if (keyStore?.TryLoadActive(out var asymmetricIssuer, out var kid, out var rsa) == true
             && rsa != null)
         {
             using (rsa)
             {
-                var credentials = new SigningCredentials(new RsaSecurityKey(rsa) { KeyId = kid }, SecurityAlgorithms.RsaSha256);
+                // A cached signature provider would outlive this RSA instance and fail the next request.
+                var key = new RsaSecurityKey(rsa)
+                {
+                    KeyId = kid,
+                    CryptoProviderFactory = new CryptoProviderFactory { CacheSignatureProviders = false }
+                };
+                var credentials = new SigningCredentials(key, SecurityAlgorithms.RsaSha256);
                 return BuildToken(userId, userName, asymmetricIssuer, config.JwtAudience, ttl, credentials, kid, tokenType);
             }
         }
