@@ -8,7 +8,7 @@ Report vulnerabilities privately through the repository [Security Policy](https:
 
 ## Overview
 
-OpenWatchParty includes several security features to protect your installation:
+WatchTogether includes several security features to protect your installation:
 
 - **JWT Authentication** - Token-based access control
 - **CORS Protection** - Origin validation
@@ -45,7 +45,7 @@ openssl rand -base64 32
 
 #### 2. Configure Plugin
 
-1. Go to **Dashboard** > **Plugins** > **OpenWatchParty**
+1. Go to **Dashboard** > **Plugins** > **WatchTogether**
 2. Enter the secret in **JWT Secret**
 3. Click **Save**
 
@@ -319,7 +319,7 @@ This model assumes production settings: JWT authentication enabled (`JWT_SECRET`
 | Browser (Jellyfin Web origin) to session server WebSocket | WebSocket upgrade with an `Origin` header | Exact-match origin allowlist (`ALLOWED_ORIGINS`) checked before upgrade in `src/server/src/routes.rs`; JWT authentication for every room, chat and playback action |
 | Network to session server HTTP/WS ingress | TCP connections, WebSocket frames | Global and per-IP connection caps, 64 KiB frame limit, 10 s authentication deadline, 30 messages/1000 ms window, `TRUSTED_PROXIES`-gated `X-Forwarded-For` |
 | Browser/Jellyfin UI to plugin API and configuration | Plugin settings, diagnostics, client script, and per-user session JWT | Jellyfin restricts plugin configuration to administrators; diagnostics require administrator elevation and the custom diagnostics responses omit secret values. The standard authenticated administrator configuration GET returns the full plugin configuration, including `JwtSecret`, which the admin page loads into its password field. Treat administrator API credentials and configuration responses as secret-bearing, and never log or expose them. The public client script and ordinary viewing-client/token endpoint responses do not include the secret; token issuance requires Jellyfin authentication and is rate limited per user. |
-| Browser to Jellyfin media API | Playback and library requests | Jellyfin library permissions; OpenWatchParty does not proxy media or store Jellyfin credentials |
+| Browser to Jellyfin media API | Playback and library requests | Jellyfin library permissions; WatchTogether does not proxy media or store Jellyfin credentials |
 
 ### STRIDE Threats
 
@@ -411,8 +411,8 @@ Internet → [Jellyfin Auth] → Trusted Zone → [OpenWatchParty]
 ```
 
 **Implications:**
-- If a user can log into Jellyfin, they can use OpenWatchParty
-- There's no additional access control layer within OpenWatchParty
+- If a user can log into Jellyfin, they can use WatchTogether
+- There's no additional access control layer within WatchTogether
 - Restrict Jellyfin access to control who can use watch parties
 
 ### Recommendations

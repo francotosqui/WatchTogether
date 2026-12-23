@@ -8,7 +8,7 @@ This page summarizes the compatibility encoded by the repository's canonical ver
 
 ## Official Matrix
 
-| OpenWatchParty | Jellyfin packages | Jellyfin target ABI | Jellyfin image | File Transformation | Status |
+| WatchTogether | Jellyfin packages | Jellyfin target ABI | Jellyfin image | File Transformation | Status |
 |----------------|-------------------|---------------------|-----------------|---------------------|--------|
 | `0.9.0` | `12.0.0` | `12.0.0.0` | `12.1` | `3.0.1.0` | Supported |
 | `0.8.0` | `12.0.0` | `12.0.0.0` | `12.1` | `3.0.1.0` | Supported |
@@ -29,7 +29,7 @@ This matrix lists the current recommended plugin release for each Jellyfin line;
 ## How to Verify Locally
 
 1. Check Jellyfin version in **Dashboard -> Server -> General**.
-2. Check installed OpenWatchParty version in **Dashboard -> Plugins -> OpenWatchParty**.
+2. Check installed WatchTogether version in **Dashboard -> Plugins -> WatchTogether**.
 3. Compare against the matrix above.
 
 ## Related Files

@@ -320,7 +320,7 @@ Set JWT Secret in both:
 
 When using a reverse proxy, set the WebSocket URL in the plugin settings so the client connects through the proxy instead of directly to port 3000:
 
-1. Go to **Dashboard > Plugins > OpenWatchParty**
+1. Go to **Dashboard > Plugins > WatchTogether**
 2. Set **Session Server URL** to `wss://jellyfin.example.com/ws`
 3. Click **Save**
 

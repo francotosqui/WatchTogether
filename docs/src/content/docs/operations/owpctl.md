@@ -4,7 +4,7 @@ title: "Guided Setup with owpctl"
 
 <span id="guided-setup-with-owpctl" class="legacy-anchor"></span>
 
-`owpctl` installs, configures, diagnoses, upgrades and removes OpenWatchParty. It manages its own hardened Compose project and adopts your existing Jellyfin without rewriting its deployment files.
+`owpctl` installs, configures, diagnoses, upgrades and removes WatchTogether. It manages its own hardened Compose project and adopts your existing Jellyfin without rewriting its deployment files.
 
 ## Download
 

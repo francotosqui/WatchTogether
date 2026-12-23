@@ -2,7 +2,7 @@
 
 ## Our commitment
 
-OpenWatchParty welcomes contributions from people of all backgrounds and experience levels. We aim to make participation in issues, pull requests, and other project spaces respectful and constructive.
+WatchTogether welcomes contributions from people of all backgrounds and experience levels. We aim to make participation in issues, pull requests, and other project spaces respectful and constructive.
 
 ## Expected behavior
 

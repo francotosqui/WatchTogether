@@ -7,15 +7,15 @@ title: "User Guide"
 New here? Start with the [illustrated first watch-party tutorial](/product/first-watch-party/)
 for installation, screenshots and a complete two-user example.
 
-OpenWatchParty 0.7.0 targets Jellyfin ABI 12.0.0.0 and is validated on Jellyfin
+WatchTogether targets Jellyfin ABI 12.0.0.0 and is validated on Jellyfin
 12.1. See the [compatibility matrix](/operations/compatibility/)
 for other release lines. The Jellyfin plugin and session server are separate
 components; update the session server to 0.7.0 to receive its security fix.
 
 ## Getting Started
 
-Before using OpenWatchParty, ensure your Jellyfin administrator has:
-1. Installed the OpenWatchParty plugin
+Before using WatchTogether, ensure your Jellyfin administrator has:
+1. Installed the WatchTogether plugin
 2. Started the session server
 3. Confirmed that the plugin dashboard reports the client and session server as ready
 
@@ -40,7 +40,7 @@ As the host, you control playback for everyone. When you play, pause, or seek, a
 ### From the Header
 1. **Click the Watch Party button in the Jellyfin header** - Next to SyncPlay and Cast, with Search on the pages that show the app bar; nothing needs to be playing
 2. **Find the room** - Rooms appear in the list with participant counts
-3. **Click "Join"** - OpenWatchParty starts the room's movie and syncs you to the host's position
+3. **Click "Join"** - WatchTogether starts the room's movie and syncs you to the host's position
 
 A room marked **No media** has no video to join yet. Ask the host to start a video and create a room from the player.
 
@@ -202,7 +202,7 @@ The participants list shows how each person is doing, with a colored dot:
 | Needs to press Play | red | The browser blocked autoplay: tell them to press Play |
 | Not watching | grey | In the room without the video open |
 
-A status changes after it has held for about a second. People on an older version of OpenWatchParty show no status.
+A status changes after it has held for about a second. People on an older version of the plugin show no status.
 
 The arrow at the end of a person's row shows which **Audio** and **Subtitles** they have on (for example "Español (doblaje)" and "Spanish (forced)", or **Off**). It is only to see them: everyone chooses their own tracks in the player. Select the arrow again, or anywhere else in the panel, to close it. People on an older version show no arrow.
 
@@ -240,7 +240,7 @@ The chat feature allows you to communicate with other watch party participants i
 - **Username display** - Messages show the sender's Jellyfin username
 - **Timestamps** - Hover a message to see when it was sent
 - **Unread badge** - A red badge on the chat icon counts messages that arrived while the chat was closed
-- **SERVER lines** - OpenWatchParty's own notes about [starting together](#starting-together), with a tag and in italics; only "Started without…" counts as unread
+- **SERVER lines** - WatchTogether's own notes about [starting together](#starting-together), with a tag and in italics; only "Started without…" counts as unread
 - **Earlier messages** - Joining a room shows its last 50 messages, without counting them as unread
 - **Message limit** - Messages are limited to 500 characters
 - **Emoji picker** - Choose from categorized emojis or type shortcodes like `:smile:` with autocomplete suggestions
@@ -280,13 +280,13 @@ The button moves your video up to 0.5 s toward the host, never past them. Use it
 The button does nothing while you are in sync, while the room is paused or loading, or while a command from the host is being applied (the drop-down then says **Following the host...**). It also stays within the part of the video already loaded, so it never makes you wait for more video.
 
 The administrator enables the control under **Dashboard → Plugins →
-OpenWatchParty → Settings → Web Client**. This setting is off by default.
+WatchTogether → Settings → Web Client**. This setting is off by default.
 
 ![OpenWatchParty Web Client settings with guest sync adjustment enabled and room appearance values](/assets/images/plugin-configuration.png)
 
 ## Notifications
 
-OpenWatchParty displays toast notifications to keep you informed about room activity.
+WatchTogether displays toast notifications to keep you informed about room activity.
 
 ### System Notifications (Center)
 
@@ -329,7 +329,7 @@ When the chat is closed, or out of sight because the player's controls are hidde
 ## Troubleshooting
 
 ### "Watch Party button not visible"
-- Open Dashboard > Plugins > OpenWatchParty and verify client injection
+- Open Dashboard > Plugins > WatchTogether and verify client injection
 - Restart Jellyfin after installing or upgrading the plugin
 - Try refreshing the page (Ctrl+F5)
 
@@ -360,7 +360,7 @@ For more troubleshooting, see [Troubleshooting Guide](/operations/troubleshootin
 ## Active rooms (administrators)
 
 Jellyfin administrators see every open room in **Dashboard → Plugins →
-OpenWatchParty**, under **Active rooms**, right below the diagnostics. The list
+WatchTogether**, under **Active rooms**, right below the diagnostics. The list
 updates by itself while the page is open (the green **Live** dot) and shows, for
 each room, the Owner's photo, the room name, the Owner, how many people are in
 it and their names, whether it is playing or paused, what it is watching and how
@@ -387,7 +387,7 @@ approval room. The host sees requests below the room bar or in People.
 Hidden rooms appear neither in the room list nor on the home row. Share the
 existing invite link to bring people in. A valid invite link always enters
 directly, including when approval is required. People using an older version
-cannot ask to join and must update OpenWatchParty or use an invite link.
+cannot ask to join and must update WatchTogether or use an invite link.
 
 Jellyfin’s native **Skip Intro**, **Skip Recap** and **Skip Credits** buttons follow the room seek permission. Guests without that permission remain with the room, including when Jellyfin is configured to skip automatically.
 

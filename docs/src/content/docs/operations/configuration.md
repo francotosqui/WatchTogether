@@ -8,7 +8,7 @@ For most installations, use `owpctl configure` or the plugin health dashboard. D
 
 ## Plugin Configuration
 
-Access the plugin configuration page at **Dashboard** > **Plugins** > **OpenWatchParty**.
+Access the plugin configuration page at **Dashboard** > **Plugins** > **WatchTogether**.
 
 ### Settings
 
@@ -120,7 +120,7 @@ The client gets its configuration from the plugin. Most settings are automatic, 
 
 If the session server is on a different host or port:
 
-1. Go to **Dashboard** > **Plugins** > **OpenWatchParty**
+1. Go to **Dashboard** > **Plugins** > **WatchTogether**
 2. Set **Session Server URL** to your custom URL:
    ```
    wss://session.example.com/ws

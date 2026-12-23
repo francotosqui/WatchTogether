@@ -7,6 +7,12 @@ This release targets Jellyfin 12.0 and 12.1 with target ABI
 1.88 minimum supported toolchain. Plugin automatic updates remain disabled by
 default.
 
+OpenWatchParty continues under the name WatchTogether, with a new plugin
+catalog (`https://francotosqui.github.io/WatchTogether/jellyfin-plugin-repo/manifest.json`)
+and session server image (`ghcr.io/francotosqui/watchtogether-session-server`).
+The plugin GUID, settings and routes are unchanged; see
+[moving from OpenWatchParty](docs/src/content/docs/operations/plugin-updates.md#moving-from-openwatchparty).
+
 ### Added
 
 - Host controls over guests: allow them to seek, change what is playing or edit

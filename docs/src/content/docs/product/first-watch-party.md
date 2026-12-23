@@ -59,7 +59,7 @@ server; do not run `just up` against your existing Jellyfin.
 Download and verify `owpctl` using the commands in
 [Guided Setup and owpctl](/operations/owpctl/#download). Log into Jellyfin
 as an administrator and open **Dashboard → Advanced → API Keys → New API Key**.
-Give the key a name such as `OpenWatchParty setup`. Copy it for the next step;
+Give the key a name such as `WatchTogether setup`. Copy it for the next step;
 remove the key from Jellyfin after setup and diagnostics. The documented
 installer download is for Linux x86_64; for another host platform, use the
 [manual installation alternatives](/operations/installation/#manual-installation).
@@ -101,7 +101,7 @@ work `owpctl` intends to perform; previewing does not install anything.
 
 ### 3. Verify the installation
 
-In Jellyfin, open **Dashboard → Plugins → OpenWatchParty** and run diagnostics.
+In Jellyfin, open **Dashboard → Plugins → WatchTogether** and run diagnostics.
 The plugin, client injection and session server should all report **Ready**.
 If a check is blocked, follow the [installation guide](/operations/installation/#verification)
 and [troubleshooting guide](/operations/troubleshooting/) before inviting
@@ -150,7 +150,7 @@ server. It assumes Jellyfin is reachable there on `127.0.0.1:8096`.
    Caddy obtains TLS certificates and proxies WebSocket upgrades. Reload it
    after validating the configuration. The proxy must run on the host, or
    the upstream addresses must be adjusted to its container network.
-3. In **Dashboard → Plugins → OpenWatchParty**, set **Session Server URL** to
+3. In **Dashboard → Plugins → WatchTogether**, set **Session Server URL** to
    `wss://party.example.com/ws`. The session server's `ALLOWED_ORIGINS` must
    contain `https://jellyfin.example.com`; this is why the public Jellyfin
    address must be used in the installer above when guests are remote. Keep
@@ -188,9 +188,9 @@ next to **SyncPlay** and **Cast**.
 
 ![Jellyfin player header showing the Watch Party button marked 1, next to SyncPlay and Cast](/assets/images/tutorial-player-button.png)
 
-**1:** This is OpenWatchParty's player button, not Jellyfin's own
+**1:** This is WatchTogether's player button, not Jellyfin's own
 **SyncPlay** button beside it. On the pages that show the Jellyfin app bar,
-OpenWatchParty adds the same button next to SyncPlay; it opens the same panel.
+WatchTogether adds the same button next to SyncPlay; it opens the same panel.
 
 Check that the panel says **Online**, then select **Create Room**. It will
 turn into a bar at the top right showing `<your username>'s room`; select its
@@ -220,7 +220,7 @@ movie details without joining. For the manual path, start **the same movie**,
 select **Watch Party** in the player, find `<host>'s room` under **Available
 rooms**, and select **Join**.
 
-![Guest's OpenWatchParty panel showing the host's room and its Join button](/assets/images/tutorial-guest-join.png)
+![Guest's WatchTogether panel showing the host's room and its Join button](/assets/images/tutorial-guest-join.png)
 
 Select **Join** for the correct host. You can leave and rejoin while the host
 keeps the movie and room open.
@@ -262,7 +262,7 @@ that is watching a movie does not show a queue.
 ![Live up-next countdown with Cancel and Next controls above the episode queue](/assets/images/watch-party-up-next.png)
 
 The administrator can change the room interface theme, opacity and text size under
-**Dashboard → Plugins → OpenWatchParty → Web Client**. If enabled, the guest's
+**Dashboard → Plugins → WatchTogether → Web Client**. If enabled, the guest's
 sync adjustment control nudges only that guest's video toward the host. See
 the [User Guide](/product/user-guide/) for these controls,
 host reconnect behavior and participant status details.

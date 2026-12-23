@@ -8,7 +8,7 @@ title: "Troubleshooting Guide"
 
 1. [ ] Session server running? (`curl http://localhost:3000/health`)
 2. [ ] Plugin installed? (Check Dashboard > Plugins)
-3. [ ] Client injection ready in the OpenWatchParty plugin dashboard? (Custom HTML is only a fallback.)
+3. [ ] Client injection ready in the WatchTogether plugin dashboard? (Custom HTML is only a fallback.)
 4. [ ] Browser cache cleared? (Ctrl+F5)
 5. [ ] Correct WebSocket URL?
 6. [ ] Reverse proxy routes `/ws` to the session server, and the server port is reachable only from trusted hosts?
@@ -28,8 +28,8 @@ title: "Troubleshooting Guide"
 
 **Solutions:**
 
-1. **Check the OpenWatchParty plugin dashboard**
-   - Go to Dashboard > Plugins > OpenWatchParty and run diagnostics.
+1. **Check the WatchTogether plugin dashboard**
+   - Go to Dashboard > Plugins > WatchTogether and run diagnostics.
    - Verify client injection reports ready. Native injection does not need a Custom HTML entry.
    - If native injection is blocked, follow [Client Injection Compatibility Fallbacks](/operations/installation/#client-injection-compatibility-fallbacks). For the Custom HTML fallback, add this line under Dashboard > General > Branding:
      ```html
@@ -48,12 +48,12 @@ title: "Troubleshooting Guide"
      - `CORS` - WebSocket blocked (check CORS config)
 
 4. **Verify plugin is installed**
-   - Dashboard > Plugins should show "OpenWatchParty"
+   - Dashboard > Plugins should show "WatchTogether"
    - Check Jellyfin logs for plugin load errors
 
 5. **Validate automatic injection runtime (File Transformation)**
    - Registration alone is not sufficient. Confirm callback execution in logs.
-   - Look for OpenWatchParty logs:
+   - Look for WatchTogether logs:
      - `Registered File Transformation pattern 'index.html' -> callback 'TransformIndexHtml'`
      - `Registered File Transformation pattern 'home-html\..*\.chunk\.js' -> callback 'TransformHomeChunkScript'`
      - `TransformIndexHtml invoked for file ...`
@@ -192,7 +192,7 @@ See [Configuration: Room queue and lifecycle](/operations/configuration/#room-qu
    - Max 30 token requests per fixed one-minute window
    - Wait and try again
 
-### Jellyfin 12: every OpenWatchParty request returns 401
+### Jellyfin 12: every WatchTogether request returns 401
 
 **Symptoms:**
 - The Watch Party panel loads but no request succeeds
@@ -206,9 +206,9 @@ OpenWatchParty `0.7.0` is the current Jellyfin 12 plugin release and sends the m
 
 **Solutions:**
 
-1. **Upgrade OpenWatchParty**
+1. **Upgrade WatchTogether**
    - Install `0.7.0` on Jellyfin 12, or `0.3.4` on Jellyfin 10.11, from the compatible plugin repository entry or manually.
-   - Verify the installed version in **Dashboard** > **Plugins** > **OpenWatchParty**.
+   - Verify the installed version in **Dashboard** > **Plugins** > **WatchTogether**.
 
 2. **Temporary stopgap only**
 
@@ -225,7 +225,7 @@ OpenWatchParty `0.7.0` is the current Jellyfin 12 plugin release and sends the m
 ### The WebSocket connects but the session server rejects the token
 
 **Symptoms:**
-- The OpenWatchParty panel loads but never joins a room
+- The WatchTogether panel loads but never joins a room
 - The session server logs `Client connected: …` immediately followed by `Auth failed for …: Invalid token: InvalidSignature`
 - The plugin diagnostics may report `authentication_configuration` as passing
 
@@ -238,7 +238,7 @@ The plugin's **Allow insecure unauthenticated development** setting does not wor
 **Solutions:**
 
 1. **Managed deployments** (installed with `owpctl`): run `owpctl doctor`, which performs an authenticated WebSocket ping/pong and reports this failure directly. For HS256 or hybrid, use `owpctl configure --rotate-jwt-secret --yes --api-token-file <protected-file>` to update the shared secret on both sides. In asymmetric mode, verify the trust store and use `owpctl pair` to register the plugin's current signing key.
-2. **Manual HS256 or hybrid deployments**: set the same strong value in *Dashboard → Plugins → OpenWatchParty → JWT secret* and in the session server's `JWT_SECRET` environment variable, then restart the session server. For asymmetric mode, ensure the active plugin public key is in the server trust store. Confirm the server started with `JWT authentication is enabled` and check for `InvalidSignature` after a browser reload.
+2. **Manual HS256 or hybrid deployments**: set the same strong value in *Dashboard → Plugins → WatchTogether → JWT secret* and in the session server's `JWT_SECRET` environment variable, then restart the session server. For asymmetric mode, ensure the active plugin public key is in the server trust store. Confirm the server started with `JWT authentication is enabled` and check for `InvalidSignature` after a browser reload.
 
 ### Diagnostics report the session server as unreachable
 
@@ -299,7 +299,7 @@ HLS (HTTP Live Streaming) breaks video into small segments (typically 2-10 secon
 1. **Buffering during sync**
    ```
    Problem: Video buffers, reports paused state, triggers sync issues
-   Solution: OpenWatchParty filters these "false pauses" automatically
+   Solution: WatchTogether filters these "false pauses" automatically
    If issues persist: reduce video quality to improve buffering
    ```
 
@@ -379,7 +379,7 @@ HLS (HTTP Live Streaming) breaks video into small segments (typically 2-10 secon
 4. **If rate limited frequently**
    - Check for browser extensions that might cause extra requests
    - Check for scripts auto-refreshing the page
-   - Verify you're not running multiple tabs with OpenWatchParty
+   - Verify you're not running multiple tabs with WatchTogether
 
 ### Panel Opens But Empty
 
@@ -564,7 +564,7 @@ docker restart session-server
 
 ### Reset Plugin Configuration
 
-1. Dashboard > Plugins > OpenWatchParty
+1. Dashboard > Plugins > WatchTogether
 2. Clear all fields
 3. Save
 4. Restart Jellyfin

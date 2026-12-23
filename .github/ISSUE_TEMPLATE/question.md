@@ -1,6 +1,6 @@
 ---
 name: Question
-about: Ask for help with OpenWatchParty
+about: Ask for help with WatchTogether
 title: "[Question]: "
 labels: question
 ---

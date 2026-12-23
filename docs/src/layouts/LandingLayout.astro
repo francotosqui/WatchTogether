@@ -16,10 +16,10 @@ const { title, description } = Astro.props;
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#080b18" />
     <meta name="description" content={description} />
-    <title>{title} | OpenWatchParty</title>
+    <title>{title} | WatchTogether</title>
     <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />
     <link rel="icon" href={withBase('/app-icon.png')} />
-    <meta property="og:title" content={`${title} | OpenWatchParty`} />
+    <meta property="og:title" content={`${title} | WatchTogether`} />
     <meta property="og:description" content={description} />
     <meta property="og:image" content={new URL(withBase('/app-icon.png'), Astro.site)} />
     {fontHead.map(({ attrs }) => <link {...attrs} />)}

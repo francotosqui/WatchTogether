@@ -44,7 +44,7 @@ docker inspect --format='{{.State.Health.Status}}' session-server
 Check if plugin is loaded:
 ```bash
 curl -H "Authorization: MediaBrowser Token=\"TOKEN\"" \
-  "http://localhost:8096/System/Plugins" | jq '.[] | select(.Name == "OpenWatchParty")'
+  "http://localhost:8096/System/Plugins" | jq '.[] | select(.Name == "WatchTogether")'
 ```
 
 ## Logging
@@ -234,7 +234,7 @@ services:
 # /usr/local/bin/check-owp.sh
 
 if ! curl -sf http://localhost:3000/health > /dev/null; then
-    echo "OpenWatchParty session server is DOWN" | mail -s "ALERT: OWP Down" admin@example.com
+    echo "WatchTogether session server is DOWN" | mail -s "ALERT: OWP Down" admin@example.com
 fi
 ```
 
@@ -268,14 +268,14 @@ groups:
         labels:
           severity: critical
         annotations:
-          summary: "OpenWatchParty session server is down"
+          summary: "WatchTogether session server is down"
 
       - alert: OWPConnectionLimitReached
         expr: increase(owp_connections_rejected_total{reason="connection_limit"}[10m]) > 0
         labels:
           severity: warning
         annotations:
-          summary: "OpenWatchParty refused connections at its connection limit"
+          summary: "WatchTogether refused connections at its connection limit"
 
       - alert: OWPClientsFallingBehind
         expr: rate(owp_send_failures_total[5m]) > 1
@@ -283,7 +283,7 @@ groups:
         labels:
           severity: warning
         annotations:
-          summary: "OpenWatchParty is dropping messages for clients that cannot keep up"
+          summary: "WatchTogether is dropping messages for clients that cannot keep up"
 ```
 
 ### Uptime Monitoring
@@ -309,7 +309,7 @@ Combine the session server metrics with container metrics:
 
 ```json
 {
-  "title": "OpenWatchParty",
+  "title": "WatchTogether",
   "panels": [
     {
       "title": "Sessions and Rooms",
@@ -357,9 +357,9 @@ Create a simple status page:
 ```html
 <!DOCTYPE html>
 <html>
-<head><title>OpenWatchParty Status</title></head>
+<head><title>WatchTogether Status</title></head>
 <body>
-  <h1>OpenWatchParty Status</h1>
+  <h1>WatchTogether Status</h1>
   <div id="status">Checking...</div>
   <script>
     fetch('/api/health')

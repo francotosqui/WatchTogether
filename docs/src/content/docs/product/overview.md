@@ -4,7 +4,7 @@ title: "Overview"
 
 <span id="overview" class="legacy-anchor"></span>
 
-OpenWatchParty is a Jellyfin plugin for watching the same movie or TV episode together in Jellyfin Web. The room host controls seeking; every participant can play or pause for the whole room. Clients use clock synchronization and drift correction to keep playback aligned.
+WatchTogether is a Jellyfin plugin for watching the same movie or TV episode together in Jellyfin Web. The room host controls seeking; every participant can play or pause for the whole room. Clients use clock synchronization and drift correction to keep playback aligned.
 
 ## How a watch party works
 
@@ -13,7 +13,7 @@ OpenWatchParty is a Jellyfin plugin for watching the same movie or TV episode to
 3. The room coordinates playback while each person's Jellyfin client streams the media.
 4. The host can leave the room open for a compatible participant to take over, or close it for everyone.
 
-Each participant needs an account on the Jellyfin server and access to the media being watched. OpenWatchParty supports direct play and HLS streams; each client receives video according to its Jellyfin playback and network conditions.
+Each participant needs an account on the Jellyfin server and access to the media being watched. WatchTogether supports direct play and HLS streams; each client receives video according to its Jellyfin playback and network conditions.
 
 ## What you can do
 

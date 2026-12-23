@@ -6,7 +6,7 @@ title: "REST API"
 
 ## Overview
 
-The OpenWatchParty plugin exposes REST API endpoints through Jellyfin's web server.
+The WatchTogether plugin exposes REST API endpoints through Jellyfin's web server.
 
 **Base URL:** `http(s)://<jellyfin-host>:<port>/OpenWatchParty`
 
@@ -260,7 +260,7 @@ TOKEN=$(curl -s -X POST "http://localhost:8096/Users/AuthenticateByName" \
   -H "Content-Type: application/json" \
   -d '{"Username":"admin","Pw":"password"}' | jq -r '.AccessToken')
 
-# Get OpenWatchParty token
+# Get WatchTogether token
 curl -H "Authorization: MediaBrowser Token=\"$TOKEN\"" \
   "http://localhost:8096/OpenWatchParty/Token"
 ```

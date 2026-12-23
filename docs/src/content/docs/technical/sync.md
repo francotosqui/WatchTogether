@@ -6,7 +6,7 @@ title: "Synchronization Algorithms"
 
 ## Overview
 
-OpenWatchParty uses multiple algorithms to maintain playback synchronization between clients, addressing the specific challenges of HLS/transcoded streaming.
+WatchTogether uses multiple algorithms to maintain playback synchronization between clients, addressing the specific challenges of HLS/transcoded streaming.
 
 ## 1. Clock Synchronization (Simplified NTP)
 
@@ -214,7 +214,7 @@ The sqrt curve applies corrections within 0.90x-1.15x; the client resets playbac
 
 ### Paused Rooms
 
-When `shared_playback_control` is negotiated by both the guest and current host, a guest's play or pause becomes a room `player_event`; the server returns the canonical event to all members, including its sender. For 1.5 s (`OWN_COMMAND_HOLD_MS`) the guest ignores a stale host state update with the opposite play state; the server also filters conflicting host state during its command hold. Without that capability, a guest pause stays local. OpenWatchParty's own applied room commands are suppressed to avoid echoes. The player-exit pause and play while the room waits for the host are not guest commands.
+When `shared_playback_control` is negotiated by both the guest and current host, a guest's play or pause becomes a room `player_event`; the server returns the canonical event to all members, including its sender. For 1.5 s (`OWN_COMMAND_HOLD_MS`) the guest ignores a stale host state update with the opposite play state; the server also filters conflicting host state during its command hold. Without that capability, a guest pause stays local. WatchTogether's own applied room commands are suppressed to avoid echoes. The player-exit pause and play while the room waits for the host are not guest commands.
 
 A paused room sends no unchanged state updates, so the loop pauses a guest whose video plays while the room is paused and the play did not reach the room (while it waits for the host). It waits while a room command is being applied or a host play is scheduled.
 

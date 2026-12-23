@@ -4,7 +4,7 @@ title: "Development Guide"
 
 <span id="development-guide" class="legacy-anchor"></span>
 
-Contribute to OpenWatchParty development.
+Contribute to WatchTogether development.
 
 - [Setup](/development/setup/) - Development environment
 - [Contributing](/development/contributing/) - How to contribute

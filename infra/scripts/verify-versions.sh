@@ -99,7 +99,7 @@ expected_compatibility_row="| \`$version\` | \`$jellyfin_package\` | \`$jellyfin
 assert_contains 'Canonical compatibility row' "$compatibility_document" "$expected_compatibility_row"
 assert_contains 'Compatibility File Transformation ABI' "$compatibility_document" "archive ABI \`$file_transformation_abi\`"
 
-assert_contains 'Installation product version' "$installation_document" "OpenWatchParty \`$version\`"
+assert_contains 'Installation product version' "$installation_document" "WatchTogether \`$version\`"
 assert_contains 'Installation Jellyfin target ABI' "$installation_document" "Jellyfin ABI \`$jellyfin_target_abi\`"
 assert_contains 'Installation Jellyfin image version' "$installation_document" "image \`$jellyfin_image\`"
 assert_contains 'Installation File Transformation version' "$installation_document" "version \`$file_transformation\`"

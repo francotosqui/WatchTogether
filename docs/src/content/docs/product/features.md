@@ -31,7 +31,7 @@ Near an episode's outro, or near its end when no outro segment is available, the
 
 ## Compatibility
 
-OpenWatchParty **0.7.0** targets Jellyfin ABI **12.0.0.0**. Its plugin package is built against Jellyfin packages **12.0.0**, and the project validates the plugin on Jellyfin **12.1**. The plugin is for Jellyfin 12; use the release and compatibility information for the supported Jellyfin 10.11 line when running that server version.
+WatchTogether targets Jellyfin ABI **12.0.0.0**. Its plugin package is built against Jellyfin packages **12.0.0**, and the project validates the plugin on Jellyfin **12.1**. The plugin is for Jellyfin 12; use the release and compatibility information for the supported Jellyfin 10.11 line when running that server version.
 
 See the [Compatibility Matrix](/operations/compatibility/) for release-specific details. Client features are negotiated with the session server, so older servers or clients may not show newer controls.
 

@@ -5,16 +5,16 @@ title: "Jellyfin SyncPlay Reference"
 <span id="jellyfin-syncplay-reference" class="legacy-anchor"></span>
 
 :::note[Historical reference]
-This document preserves a historical reference snapshot of Jellyfin's native SyncPlay material checked in January 2026; it is not a statement about later Jellyfin releases. The OpenWatchParty comparison rows reflect product 0.7.0 and protocol 1 as of October 2026.
+This document preserves a historical reference snapshot of Jellyfin's native SyncPlay material checked in January 2026; it is not a statement about later Jellyfin releases. The WatchTogether comparison rows reflect product 0.7.0 and protocol 1 as of October 2026.
 :::
 
 ## Overview
 
-Jellyfin SyncPlay is the built-in synchronized playback feature that allows multiple users to watch content together. Understanding its architecture helps inform design decisions for OpenWatchParty.
+Jellyfin SyncPlay is the built-in synchronized playback feature that allows multiple users to watch content together. Understanding its architecture helps inform design decisions for WatchTogether.
 
-**Key differences from OpenWatchParty:**
+**Key differences from WatchTogether:**
 
-| Aspect | Jellyfin SyncPlay | OpenWatchParty |
+| Aspect | Jellyfin SyncPlay | WatchTogether |
 |--------|-------------------|----------------|
 | Architecture | Integrated into Jellyfin | Standalone plugin + server |
 | Transport | REST API + Jellyfin messages | Dedicated WebSocket |
@@ -362,11 +362,11 @@ Based on GitHub issues:
 2. **Sync correction issues**: Can cause problems when precise sync isn't needed
 3. **Pause/resume desync**: Occasional further desync after pause/resume cycles
 
-## Comparison with OpenWatchParty
+## Comparison with WatchTogether
 
 ### Time Sync Approach
 
-| Aspect | Jellyfin SyncPlay | OpenWatchParty |
+| Aspect | Jellyfin SyncPlay | WatchTogether |
 |--------|-------------------|----------------|
 | Algorithm | Min-delay selection | Lowest-RTT of recent eight samples, then EMA (α=0.4) |
 | Samples | 8 (sliding window) | 8-sample window |
@@ -381,7 +381,7 @@ Based on GitHub issues:
 
 ### Drift Correction
 
-| Aspect | Jellyfin SyncPlay | OpenWatchParty |
+| Aspect | Jellyfin SyncPlay | WatchTogether |
 |--------|-------------------|----------------|
 | Strategy | SpeedToSync + SkipToSync | Continuous rate adjustment |
 | Rate range | 0.2x - 2.0x | 0.90x - 1.15x |
@@ -390,7 +390,7 @@ Based on GitHub issues:
 
 ### Architecture
 
-| Aspect | Jellyfin SyncPlay | OpenWatchParty |
+| Aspect | Jellyfin SyncPlay | WatchTogether |
 |--------|-------------------|----------------|
 | Deployment | Integrated | Plugin + external server |
 | Dependencies | None | Rust server required |

@@ -6,13 +6,13 @@ title: "File Transformation Integration"
 
 ## Overview
 
-This document describes how to integrate OpenWatchParty with the [jellyfin-plugin-file-transformation](https://github.com/IAmParadox27/jellyfin-plugin-file-transformation) to automatically inject the client script into Jellyfin's `index.html`, eliminating the manual Custom HTML configuration step.
+This document describes how to integrate WatchTogether with the [jellyfin-plugin-file-transformation](https://github.com/IAmParadox27/jellyfin-plugin-file-transformation) to automatically inject the client script into Jellyfin's `index.html`, eliminating the manual Custom HTML configuration step.
 
 The development environment pins File Transformation `3.0.1.0` with archive ABI `12.0.0`. File Transformation 3.0.1.0 publishes one archive per Jellyfin ABI: use `Release-12.0.0.zip` for Jellyfin 12.
 
 ## How It Works
 
-When Jellyfin loads OpenWatchParty, the plugin detects whether the [file-transformation](https://github.com/IAmParadox27/jellyfin-plugin-file-transformation) plugin is installed. If found, it registers transformations that inject the client script automatically:
+When Jellyfin loads WatchTogether, the plugin detects whether the [file-transformation](https://github.com/IAmParadox27/jellyfin-plugin-file-transformation) plugin is installed. If found, it registers transformations that inject the client script automatically:
 
 - `index.html` callback inserts `<script src="../OpenWatchParty/ClientScript?v=<hash>" defer></script>` before `</body>`
 - `home-html\..*\.chunk\.js` callback appends a guarded fallback loader for Jellyfin home chunk builds, with the same URL

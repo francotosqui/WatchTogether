@@ -167,4 +167,4 @@ npm ci
 npm run dev
 ```
 
-Open the printed address with the `/OpenWatchParty/` base path. `npm run build` checks the Astro components, builds the static site and search index, and verifies local links. See [the site README](https://github.com/francotosqui/WatchTogether/blob/main/docs/README.md) for source organization and deployment settings.
+Open the printed address. `npm run build` checks the Astro components, builds the static site and search index, and verifies local links. See [the site README](https://github.com/francotosqui/WatchTogether/blob/main/docs/README.md) for source organization and deployment settings.

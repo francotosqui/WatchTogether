@@ -1,6 +1,6 @@
 ---
 name: Feature request
-about: Suggest a change or improvement to OpenWatchParty
+about: Suggest a change or improvement to WatchTogether
 title: "[Feature]: "
 labels: enhancement
 ---

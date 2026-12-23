@@ -142,7 +142,7 @@ update_compatibility_row() {
     [[ -f $source ]] || fail "missing file $relative"
     if ! awk -v row="| \`$new_version\` | \`$jellyfin_package\` | \`$jellyfin_target_abi\` | \`$jellyfin_image\` | \`$file_transformation\` | Supported |" \
         -v version="$new_version" '
-        /^\|[[:space:]]*OpenWatchParty[[:space:]]*\|/ { header = 1 }
+        /^\|[[:space:]]*WatchTogether[[:space:]]*\|/ { header = 1 }
         header && !inserted && /^\|[-| ]+\|[[:space:]]*$/ {
             print
             print row
@@ -188,8 +188,8 @@ update_compatibility_row
 # The backticks below are literal Markdown, not command substitution.
 # shellcheck disable=SC2016
 apply_sed 'docs/src/content/docs/operations/installation.md' 'installation product version' \
-    'OpenWatchParty `[0-9]+\.[0-9]+\.[0-9]+`' \
-    's/OpenWatchParty `[0-9]+\.[0-9]+\.[0-9]+`/OpenWatchParty `'"$new_version"'`/'
+    'WatchTogether `[0-9]+\.[0-9]+\.[0-9]+`' \
+    's/WatchTogether `[0-9]+\.[0-9]+\.[0-9]+`/WatchTogether `'"$new_version"'`/'
 
 # A digest, when present, stays untouched here: the release digest only exists
 # after the publish workflow builds the image, and the pin is added or refreshed
@@ -231,18 +231,18 @@ if ((${#changed_files[@]} > 0)); then
 fi
 
 if ((${#changed_files[@]} == 0)); then
-    printf 'No changes: every mirror already records OpenWatchParty %s (version.json has %s).\n' \
+    printf 'No changes: every mirror already records WatchTogether %s (version.json has %s).\n' \
         "$new_version" "$current_version"
     exit 0
 fi
 
 if [[ $dry_run == true ]]; then
-    printf 'Dry run: OpenWatchParty %s would update %d file(s):\n' "$new_version" "${#changed_files[@]}"
+    printf 'Dry run: WatchTogether %s would update %d file(s):\n' "$new_version" "${#changed_files[@]}"
 else
     for relative in "${changed_files[@]}"; do
         cat -- "$shadow_root/$relative" > "$repository_root/$relative"
     done
-    printf 'Updated OpenWatchParty %s in %d file(s):\n' "$new_version" "${#changed_files[@]}"
+    printf 'Updated WatchTogether %s in %d file(s):\n' "$new_version" "${#changed_files[@]}"
 fi
 
 for relative in "${changed_files[@]}"; do

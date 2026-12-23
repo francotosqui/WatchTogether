@@ -1,6 +1,6 @@
-# Contributing to OpenWatchParty
+# Contributing to WatchTogether
 
-Thank you for helping improve OpenWatchParty. The [full contributing guide](docs/src/content/docs/development/contributing.md) covers setup, code style, testing, and the pull request process.
+Thank you for helping improve WatchTogether. The [full contributing guide](docs/src/content/docs/development/contributing.md) covers setup, code style, testing, and the pull request process.
 
 1. Search [existing issues](https://github.com/francotosqui/WatchTogether/issues) before reporting a bug or proposing a change. Use the issue templates for bugs, feature requests, or questions.
 2. For significant changes, open an issue to discuss the approach before starting work.

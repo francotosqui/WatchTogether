@@ -6,13 +6,13 @@ title: "Architecture"
 
 ## System Overview
 
-OpenWatchParty consists of three main components that work together to provide synchronized media playback.
+WatchTogether consists of three main components that work together to provide synchronized media playback.
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────┐
 │                           Jellyfin Server                                │
 │  ┌─────────────────────────────────────────────────────────────────┐    │
-│  │                    OpenWatchParty Plugin (C#)                    │    │
+│  │                    WatchTogether Plugin (C#)                     │    │
 │  │  ┌─────────────────┐  ┌─────────────────┐  ┌────────────────┐   │    │
 │  │  │  ClientScript   │  │  Configuration  │  │   JWT Token    │   │    │
 │  │  │    Endpoint     │  │      Page       │  │    Endpoint    │   │    │

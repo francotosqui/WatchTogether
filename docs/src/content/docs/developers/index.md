@@ -4,7 +4,7 @@ title: "Developer documentation"
 
 <span id="developer-documentation" class="legacy-anchor"></span>
 
-Build on OpenWatchParty or contribute to the project. The technical references and development workflows live here.
+Build on WatchTogether or contribute to the project. The technical references and development workflows live here.
 
 ## Understand the system
 

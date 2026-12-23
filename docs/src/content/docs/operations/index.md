@@ -4,7 +4,7 @@ title: "Operations Guide"
 
 <span id="operations-guide" class="legacy-anchor"></span>
 
-Deploy, configure, and maintain OpenWatchParty.
+Deploy, configure, and maintain WatchTogether.
 
 ## Install and configure
 

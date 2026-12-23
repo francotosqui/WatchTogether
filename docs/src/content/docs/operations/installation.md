@@ -18,14 +18,14 @@ This uses the current user's configuration and Docker access. For a system-wide 
 
 ## Prerequisites
 
-- **Jellyfin Server** version compatible with your OpenWatchParty build (see [Compatibility Matrix](/operations/compatibility/))
+- **Jellyfin Server** version compatible with your WatchTogether build (see [Compatibility Matrix](/operations/compatibility/))
 - **Docker** and **Docker Compose** (recommended)
 - **Port 3000** available for the session server
 - Admin access to Jellyfin
 
 ### Version Selection
 
-- **OpenWatchParty `0.9.0`** targets Jellyfin ABI `12.0.0.0`
+- **WatchTogether `0.9.0`** targets Jellyfin ABI `12.0.0.0`
 - **Jellyfin 10.11 line**: use the compatible `0.3.4` plugin release; do not install the Jellyfin 12 plugin on that line
 - **Validated environment**: Jellyfin packages `12.0.0` and image `12.1`
 - **Session protocol**: version `1`; it is independent of the plugin ABI
@@ -36,10 +36,10 @@ This uses the current user's configuration and Docker access. For a system-wide 
 | You are... | Recommended path |
 |------------|------------------|
 | Running an existing Jellyfin server | Install the plugin repository, then deploy the pre-built session-server image |
-| Evaluating OpenWatchParty locally | Use the development stack documented under Development |
+| Evaluating WatchTogether locally | Use the development stack documented under Development |
 | Contributing code | Clone the repository and use `just up` |
 
-> `just up` is a development command. It starts a separate Jellyfin test instance and must not be used to install OpenWatchParty into an existing Jellyfin deployment.
+> `just up` is a development command. It starts a separate Jellyfin test instance and must not be used to install WatchTogether into an existing Jellyfin deployment.
 
 ## Quick Start For An Existing Jellyfin Server
 
@@ -52,7 +52,7 @@ This uses the current user's configuration and Docker access. For a system-wide 
 https://francotosqui.github.io/WatchTogether/jellyfin-plugin-repo/manifest.json
 ```
 
-3. Open **Catalog**, install **OpenWatchParty**, and restart Jellyfin.
+3. Open **Catalog**, install **WatchTogether**, and restart Jellyfin.
 
 The plugin includes native client-script injection. File Transformation and Custom HTML are optional compatibility fallbacks, not required installation steps.
 
@@ -78,7 +78,7 @@ The `0.7.0` session-server release fixes [GHSA-fjpr-3g28-27r9](https://github.co
 
 ### 3. Configure And Verify
 
-1. Open **Dashboard** > **Plugins** > **OpenWatchParty**.
+1. Open **Dashboard** > **Plugins** > **WatchTogether**.
 2. Paste the same JWT secret.
 3. Set the session WebSocket URL, or explicitly trust same-host port 3000 auto-detection.
 4. Save, reload Jellyfin Web, and open a movie.
@@ -97,7 +97,7 @@ Native injection is enabled by the plugin and is the recommended mode. If anothe
 
 ### File Transformation
 
-Install [jellyfin-plugin-file-transformation](https://github.com/IAmParadox27/jellyfin-plugin-file-transformation) version `3.0.1.0`. OpenWatchParty registers its transformation automatically.
+Install [jellyfin-plugin-file-transformation](https://github.com/IAmParadox27/jellyfin-plugin-file-transformation) version `3.0.1.0`. WatchTogether registers its transformation automatically.
 
 ### Custom HTML
 
@@ -121,7 +121,7 @@ Use the official image from GitHub Container Registry:
 
 ```bash
 JWT_SECRET="$(openssl rand -base64 32)"
-printf 'Configure this same JWT secret in the OpenWatchParty plugin: %s\n' "$JWT_SECRET"
+printf 'Configure this same JWT secret in the WatchTogether plugin: %s\n' "$JWT_SECRET"
 
 # Use a versioned image, never a floating tag. Keep port 3000 on loopback
 # when a reverse proxy on the same host connects to it.
@@ -145,7 +145,7 @@ docker build --build-arg BUILD_MODE=release \
 
 # Run the container
 JWT_SECRET="$(openssl rand -base64 32)"
-printf 'Configure this same JWT secret in the OpenWatchParty plugin: %s\n' "$JWT_SECRET"
+printf 'Configure this same JWT secret in the WatchTogether plugin: %s\n' "$JWT_SECRET"
 docker run -d \
   --name owp-session \
   -p 127.0.0.1:3000:3000 \
@@ -163,7 +163,7 @@ Requirements:
 export ALLOWED_ORIGINS="https://jellyfin.example.com"
 export JWT_SECRET="$(openssl rand -base64 32)"
 export HOST=127.0.0.1
-printf 'Configure this same JWT secret in the OpenWatchParty plugin: %s\n' "$JWT_SECRET"
+printf 'Configure this same JWT secret in the WatchTogether plugin: %s\n' "$JWT_SECRET"
 cd src/server
 cargo build --release
 ./target/release/session-server
@@ -181,7 +181,7 @@ Install directly from Jellyfin's plugin interface:
    https://francotosqui.github.io/WatchTogether/jellyfin-plugin-repo/manifest.json
    ```
 3. Go to **Catalog** tab
-4. Find **OpenWatchParty** and click **Install**
+4. Find **WatchTogether** and click **Install**
 5. Restart Jellyfin
 6. Open the plugin dashboard and verify native client injection
 
@@ -227,7 +227,7 @@ This method provides automatic update notifications when new versions are releas
 
 4. **Verify Client Injection**
 
-   Open the OpenWatchParty plugin dashboard, run diagnostics, then reload Jellyfin Web.
+   Open the WatchTogether plugin dashboard, run diagnostics, then reload Jellyfin Web.
 
 ## Verification
 
@@ -243,7 +243,7 @@ curl http://localhost:3000/health
 ### Check Plugin
 
 1. Go to **Dashboard** > **Plugins**
-2. "OpenWatchParty" should appear in the plugin list
+2. "WatchTogether" should appear in the plugin list
 3. Check the logs for startup messages:
    ```
     [OpenWatchParty] JWT authentication is enabled.
@@ -281,7 +281,7 @@ Releases include SHA-256 checksums, Sigstore signature bundles, build attestatio
 
 ```bash
 JWT_SECRET="$(openssl rand -base64 32)"
-printf 'Configure this same JWT secret in the OpenWatchParty plugin: %s\n' "$JWT_SECRET"
+printf 'Configure this same JWT secret in the WatchTogether plugin: %s\n' "$JWT_SECRET"
 docker run -d \
   -p 127.0.0.1:3000:3000 \
   -e ALLOWED_ORIGINS="https://jellyfin.example.com" \

@@ -6,7 +6,7 @@ title: "WebSocket Protocol Specification"
 
 ## Overview
 
-OpenWatchParty uses a JSON-over-WebSocket protocol for real-time communication between clients and the session server.
+WatchTogether uses a JSON-over-WebSocket protocol for real-time communication between clients and the session server.
 
 **Endpoint:** `ws(s)://<host>:3000/ws`
 

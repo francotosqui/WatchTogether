@@ -1,4 +1,4 @@
-# OpenWatchParty project site
+# WatchTogether project site
 
 The site uses **Astro** for the product pages and **Starlight** for illustrated guides, installation documentation and developer references. It builds to static files for GitHub Pages.
 

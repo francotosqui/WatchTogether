@@ -4,14 +4,14 @@ title: "Contributing Guide"
 
 <span id="contributing-guide" class="legacy-anchor"></span>
 
-Thank you for your interest in contributing to OpenWatchParty!
+Thank you for your interest in contributing to WatchTogether!
 
 ## Getting Started
 
 1. **Fork the repository** on GitHub
 2. **Clone your fork**:
    ```bash
-   git clone https://github.com/YOUR-USERNAME/OpenWatchParty.git
+   git clone https://github.com/YOUR-USERNAME/WatchTogether.git
    cd WatchTogether
    ```
 3. **Set up development environment**:
@@ -267,4 +267,4 @@ By contributing, you agree that your contributions will be licensed under the sa
 
 ## Thank You!
 
-Every contribution matters - from fixing typos to implementing features. Thank you for helping make OpenWatchParty better!
+Every contribution matters - from fixing typos to implementing features. Thank you for helping make WatchTogether better!

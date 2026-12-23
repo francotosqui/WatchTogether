@@ -6,14 +6,14 @@ title: "Frequently Asked Questions"
 
 ## General
 
-### What is OpenWatchParty?
-OpenWatchParty is a Jellyfin plugin that lets multiple users watch the same video in sync. When the host plays, pauses, or seeks, everyone follows automatically.
+### What is WatchTogether?
+WatchTogether is a Jellyfin plugin that lets multiple users watch the same video in sync. When the host plays, pauses, or seeks, everyone follows automatically.
 
 ### Is it free?
-Yes, OpenWatchParty is open source and free to use.
+Yes, WatchTogether is open source and free to use.
 
 ### Does it work with Plex or Emby?
-No, OpenWatchParty is designed specifically for Jellyfin. It uses Jellyfin's plugin API and web interface.
+No, WatchTogether is designed specifically for Jellyfin. It uses Jellyfin's plugin API and web interface.
 
 ### Do all participants need Jellyfin accounts?
 Yes, everyone needs access to the same Jellyfin server and the media library.
@@ -30,7 +30,7 @@ Yes, you can run Jellyfin and the session server on the same machine. They use d
 No, but it's recommended. You can build and run the Rust session server manually if preferred.
 
 ### Do I need to add a script tag manually?
-No in the supported Jellyfin environment. OpenWatchParty includes native client injection. File Transformation and Custom HTML remain compatibility fallbacks for unusual Jellyfin Web deployments.
+No in the supported Jellyfin environment. WatchTogether includes native client injection. File Transformation and Custom HTML remain compatibility fallbacks for unusual Jellyfin Web deployments.
 
 ## Usage
 
@@ -55,7 +55,7 @@ No. Each client transcodes independently based on their connection and device. S
 The clients synchronize their clocks and compare playback position. Small drift is corrected gradually; larger differences may trigger a seek. Network delay, buffering and browser behavior affect how closely playback stays aligned, so there is no fixed accuracy guarantee.
 
 ### Why do I see slight speed changes?
-OpenWatchParty temporarily adjusts playback speed to correct drift. The allowed adjustment range is 0.90x to 1.15x; the client may seek when drift is too large to correct this way.
+WatchTogether temporarily adjusts playback speed to correct drift. The allowed adjustment range is 0.90x to 1.15x; the client may seek when drift is too large to correct this way.
 
 ### Can a guest adjust synchronization manually?
 If the administrator enables **Show the sync adjustment button in rooms**, guests can move their own video up to half a second toward the host. It does not affect anyone else's playback or allow guests to seek the room.
@@ -63,7 +63,7 @@ If the administrator enables **Show the sync adjustment button in rooms**, guest
 ### Does buffering affect sync?
 Yes. A buffering client may fall behind while its video loads; the participant list can show its status when the session server supports participant status.
 
-### Does OpenWatchParty queue TV episodes?
+### Does WatchTogether queue TV episodes?
 Yes. For an episode, the host's client can fill the room queue with up to five following episodes. The room queue holds up to 20 items, including the current one. The host controls the queue and can cancel the 10-second up-next countdown. Queue controls require compatible client and session-server versions.
 
 ## Technical
@@ -87,7 +87,7 @@ No. They are separate components. OpenWatchParty 0.7.0 includes a session-server
 
 ### The Watch Party button doesn't appear
 1. Check that the plugin is installed (Dashboard > Plugins)
-2. Open the OpenWatchParty plugin dashboard and verify client injection
+2. Open the WatchTogether plugin dashboard and verify client injection
 3. Hard refresh the page (Ctrl+F5)
 
 See [Troubleshooting Guide](/operations/troubleshooting/#watch-party-button-not-visible) for detailed solutions.
