@@ -67,3 +67,20 @@ public class PluginTests
         Assert.Equal(expectedAbi.Value, pluginAbi.Value);
     }
 }
+
+/// <summary>
+/// Identity that Jellyfin reads from a plugin instance.
+/// </summary>
+[Collection(PluginInstanceCollection.Name)]
+public class PluginIdentityTests
+{
+    [Fact]
+    public void Plugin_IsNamedWatchTogether_AndKeepsItsFileAndPageNames()
+    {
+        using var host = new TestPlugin();
+
+        Assert.Equal("WatchTogether", host.Plugin.Name);
+        Assert.Equal("OpenWatchPartyPlugin.xml", host.Plugin.ConfigurationFileName);
+        Assert.Equal("OpenWatchParty", Assert.Single(host.Plugin.GetPages()).Name);
+    }
+}

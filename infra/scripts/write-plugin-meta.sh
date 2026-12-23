@@ -29,7 +29,7 @@ jq -n \
       changelog: "",
       description: "Watch movies together in sync with friends",
       guid: "0f2fd0fd-09ff-4f49-9f1c-4a8f421a4b7d",
-      name: "OpenWatchParty",
+      name: "WatchTogether",
       overview: "",
       owner: "",
       targetAbi: $target_abi,

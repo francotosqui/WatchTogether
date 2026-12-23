@@ -7,9 +7,9 @@
     <Version>$(OpenWatchPartyVersion)</Version>
     <AssemblyVersion>$(OpenWatchPartyVersion).0</AssemblyVersion>
     <FileVersion>$(OpenWatchPartyVersion).0</FileVersion>
-    <Authors>mhbxyz</Authors>
+    <Authors>Manoah B. and WatchTogether contributors</Authors>
     <Description>Watch movies together in sync with friends on Jellyfin</Description>
-    <RepositoryUrl>https://github.com/mhbxyz/OpenWatchParty</RepositoryUrl>
+    <RepositoryUrl>https://github.com/francotosqui/WatchTogether</RepositoryUrl>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <NoWarn>CS1591</NoWarn>
     <ClientSourceDir>$(MSBuildProjectDirectory)\..\..\..\clients\jellyfin-web</ClientSourceDir>

@@ -66,7 +66,7 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
         }
     }
 
-    public override string Name => "OpenWatchParty";
+    public override string Name => "WatchTogether";
 
     public override Guid Id => new(PluginGuid);
 
@@ -92,6 +92,8 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
         {
             new PluginPageInfo
             {
+                // Part of the config page URL (configurationpage?name=), so it
+                // keeps the previous product name.
                 Name = "OpenWatchParty",
                 EmbeddedResourcePath = GetType().Namespace + ".Web.configPage.html"
             }

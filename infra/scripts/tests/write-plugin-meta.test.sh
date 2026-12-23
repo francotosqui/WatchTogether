@@ -14,6 +14,7 @@ expected_auto_update=$(jq -r '.jellyfinPluginAutoUpdate // false' "$repository_r
 [[ $(jq -er '.version' "$output_file") == "$expected_version" ]]
 [[ $(jq -er '.targetAbi' "$output_file") == "$expected_abi" ]]
 [[ $(jq -er '.guid' "$output_file") == '0f2fd0fd-09ff-4f49-9f1c-4a8f421a4b7d' ]]
+[[ $(jq -er '.name' "$output_file") == 'WatchTogether' ]]
 [[ $(jq -r '.autoUpdate' "$output_file") == "$expected_auto_update" ]]
 
 fixture="$temporary_dir/version.json"
