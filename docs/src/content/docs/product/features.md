@@ -4,13 +4,13 @@ title: "Features"
 
 <span id="features" class="legacy-anchor"></span>
 
-OpenWatchParty 0.7.0 adds shared playback controls, host recovery, participant status, episode queues and player appearance settings. It runs in Jellyfin Web; it does not add controls to Jellyfin's native mobile or TV apps.
+WatchTogether adds synchronized rooms to Jellyfin, with shared playback controls, guest permissions, private rooms, chat, a queue and saved sessions. It runs in Jellyfin Web; it does not add controls to Jellyfin's native mobile or TV apps.
 
 ## Rooms and playback
 
 - Create a room from the video player. The host's current media starts the room.
 - Join from the Watch Party panel, an invite link, or a Watch Parties home row when available.
-- Play and pause are shared by the host and guests. Seeking remains host-only.
+- Play and pause are shared by the host and guests. Seeking is host-only unless the host allows it for guests.
 - Clients correct playback drift automatically. The host can leave a room open for a compatible participant to take over; a short disconnect gives the same host 10 seconds to reconnect first.
 - Hosts can create short-lived, room-specific invite links. The invite ticket does not contain a Jellyfin password, API token, or session token. Invites require configured JWT authentication.
 - The room bar shows connection and synchronization state, participant names and (with a compatible session server) participant playback status.
@@ -37,7 +37,7 @@ See the [Compatibility Matrix](/operations/compatibility/) for release-specific 
 
 ## Security and updates
 
-The Jellyfin plugin and session server are separate components. For 0.7.0, update the session server to 0.7.0 to receive its security fix; updating only the plugin does not fix an older session server. Keep the plugin version compatible with your Jellyfin line. Follow the [installation guide](/operations/installation/) and [security guide](/operations/security/) for upgrade steps.
+The Jellyfin plugin and session server are separate components. Update both to the same version: updating only the plugin does not fix an older session server. Keep the plugin version compatible with your Jellyfin line. Follow the [installation guide](/operations/installation/) and [security guide](/operations/security/) for upgrade steps.
 
 ## Other capabilities
 

@@ -7,7 +7,7 @@ title: "Your First Watch Party: Illustrated Walkthrough"
 This walkthrough takes you from a working Jellyfin server to a room with two
 people watching together. Follow **one** setup path, then continue with the
 shared host-and-guest steps. The walkthrough screenshots show Jellyfin 12.1
-with OpenWatchParty 0.7.0. The plugin targets Jellyfin ABI 12.0.0.0 and is
+with WatchTogether 0.9.0. The plugin targets Jellyfin ABI 12.0.0.0 and is
 intended for Jellyfin 12. Check the [compatibility matrix](/operations/compatibility/)
 before installing on another server version.
 
@@ -91,13 +91,13 @@ Select **Install** only when the URL and plan are correct. Keep the terminal
 open until installation and checks complete. For the full installer options,
 see [Guided Setup and owpctl](/operations/owpctl/).
 
-The screenshots show the actual 0.7.0 setup form and a preview against the
+The screenshots show the actual 0.9.0 setup form and a preview against the
 isolated local demo server. The API token field is blank. Your plan lists the
 work `owpctl` intends to perform; previewing does not install anything.
 
-![The 0.7.0 owpctl setup form with the local Jellyfin demo URL and an empty temporary API token field](/assets/images/tutorial-setup-form.png)
+![The 0.9.0 owpctl setup form with the local Jellyfin demo URL and an empty temporary API token field](/assets/images/tutorial-setup-form.png)
 
-![The real owpctl 0.7.0 preview plan for validation, plugin setup, authentication configuration, session server deployment and health checks](/assets/images/tutorial-setup-preview.png)
+![The real owpctl 0.9.0 preview plan for validation, plugin setup, authentication configuration, session server deployment and health checks](/assets/images/tutorial-setup-preview.png)
 
 ### 3. Verify the installation
 
@@ -194,10 +194,10 @@ WatchTogether adds the same button next to SyncPlay; it opens the same panel.
 
 Check that the panel says **Online**, then select **Create Room**. It will
 turn into a bar at the top right showing `<your username>'s room`; select its
-people icon to see your name with a **Host** badge. Keep the movie open while
+people icon to see your name with an **Owner** badge. Keep the movie open while
 the guest joins.
 
-![WatchTogether lobby in the player showing an Online connection, no active rooms and the Create Room button](/assets/images/tutorial-lobby.png)
+![WatchTogether lobby in the player showing an Online connection, no active rooms, the room access options and the Create Room button](/assets/images/tutorial-lobby.png)
 
 An empty room list before creation is normal. If you see **Offline**, check
 the [connection troubleshooting](/operations/troubleshooting/#cannot-connect-to-session-server).
@@ -226,25 +226,26 @@ Select **Join** for the correct host. You can leave and rejoin while the host
 keeps the movie and room open.
 
 Select the people icon in the room bar: it shows **2** and lists both names,
-with a **Host** badge on the host. On the guest side the dot at the left of the
+with an **Owner** badge on the host. On the guest side the dot at the left of the
 bar turns green when in sync (hover it to read **In sync**). Initial catch-up
 may take a few seconds. Ask the host to resume playback, then have the guest
-pause and play once: both actions apply to the room. Seeking is still host-only.
+pause and play once: both actions apply to the room. Seeking is
+host-only unless the host allows it under **Guest controls**.
 Chat opens from the chat icon. The exit icon asks before leaving; a guest can
 leave, while a host can pass the room to a compatible participant or close it
 for everyone.
 
-![Participant room bar listing both names and the host badge, with the green sync status](/assets/images/tutorial-guest-sync.png)
+![Participant room bar listing both names, the Owner badge and what guests can do, with the green sync status](/assets/images/tutorial-guest-sync.png)
 
 The green **In sync** state is the confirmation on the guest side.
 
 If the host leaves while a compatible participant is present, the
 confirmation names the person who will take over. After the host leaves, that
-participant sees the Host badge and the room stays open.
+participant sees the **Owner** badge and the room stays open.
 
 ![Host leave confirmation naming testclient1 as the next host](/assets/images/watch-party-host-transfer.png)
 
-![Participant list after the host transfer, with testclient1 marked Host](/assets/images/watch-party-host-role.png)
+![Participant list after the host transfer, with testclient1 marked Owner](/assets/images/watch-party-host-role.png)
 
 **Done:** two distinct accounts see the same room and movie, and the guest
 follows the host. If the guest can play the movie but cannot join, compare the
@@ -254,8 +255,8 @@ movie on both sides and check the [user guide](/product/user-guide/) and
 For a series, the host's player fills a queue with upcoming episodes (up to 20
 items total). The **Queue** control lets the host reorder or remove upcoming
 episodes; guests can view it. Near the credits, a 10-second **Up next** strip
-lets the host cancel the advance or start the next episode immediately. A room
-that is watching a movie does not show a queue.
+lets the host cancel the advance or start the next episode immediately. For a
+movie nothing is queued by itself: the host adds items with the **+** button.
 
 ![WatchTogether episode queue with the current episode, the automatically added next episode and host queue controls](/assets/images/watch-party-queue.png)
 

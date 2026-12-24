@@ -450,7 +450,7 @@ Response to `create_room` or `join_room`:
 Updates participant counter and shows toast for new participant.
 
 #### `participant_list`
-Stores the participants' names and optional client ids for the current room and shows them instead of the count, one row per name with a separate **Host** badge. Lists for another room are ignored, and joining another room clears the previous names. The statuses are cleared until `participant_statuses` follows. Only a client that negotiated `room_moderation` receives ids.
+Stores the participants' names and optional client ids for the current room and shows them instead of the count, one row per name with a separate **Owner** badge for the host. Lists for another room are ignored, and joining another room clears the previous names. The statuses are cleared until `participant_statuses` follows. Only a client that negotiated `room_moderation` receives ids.
 
 #### `client_left`
 Updates the count and normally shows the generic participant-left notice. When its client id matches a pending host moderation request, it instead names the removed or blocked participant.

@@ -10,7 +10,7 @@ for installation, screenshots and a complete two-user example.
 WatchTogether targets Jellyfin ABI 12.0.0.0 and is validated on Jellyfin
 12.1. See the [compatibility matrix](/operations/compatibility/)
 for other release lines. The Jellyfin plugin and session server are separate
-components; update the session server to 0.7.0 to receive its security fix.
+components: update both to the same version.
 
 ## Getting Started
 
@@ -111,7 +111,7 @@ As the host, your actions control everyone:
 | Close for everyone | Room closes for everyone |
 
 The leave confirmation names the participant who will take over before you
-leave. The promoted participant then sees the **Host** badge in the room's
+leave. The promoted participant then sees the **Owner** badge in the room's
 participant list.
 
 ### Removing someone
@@ -178,7 +178,7 @@ In a room the panel becomes a single bar at the top right (below the header when
 - **Sync dot** - Your sync status; hover it for the details (the host's is always green)
 - **Latency** - Round-trip time from you to the session server, in milliseconds
 - **Room name** - Current watch party name; hover it if it is cut short
-- **Participants** (people icon and count) - Opens the list of who is watching, with a **Host** badge, each person's status, and the [guest controls](#guest-controls)
+- **Participants** (people icon and count) - Opens the list of who is watching, with an **Owner** badge on the host, each person's status, and the [guest controls](#guest-controls)
 - **Chat** (chat icon) - Opens the chat; a red badge counts unread messages
 - **Sync adjustment** (circular arrows, guests only, when the administrator enables it) - Shows how far you are from the host and lets you nudge your video toward them; see [Sync adjustment](#sync-adjustment)
 - **Queue** (list icon) - Opens the room's queue and library search; see [Using the room queue](#using-the-room-queue)

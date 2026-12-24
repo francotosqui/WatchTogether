@@ -81,7 +81,7 @@ Use HTTPS for Jellyfin Web and WSS (WebSocket Secure) for the session server whe
 The plugin issues signed session tokens after Jellyfin authentication. Production installations require a configured JWT secret; the unauthenticated mode is for isolated development only. Invite links also require JWT authentication. See the [Security Guide](/operations/security/).
 
 ### Does updating the Jellyfin plugin update the session server?
-No. They are separate components. OpenWatchParty 0.7.0 includes a session-server security fix, so update the session server to 0.7.0 as well as keeping the plugin compatible with your Jellyfin version. See [Plugin Updates](/operations/plugin-updates/).
+No. They are separate components. Update both to the same version, and keep the plugin compatible with your Jellyfin version. See [Plugin Updates](/operations/plugin-updates/).
 
 ## Troubleshooting
 

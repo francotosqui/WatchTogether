@@ -202,12 +202,12 @@ See [Configuration: Room queue and lifecycle](/operations/configuration/#room-qu
 
 Jellyfin 12 disables legacy authorization. The `DisableLegacyAuthorization` migration turns off `EnableLegacyAuthorization`, so the legacy `X-Emby-Token` header no longer resolves and only `Authorization: MediaBrowser Token="..."` is accepted.
 
-OpenWatchParty `0.7.0` is the current Jellyfin 12 plugin release and sends the modern `Authorization` header. `0.3.4` is the current release for Jellyfin 10.11. Do not assume historical plugin releases target or support Jellyfin 12; check the [compatibility matrix](/operations/compatibility/).
+Releases for Jellyfin 12 send the modern `Authorization` header. `0.3.4` is the current release for Jellyfin 10.11. Do not assume historical plugin releases target or support Jellyfin 12; check the [compatibility matrix](/operations/compatibility/).
 
 **Solutions:**
 
 1. **Upgrade WatchTogether**
-   - Install `0.7.0` on Jellyfin 12, or `0.3.4` on Jellyfin 10.11, from the compatible plugin repository entry or manually.
+   - Install the current release on Jellyfin 12, or `0.3.4` on Jellyfin 10.11, from the compatible plugin repository entry or manually.
    - Verify the installed version in **Dashboard** > **Plugins** > **WatchTogether**.
 
 2. **Temporary stopgap only**
