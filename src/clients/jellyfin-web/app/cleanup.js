@@ -42,6 +42,7 @@
       state.ws.close();
       state.ws = null;
     }
+    lc?.removeConnectionListeners?.();
     if (OWP.ui?.removeHeaderButtons) OWP.ui.removeHeaderButtons();
     cleanupPanel();
     OWP.stateLifecycle.releaseVideoBinding();

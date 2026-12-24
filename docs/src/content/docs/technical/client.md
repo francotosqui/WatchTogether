@@ -195,6 +195,12 @@ resets room state and rejects late room-state replies. An older server without
 host transfer closes the room on host disconnect, so the host does not attempt
 room recovery in that case.
 
+A network path can die without closing the socket. After 45s with no message,
+the next ping interval sends a probe `ping`; if nothing arrives within 8s, the
+client handles the socket as closed. When the browser comes back online or the
+page is shown again, a pending reconnect happens at once, and a socket quiet for
+5s is probed.
+
 The server decides whether a reconnecting host reclaims its role during the
 10s authenticated recovery window or returns as a guest after transfer.
 Explicit leave cancels automatic rejoin. `disconnect()` disables reconnect,

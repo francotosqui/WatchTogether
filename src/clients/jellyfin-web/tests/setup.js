@@ -4,7 +4,10 @@
 
 globalThis.window = globalThis;
 globalThis.window.location = { protocol: 'https:', hostname: 'localhost', hash: '' };
-globalThis.document = { documentElement: { lang: 'en' }, querySelector: () => null };
+globalThis.document = { documentElement: { lang: 'en' }, querySelector: () => null,
+  addEventListener: () => {}, removeEventListener: () => {} };
+globalThis.addEventListener = () => {};
+globalThis.removeEventListener = () => {};
 globalThis.setTimeout = setTimeout;
 globalThis.clearTimeout = clearTimeout;
 

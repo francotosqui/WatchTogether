@@ -151,6 +151,9 @@
     AUTH_RETRY_MAX_MS: 300000,    // Max retry delay after a blocked authentication (5min)
     AUTH_TOAST_SUPPRESS_MS: 30000, // Do not repeat the same auth error toast (30s)
     ROOM_REJOIN_TIMEOUT_MS: 5000,
+    CONNECTION_STALE_MS: 45000,   // Silence this long (the server's heartbeat is every 20s) gets a probe ping
+    CONNECTION_PROBE_MS: 8000,    // A probe with no message back this long means the connection is dead
+    CONNECTION_RECENT_MS: 5000,   // Going online or showing the page probes a socket quiet for this long
     MEDIA_READY_POLL_MS: 100,
     MEDIA_READY_TIMEOUT_MS: 15000,
     MEDIA_READY_MAX_REOPENS: 3,   // Times the room media is opened again when it does not show up
@@ -307,6 +310,8 @@
     memberIds: [],               // The ids this client may still be in its room under, for a rejoin to replace them
     rejectedRejoinRoomIds: [],
     roomRejoinTimer: null,
+    lastMessageAt: 0,            // When the current socket opened or last received a message
+    probeTimer: null,            // Waiting for any message after a probe ping
     serverOffsetMs: 0,
     hasTimeSync: false,
   });

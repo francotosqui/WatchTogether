@@ -17,11 +17,11 @@ async function startProxy() {
     upstreams.add(upstream);
     let pending = Buffer.alloc(0);
     let upgraded = false;
-    browser.on('data', data => upstream.write(data));
+    browser.on('data', data => { if (!link.frozen) upstream.write(data); });
     browser.on('error', () => {});
     upstream.on('error', () => {});
     browser.on('close', () => { if (!link.cut) upstream.destroy(); });
-    upstream.on('close', () => { upstreams.delete(upstream); browser.destroy(); });
+    upstream.on('close', () => { upstreams.delete(upstream); if (!link.frozen) browser.destroy(); });
     upstream.on('data', data => {
       pending = Buffer.concat([pending, data]);
       if (!upgraded) {
@@ -48,7 +48,7 @@ async function startProxy() {
         pending = pending.subarray(header + length);
         if ((frame[0] & 15) === 9) {
           upstream.write(pong);
-        } else if (!link.cut) browser.write(frame);
+        } else if (!link.cut && !link.frozen) browser.write(frame);
       }
     });
   });
@@ -61,8 +61,16 @@ async function startProxy() {
       link.browser.destroy();
       return link;
     },
+    // The path dies without telling anyone: both sides stay open, nothing
+    // gets through.
+    freeze() {
+      const link = live.at(-1);
+      link.frozen = true;
+      return link;
+    },
     upstreamOpen: link => upstreams.has(link.upstream),
     close() {
+      live.forEach(link => link.browser.destroy());
       upstreams.forEach(upstream => upstream.destroy());
       server.close();
     },
@@ -133,6 +141,17 @@ test.describe('behind a proxy that answers pings for the browser', () => {
     await expect.poll(() => names(guest)).toEqual([helpers.GUEST_USER, helpers.HOST_USER]);
     await expect.poll(async () => (await helpers.owpState(host)).isHost).toBe(true);
     await expect.poll(() => proxies[0].upstreamOpen(old)).toBe(false);
+  });
+
+  test('a guest whose connection dies in silence notices and comes back', async () => {
+    test.setTimeout(240_000);
+    const before = await helpers.owpState(guest);
+    proxies[1].freeze();
+    await expect.poll(async () => {
+      const state = await helpers.owpState(guest);
+      return state.wsState === 1 && state.inRoom && state.clientId !== before.clientId;
+    }, { timeout: 100_000, intervals: [1000] }).toBe(true);
+    await expect.poll(() => names(host)).toEqual([helpers.GUEST_USER, helpers.HOST_USER]);
   });
 
   test('a guest who never comes back leaves the room', async () => {

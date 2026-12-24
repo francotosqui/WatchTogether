@@ -5,7 +5,7 @@
   const utils = OWP.utils;
   const ui = OWP.ui;
   const t = OWP.i18n.t;
-  const { DEFAULT_WS_URL, RECONNECT_BASE_MS, RECONNECT_MAX_MS, ROOM_REJOIN_TIMEOUT_MS, PING_INIT_MS, PING_STABLE_MS, PING_STABLE_AFTER, AUTH_TOAST_SUPPRESS_MS, PROTOCOL_VERSION, CLIENT_FEATURES } = OWP.constants;
+  const { DEFAULT_WS_URL, RECONNECT_BASE_MS, RECONNECT_MAX_MS, ROOM_REJOIN_TIMEOUT_MS, PING_INIT_MS, PING_STABLE_MS, PING_STABLE_AFTER, AUTH_TOAST_SUPPRESS_MS, CONNECTION_STALE_MS, CONNECTION_PROBE_MS, CONNECTION_RECENT_MS, PROTOCOL_VERSION, CLIENT_FEATURES } = OWP.constants;
 
   const clearRoomRejoinTimer = () => {
     if (state.roomRejoinTimer) {
@@ -18,6 +18,13 @@
     if (state.reconnectTimer) {
       OWP.timers.clear(state.reconnectTimer);
       state.reconnectTimer = null;
+    }
+  };
+
+  const cancelProbe = () => {
+    if (state.probeTimer) {
+      OWP.timers.clear(state.probeTimer);
+      state.probeTimer = null;
     }
   };
 
@@ -90,6 +97,8 @@
     if (socket !== state.ws) return;
     console.log('[OpenWatchParty] WebSocket connected');
     clearReconnectTimer();
+    cancelProbe();
+    state.lastMessageAt = utils.nowMs();
     state.isConnecting = false;
     state.connectionPhase = token ? 'authenticating' : 'authenticated';
     state.authRetryAttempts = 0;
@@ -127,6 +136,7 @@
     if (socket !== state.ws) return;
     console.log('[OpenWatchParty] WebSocket closed:', e.code, e.reason);
     state.ws = null;
+    cancelProbe();
     if (utils.log) {
       utils.log('WS_CLOSE', {
         code: Number.isInteger(e?.code) ? e.code : 0,
@@ -219,6 +229,8 @@
 
   const onWsMessage = (e, socket) => {
     if (socket !== state.ws) return;
+    state.lastMessageAt = utils.nowMs();
+    cancelProbe();
     let msg;
     try {
       msg = JSON.parse(e.data);
@@ -289,6 +301,7 @@
     state.isConnecting = true;
     state.connectionPhase = 'connecting';
     if (state.ws) {
+      cancelProbe();
       const previousSocket = state.ws;
       state.ws = null;
       previousSocket.onopen = null;
@@ -343,6 +356,7 @@
     state.connectionAttempt++;
     state.authRequestAttempt++;
     clearReconnectTimer();
+    cancelProbe();
     cancelRoomRejoin();
     resetConnectionSession();
     state.serverFeatures = [];
@@ -358,12 +372,42 @@
     }
   };
 
+  // A dead network path leaves the socket OPEN for minutes. A quiet one gets a
+  // ping, and is closed here if nothing at all comes back. Returns whether it
+  // sent that ping.
+  const checkConnection = (quietMs = CONNECTION_STALE_MS) => {
+    const socket = state.ws;
+    if (!socket || socket.readyState !== WebSocket.OPEN || state.probeTimer) return false;
+    if (utils.nowMs() - state.lastMessageAt < quietMs) return false;
+    actions.send('ping', { client_ts: utils.nowMs() });
+    state.probeTimer = OWP.timers.setTimeout(() => {
+      state.probeTimer = null;
+      if (socket !== state.ws) return;
+      // The close event of a dead path may take minutes: do its work now. The
+      // real one is then ignored, the socket no longer being state.ws.
+      onWsClose({ code: 4000, reason: 'no answer from the server', wasClean: false }, socket);
+      socket.close();
+    }, CONNECTION_PROBE_MS, 'connection');
+    return true;
+  };
+
+  // The network or the page is back: don't sit out the backoff, or trust a quiet socket.
+  const wakeConnection = () => {
+    if (state.reconnectTimer) {
+      if (state.autoReconnect && !state.authBlocked) connect();
+      return;
+    }
+    checkConnection(CONNECTION_RECENT_MS);
+  };
+
   const schedulePing = () => {
     if (state.intervals.ping) OWP.timers.clear(state.intervals.ping);
     const interval = state.successfulPings >= PING_STABLE_AFTER
       ? PING_STABLE_MS
       : PING_INIT_MS;
     state.intervals.ping = OWP.timers.setInterval(() => {
+      // A probe is itself a ping.
+      if (checkConnection()) return;
       if (state.ws && state.ws.readyState === 1) {
         actions.send('ping', { client_ts: utils.nowMs() });
       }
@@ -373,6 +417,8 @@
   Object.assign(actions, {
     connect,
     schedulePing,
+    checkConnection,
+    wakeConnection,
     handleAuthenticatedConnection,
     completeRoomRejoin,
     failRoomRejoin,

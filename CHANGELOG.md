@@ -76,6 +76,10 @@ The plugin GUID, settings and routes are unchanged; see
   whole room by the time it waited for someone to be ready.
 - The client downloads all its modules at once, so the first load is much
   faster over a slow connection.
+- A connection that died without closing (a router restart, a sleeping phone) is
+  noticed in a minute or so and joins the room again, instead of looking
+  connected for up to 15 minutes. Back online or back on the page, the client
+  reconnects at once instead of waiting up to 30 seconds.
 - Playback synchronization: guests who join while a video loads follow the
   latest room state, drift correction waits for seeks and scheduled commands,
   blocked autoplay waits for the viewer to press play, and a guest changing

@@ -113,6 +113,20 @@
     return true;
   };
 
+  const onOnline = () => OWP.actions?.wakeConnection?.();
+  const onVisibilityChange = () => {
+    if (document.visibilityState === 'visible') onOnline();
+  };
+  // The same functions every time, so a retried init adds no second listener.
+  const addConnectionListeners = () => {
+    window.addEventListener('online', onOnline);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+  };
+  const removeConnectionListeners = () => {
+    window.removeEventListener('online', onOnline);
+    document.removeEventListener('visibilitychange', onVisibilityChange);
+  };
+
   const startIntervals = () => {
     state.intervals.ui = OWP.timers.setInterval(() => {
       if (document.visibilityState !== 'visible') return;
@@ -188,6 +202,7 @@
     } else {
       console.error('[OpenWatchParty] OWP.actions.connect not available!');
     }
+    addConnectionListeners();
     startIntervals();
     state.initialized = true;
   };
@@ -199,6 +214,7 @@
     get hadVideoElement() { return hadVideoElement; },
     set hadVideoElement(v) { hadVideoElement = v; },
     clearAllIntervals,
+    removeConnectionListeners,
     retryConnectionAfterLogin,
     onVideoPlayerExit
   };
