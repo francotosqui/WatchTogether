@@ -87,7 +87,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .expect("Invalid HOST:PORT combination");
     let shutdown_signal = tasks::shutdown_signal();
 
-    info!("OpenWatchParty server listening on {addr}");
+    info!("WatchTogether server listening on {addr}");
     let cancellation = app_tasks.cancellation_token();
     let server = warp::serve(routes)
         .bind(addr)

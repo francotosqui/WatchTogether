@@ -24,7 +24,7 @@ pub(super) fn request_join(
                 client_id,
                 Some(room_id.to_string()),
                 ErrorCode::RoomApprovalRequired,
-                "This room asks the host's approval to join. Update OpenWatchParty to ask to join.",
+                "This room asks the host's approval to join. Update WatchTogether to ask to join.",
             ),
             None,
         );
