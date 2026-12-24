@@ -65,7 +65,7 @@ it('allows translations and internal values without hiding ordinary labels', () 
     button.setAttribute('class', 'Online');
     console.log('Join');
     button.textContent = user.name;
-    button.textContent = 'OpenWatchParty';
+    button.textContent = 'WatchTogether';
   `;
   assert.deepEqual(findUnlocalizedLiterals(source), []);
   assert.equal(findUnlocalizedLiterals("button.textContent = 'groups';", 'ui/home.js').length, 1);

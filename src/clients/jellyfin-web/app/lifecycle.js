@@ -176,7 +176,7 @@
       console.log('[OpenWatchParty] Already initialized, skipping');
       return;
     }
-    console.log('%c OpenWatchParty Plugin Loaded (OSD Mode) ', 'background: #2e7d32; color: #fff; font-size: 12px; padding: 2px; border-radius: 2px;');
+    console.log('%c WatchTogether Plugin Loaded (OSD Mode) ', 'background: #2e7d32; color: #fff; font-size: 12px; padding: 2px; border-radius: 2px;');
     clearAllIntervals();
     ui.injectStyles();
     createPanel();

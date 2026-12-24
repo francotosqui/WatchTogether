@@ -51,7 +51,7 @@ describe('authentication configuration', () => {
     assert.deepEqual(result, {
       mode: 'error',
       code: 'server_unavailable',
-      message: 'JWT authentication is not configured or unavailable in the OpenWatchParty plugin (HTTP 503)'
+      message: 'JWT authentication is not configured or unavailable in the WatchTogether plugin (HTTP 503)'
     });
     assert.equal(OWP.state.authBlocked, true);
     assert.equal(OWP.state.authToken, null);

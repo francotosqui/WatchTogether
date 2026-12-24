@@ -1006,7 +1006,7 @@ describe('room bar', () => {
     OWP.ui.render(true);
 
     const header = panel().querySelector('.owp-header');
-    assert.equal(header.querySelector('.owp-panel-title').textContent, 'OpenWatchParty');
+    assert.equal(header.querySelector('.owp-panel-title').textContent, 'WatchTogether');
     assert.ok(header.querySelector('.owp-close-btn .owp-icon-x'));
     assert.equal(byId('owp-ws-indicator').className, 'owp-ws-status online');
     assert.equal(byId('owp-ws-indicator').textContent, 'Online');

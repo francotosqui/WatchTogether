@@ -163,7 +163,7 @@
 
   const renderLobby = (panel) => {
     const header = createElement('div', 'owp-header');
-    header.append(createElement('span', 'owp-panel-title', 'OpenWatchParty'), document.createTextNode(' '));
+    header.append(createElement('span', 'owp-panel-title', 'WatchTogether'), document.createTextNode(' '));
     const status = createElement('span');
     status.id = 'owp-ws-indicator';
     const actions = createElement('span', 'owp-header-actions');

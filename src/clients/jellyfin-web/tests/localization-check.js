@@ -123,7 +123,7 @@ const findUnlocalizedSources = sources => {
           const inspect = node => {
             if (!node || seen.has(node)) return;
             seen.add(node);
-            if (node.type === 'Literal' && typeof node.value === 'string' && /[A-Za-z]/.test(node.value) && node.value !== 'OpenWatchParty') {
+            if (node.type === 'Literal' && typeof node.value === 'string' && /[A-Za-z]/.test(node.value) && node.value !== 'WatchTogether') {
               context.report({ node, message: `Uncatalogued UI literal: ${node.value}` });
             } else if (node.type === 'TemplateLiteral') {
               for (const quasi of node.quasis) {
