@@ -20,7 +20,7 @@ export default defineConfig({
       description: 'Watch Jellyfin movies and shows together, with synchronized playback, room chat and episode queues.',
       defaultLocale: 'en',
       locales: { root: { label: 'English', lang: 'en' } },
-      favicon: '/app-icon.png',
+      favicon: '/favicon.svg',
       sidebar,
       head: fontHead,
       customCss: ['./src/styles/docs.css'],
