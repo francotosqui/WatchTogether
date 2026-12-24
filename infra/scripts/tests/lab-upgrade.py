@@ -35,6 +35,9 @@ import zipfile
 GUID = "0f2fd0fd-09ff-4f49-9f1c-4a8f421a4b7d"
 OFFICIAL = "https://openwatchparty.com/jellyfin-plugin-repo/manifest.json"
 CONFIG = f"/Plugins/{GUID}/Configuration"
+# The official catalog serves the previous name; the candidate uses the new one.
+# /Packages merges both under either, so packages are always matched by GUID.
+NAME = "WatchTogether"
 CLIENT = ('MediaBrowser Client="OpenWatchParty upgrade lab", Device="lab", '
           'DeviceId="owp-upgrade-lab", Version="1.0"')
 WAIT_SECONDS = 60
@@ -110,7 +113,7 @@ class Lab:
         # Local API calls must not go through an operator's HTTP proxy.
         self.opener = build_opener(ProxyHandler({}))
         self.local_url = None
-        self.package_name = "OpenWatchParty"
+        self.package_name = NAME
 
     def hide(self, value):
         if isinstance(value, str) and value:
@@ -179,11 +182,11 @@ class Lab:
                 ["docker", "logs", "--tail", "2000", self.cid],
                 capture_output=True, text=True, timeout=5, check=False)
             lines = [line for line in (result.stdout + result.stderr).splitlines()
-                     if "openwatchparty" in line.casefold()]
+                     if "openwatchparty" in line.casefold() or NAME.casefold() in line.casefold()]
             for line in lines[-10:]:
                 self.emit("INFO", f"Jellyfin: {line}")
             if not lines:
-                self.emit("INFO", "sin líneas OpenWatchParty en las últimas 2000 líneas")
+                self.emit("INFO", "sin líneas del complemento en las últimas 2000 líneas")
         except Exception:
             self.emit("INFO", "no se pudieron leer los registros propios")
 
@@ -334,7 +337,7 @@ class Lab:
                       and field(v, "RepositoryUrl") == repository]
         require(candidates, f"{version} no está ofrecida por el catálogo seleccionado")
         package, release = candidates[0]
-        self.package_name = field(package, "Name", "OpenWatchParty")
+        self.package_name = field(package, "Name", NAME)
         query = urlencode({"assemblyGuid": GUID, "version": field(release, "Version"),
                            "repositoryUrl": repository})
         self.api(f"/Packages/Installed/{quote(self.package_name, safe='')}?{query}",
@@ -392,6 +395,8 @@ class Lab:
         package = copy.deepcopy(next(p for p in template if field(p, "guid") == GUID))
         baseline = next(v for v in package["versions"]
                         if version_key(v["version"]) == version_key("0.8.0"))
+        package["name"] = NAME
+        package["owner"] = "francotosqui"
         public = self.root / "repository"
         public.mkdir()
         archive = public / "candidate.zip"
@@ -419,7 +424,7 @@ class Lab:
         self.http_thread = threading.Thread(
             target=functools.partial(self.httpd.serve_forever, poll_interval=0.1), daemon=True)
         self.http_thread.start()
-        self.add_repo(self.local_url, "OpenWatchParty upgrade lab")
+        self.add_repo(self.local_url, f"{NAME} upgrade lab")
         # /Packages fetching this manifest proves container -> host reachability.
         self.emit("INFO", f"catálogo {self.local_url}; ABI {baseline['targetAbi']}; ZIP sin meta.json")
 
