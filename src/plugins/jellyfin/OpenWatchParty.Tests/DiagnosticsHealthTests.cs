@@ -72,7 +72,7 @@ public sealed class DiagnosticsHealthTests
 
         Assert.Equal("fail", check.Status);
         Assert.Equal("SESSION_NOT_OWP", check.Code);
-        Assert.Equal("The session destination is not an OpenWatchParty session server", check.Summary);
+        Assert.Equal("The session destination is not a WatchTogether session server", check.Summary);
     }
 
     // A WebSocket that sends one text message and waits for the client to close.

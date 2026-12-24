@@ -172,7 +172,7 @@ public sealed class OpenWatchPartyDiagnosticsService
             }
             return hello
                 ? new DiagnosticCheck("session_http", "pass", "Session server answers on the WebSocket; /health belongs to another service", null, elapsed)
-                : Fail("session_http", "The session destination is not an OpenWatchParty session server", "SESSION_NOT_OWP");
+                : Fail("session_http", "The session destination is not a WatchTogether session server", "SESSION_NOT_OWP");
         }
         catch (WebSocketException) when (socket.HttpStatusCode is not 0 and not HttpStatusCode.SwitchingProtocols)
         {

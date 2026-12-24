@@ -22,10 +22,10 @@ public class FileTransformationIntegration : IScheduledTask
     private readonly ILogger<FileTransformationIntegration> _logger;
     private static ILogger<FileTransformationIntegration>? s_logger;
 
-    public string Name => "OpenWatchParty File Transformation Registration";
+    public string Name => "WatchTogether File Transformation Registration";
     public string Key => "OpenWatchPartyFileTransformation";
     public string Description => "Registers automatic script injection with the File Transformation plugin";
-    public string Category => "OpenWatchParty";
+    public string Category => "WatchTogether";
 
     public FileTransformationIntegration(ILogger<FileTransformationIntegration> logger)
     {

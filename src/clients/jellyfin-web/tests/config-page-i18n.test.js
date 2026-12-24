@@ -113,7 +113,7 @@ describe('configuration page localization', () => {
   it('marks every text and label of the page for translation', () => {
     // Product names, a Material icon glyph and the limits of the text size
     // slider (a number and its unit) stay as they are.
-    const untranslated = new Set(['OpenWatchParty', 'visibility', '12 px', '18 px']);
+    const untranslated = new Set(['WatchTogether', 'visibility', '12 px', '18 px']);
     const markup = withoutBlocks(withoutBlocks(configPage, 'script'), 'style');
     const violations = [];
     for (const [, tag, attributes, text] of markup.matchAll(/<([a-zA-Z][\w-]*)([^>]*)>([^<]*[A-Za-z][^<]*)</g)) {
@@ -160,7 +160,7 @@ describe('configuration page localization', () => {
     Object.defineProperty(context.document, 'title', { set: value => { page.title = value; }, configurable: true });
     context.localizeConfigurationPage();
 
-    assert.equal(page.title, 'Configuración de OpenWatchParty');
+    assert.equal(page.title, 'Configuración de WatchTogether');
     for (const entry of marked) {
       const value = entry.kind === 'text' ? entry.textContent : entry.attributes[entry.kind];
       assert.equal(value, context.configMessages.es[entry.key], `${entry.kind} ${entry.key}`);

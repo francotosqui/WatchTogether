@@ -300,7 +300,7 @@ public class OpenWatchPartyController : ControllerBase
         return Ok(new
         {
             id = Plugin.PluginGuid,
-            name = Plugin.Instance?.Name ?? "OpenWatchParty",
+            name = Plugin.Instance?.Name ?? "WatchTogether",
             version = Plugin.PluginVersion
         });
     }

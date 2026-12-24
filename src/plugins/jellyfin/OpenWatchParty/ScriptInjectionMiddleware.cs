@@ -142,7 +142,7 @@ public sealed class ScriptInjectionMiddleware
             {
                 PrepareTransformedResponseHeaders(response);
             }
-            _logger.LogDebug("Injected OpenWatchParty client loader into Jellyfin index response");
+            _logger.LogDebug("Injected WatchTogether client loader into Jellyfin index response");
             return transformedBytes;
         }
         catch (DecoderFallbackException ex)
