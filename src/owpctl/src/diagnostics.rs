@@ -151,7 +151,7 @@ pub fn run(
             Some(Ok((plugin_info, token))) => {
                 checks.push(pass(
                     "plugin",
-                    format!("OpenWatchParty {}", plugin_info.version),
+                    format!("WatchTogether {}", plugin_info.version),
                 ));
                 if let (Some(jellyfin), Some(health)) = (&public_info, &health) {
                     checks.push(versions_check(jellyfin, &plugin_info, health));

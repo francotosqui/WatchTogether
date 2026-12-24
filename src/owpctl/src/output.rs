@@ -48,7 +48,7 @@ pub fn print_diagnostics(report: &DiagnosticReport, json: bool) -> anyhow::Resul
 impl Summary for InstallationPlan {
     fn summary(&self) -> String {
         let mut summary = format!(
-            "OpenWatchParty {} installation plan\n  image: {}\n  operations:\n",
+            "WatchTogether {} installation plan\n  image: {}\n  operations:\n",
             self.version, self.image
         );
         for operation in &self.operations {
@@ -61,7 +61,7 @@ impl Summary for InstallationPlan {
 impl Summary for InstallationState {
     fn summary(&self) -> String {
         format!(
-            "installation {}: OpenWatchParty {} [{}]\n  image: {}\n  plugin version: {}\n",
+            "installation {}: WatchTogether {} [{}]\n  image: {}\n  plugin version: {}\n",
             self.installation_id,
             self.installed_version,
             self.phase,
@@ -142,7 +142,7 @@ mod tests {
             operations: vec!["validate Docker and Jellyfin"],
         };
         let summary = plan.summary();
-        assert!(summary.contains("OpenWatchParty 0.3.3 installation plan"));
+        assert!(summary.contains("WatchTogether 0.3.3 installation plan"));
         assert!(summary.contains("- validate Docker and Jellyfin"));
     }
 

@@ -121,7 +121,7 @@ async fn run_async(paths: Paths, arguments: UiArgs) -> anyhow::Result<()> {
     });
     let app = router(checks, launch_token.clone(), session, address.port());
     let url = format!("http://{address}/?token={launch_token}");
-    println!("Open the OpenWatchParty dashboard:\n{url}\nPress Ctrl+C to stop.");
+    println!("Open the WatchTogether dashboard:\n{url}\nPress Ctrl+C to stop.");
     if !arguments.no_open {
         let _ = webbrowser::open(&url);
     }
