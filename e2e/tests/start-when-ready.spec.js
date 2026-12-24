@@ -144,6 +144,13 @@ test('a later play waits for a guest that is not ready, says why, and starts whe
 
   await watchPlaying(host);
   await watchPlaying(guest);
+  await guest.evaluate(() => {
+    window.__pausedUpdates = 0;
+    window.OpenWatchParty.state.ws.addEventListener('message', event => {
+      const { type, payload } = JSON.parse(event.data);
+      if (type === 'state_update' && payload.play_state === 'paused') window.__pausedUpdates++;
+    });
+  });
   await guestReadiness({ ready: true });
   await helpers.waitForPlaying(host);
   await helpers.waitForPlaying(guest);
@@ -153,6 +160,9 @@ test('a later play waits for a guest that is not ready, says why, and starts whe
   await expect
     .poll(() => serverLines(host), { timeout: 5_000 })
     .toContainEqual({ text: expect.stringMatching(new RegExp(`^${helpers.GUEST_USER} is ready \\(\\d+ s\\)$`)), error: false });
+  // The host's held video still says "paused" just before the start: the
+  // guest must not hear it, or it stops once it plays.
+  expect(await guest.evaluate(() => window.__pausedUpdates)).toBe(0);
   expect((await serverLines(host)).some(line => line.error)).toBe(false);
   await afterCommand();
 });

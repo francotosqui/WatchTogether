@@ -1,6 +1,6 @@
 use super::super::constants::{
     COMMAND_COOLDOWN_MS, CONTROL_SCHEDULE_MS, MIN_STATE_UPDATE_INTERVAL_MS, PLAY_SCHEDULE_MS,
-    POSITION_JITTER_THRESHOLD,
+    POSITION_JITTER_THRESHOLD, START_GRACE_MS,
 };
 use super::super::dispatch::{send_error, ErrorCode};
 use super::super::pending_play::{
@@ -206,6 +206,14 @@ fn should_process_state_update(room: &Room, payload: &StateUpdatePayload, now: I
     let new_play_state = payload.play_state;
 
     if new_play_state != room.state.play_state {
+        // The host's video doesn't play until a scheduled play starts: until
+        // then its periodic update says "paused" and would stop the guests.
+        let starting = room.target_at.is_some_and(|target| {
+            now < target || now - target < Duration::from_millis(START_GRACE_MS)
+        });
+        if new_play_state == PlayState::Paused && starting {
+            return false;
+        }
         // A guest's play or pause holds against the host's updates sent
         // before the host applied it.
         return room
@@ -556,6 +564,41 @@ mod tests {
             play_state: PlayState::Playing,
         };
         assert!(should_process_state_update(&room, &payload, Instant::now()));
+    }
+
+    #[test]
+    fn a_host_still_paused_before_a_scheduled_play_does_not_pause_the_room() {
+        let mut room = test_helpers::create_room("r1", "host");
+        let now = Instant::now();
+        room.state.play_state = PlayState::Playing;
+        room.target_at = Some(now + Duration::from_millis(PLAY_SCHEDULE_MS));
+        let update = |play_state| StateUpdatePayload {
+            position: 10.0,
+            play_state,
+        };
+        let after_start = |ms| now + Duration::from_millis(PLAY_SCHEDULE_MS + ms);
+
+        // Its video is held until the start; the update may arrive a bit later.
+        for at in [now, after_start(0), after_start(START_GRACE_MS - 1)] {
+            assert!(!should_process_state_update(
+                &room,
+                &update(PlayState::Paused),
+                at
+            ));
+        }
+        // Later it is a host that really didn't start.
+        assert!(should_process_state_update(
+            &room,
+            &update(PlayState::Paused),
+            after_start(START_GRACE_MS)
+        ));
+        // A scheduled pause doesn't hold the host's updates.
+        room.state.play_state = PlayState::Paused;
+        assert!(should_process_state_update(
+            &room,
+            &update(PlayState::Playing),
+            now
+        ));
     }
 
     #[test]

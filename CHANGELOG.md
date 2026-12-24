@@ -70,6 +70,8 @@ The plugin GUID, settings and routes are unchanged; see
 - Diagnostics no longer report a working session server as unreachable behind a
   reverse proxy that forwards only `/ws` and `/invite`, and no longer fail on an
   unexpected `/health` response.
+- A guest no longer stops for a moment, with a notice that only the host controls
+  playback, a couple of seconds after a start that waited for someone.
 - Diagnostics no longer report a working session server as blocked when the
   proxy answers `/health` with an error status.
 - Starting a room no longer makes guests skip ahead by the countdown, or the
