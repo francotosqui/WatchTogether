@@ -68,7 +68,7 @@ services:
     entrypoint: /jellyfin-entrypoint.sh
 
   plugin-builder:
-    image: mcr.microsoft.com/dotnet/sdk:10.0@sha256:2fa828c68761b1b8c23d7662dc134421b9d3b59fe1425fdbc80804e390cdb24d
+    image: mcr.microsoft.com/dotnet/sdk:11.0@sha256:d50f6bd1a60bcc7a16eb0ea542e5663a7ddba5308a35f106c53e5c4465873831
     working_dir: /workspace/OpenWatchParty
     profiles:
       - tools
