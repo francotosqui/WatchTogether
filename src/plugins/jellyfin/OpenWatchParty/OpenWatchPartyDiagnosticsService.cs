@@ -95,7 +95,12 @@ public sealed class OpenWatchPartyDiagnosticsService
             var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)
             {
-                checks.Add(Fail("session_http", $"Session server returned HTTP {(int)response.StatusCode}", "SESSION_HTTP"));
+                // A proxy that routes only /ws to the session server may answer
+                // /health with an error while rooms work.
+                var probe = await ProbeWebSocketAsync(websocket, cancellationToken).ConfigureAwait(false);
+                checks.Add(probe.Status == "pass"
+                    ? probe
+                    : Fail("session_http", $"Session server returned HTTP {(int)response.StatusCode}", "SESSION_HTTP"));
             }
             else if (ReadHealth(body) is var (sessionVersion, protocol))
             {

@@ -75,6 +75,28 @@ public sealed class DiagnosticsHealthTests
         Assert.Equal("The session destination is not a WatchTogether session server", check.Summary);
     }
 
+    // A proxy that routes only /ws to the session server often answers
+    // /health with an error: the WebSocket still tells.
+    [Fact]
+    public async Task FailedHealthWithAWorkingWebSocketPasses()
+    {
+        var check = await RunAgainst("Not Found", SendText("{\"type\":\"client_hello\",\"client\":\"c\",\"payload\":{\"client_id\":\"c\"},\"ts\":1,\"server_ts\":1}"), 404);
+
+        Assert.Equal("pass", check.Status);
+        Assert.Null(check.Code);
+        Assert.Equal("Session server answers on the WebSocket; /health belongs to another service", check.Summary);
+    }
+
+    [Fact]
+    public async Task FailedHealthWithoutAWebSocketReportsTheHttpStatus()
+    {
+        var check = await RunAgainst("Not Found", status: 404);
+
+        Assert.Equal("fail", check.Status);
+        Assert.Equal("SESSION_HTTP", check.Code);
+        Assert.Equal("Session server returned HTTP 404", check.Summary);
+    }
+
     // A WebSocket that sends one text message and waits for the client to close.
     private static Func<HttpListenerContext, Task> SendText(string message) => async context =>
     {
@@ -94,7 +116,7 @@ public sealed class DiagnosticsHealthTests
 
     // Serves /health (and /ws when given) on a loopback port and runs the
     // diagnostics against it, as the configuration page's "Run diagnostics" does.
-    private static async Task<DiagnosticCheck> RunAgainst(string body, Func<HttpListenerContext, Task>? webSocket = null)
+    private static async Task<DiagnosticCheck> RunAgainst(string body, Func<HttpListenerContext, Task>? webSocket = null, int status = 200)
     {
         var port = FreePort();
         using var listener = new HttpListener();
@@ -116,7 +138,7 @@ public sealed class DiagnosticsHealthTests
                 }
                 handlers.Add(context.Request.Url?.AbsolutePath == "/ws" && webSocket != null
                     ? webSocket(context)
-                    : ServeHealth(context, body));
+                    : ServeHealth(context, body, status));
             }
         });
         var configuration = new PluginConfiguration
@@ -134,10 +156,10 @@ public sealed class DiagnosticsHealthTests
         return Assert.Single(result.Checks, check => check.Id == "session_http");
     }
 
-    private static async Task ServeHealth(HttpListenerContext context, string body)
+    private static async Task ServeHealth(HttpListenerContext context, string body, int status)
     {
         var bytes = Encoding.UTF8.GetBytes(body);
-        context.Response.StatusCode = 200;
+        context.Response.StatusCode = status;
         context.Response.ContentType = body.StartsWith('{') || body.StartsWith('[') || body.StartsWith('"') ? "application/json" : "text/plain";
         try
         {
