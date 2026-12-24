@@ -1,6 +1,6 @@
 # Third-party notices
 
-OpenWatchParty redistributes the following third-party material.
+WatchTogether redistributes the following third-party material.
 
 ## Tabler Icons
 

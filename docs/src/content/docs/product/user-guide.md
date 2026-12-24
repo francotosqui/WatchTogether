@@ -221,7 +221,7 @@ While the room plays an episode, the host's player also fills the queue with the
 - **Up next:** when the host's video reaches the credits (an *Outro* segment, as Intro Skipper marks them), or 15 seconds before the end of an episode without them, everyone sees the next title and a 10-second countdown: below the bar, or on its own over the video while the panel is closed. The host can **Cancel** it or go to the **Next** item at once; a guest allowed to change what is playing gets **Next**, but not **Cancel**. Pausing the room or seeking back before the credits cancels it; it starts again if the room plays on in the credits, unless the host cancelled it on that episode.
 - When the room moves to another episode, everyone loads it and starts from the beginning together, as when joining a room.
 
-![OpenWatchParty episode queue with the current and next episodes](/assets/images/watch-party-queue.png)
+![WatchTogether episode queue with the current and next episodes](/assets/images/watch-party-queue.png)
 
 ![Live up-next countdown with Cancel and Next controls above the episode queue](/assets/images/watch-party-up-next.png)
 
@@ -282,7 +282,7 @@ The button does nothing while you are in sync, while the room is paused or loadi
 The administrator enables the control under **Dashboard → Plugins →
 WatchTogether → Settings → Web Client**. This setting is off by default.
 
-![OpenWatchParty Web Client settings with guest sync adjustment enabled and room appearance values](/assets/images/plugin-configuration.png)
+![WatchTogether Web Client settings with guest sync adjustment enabled and room appearance values](/assets/images/plugin-configuration.png)
 
 ## Notifications
 

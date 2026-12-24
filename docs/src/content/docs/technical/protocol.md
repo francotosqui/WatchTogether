@@ -1298,7 +1298,7 @@ Jellyfin user id of everyone who becomes a member for its lifetime. Returning
 admitted users, existing members, valid invite tickets and reclaiming hosts
 bypass approval. Empty user ids are never remembered. Legacy clients receive
 `ROOM_APPROVAL_REQUIRED`: "This room asks the host's approval to join. Update
-OpenWatchParty to ask to join." Admission uses normal joining, including
+WatchTogether to ask to join." Admission uses normal joining, including
 capacity checks, leaving an earlier room and normal join messages. Turning
 off approval admits the waiting list in order; overflow receives `ROOM_FULL`.
 Rejection removes the request and sends reason `rejected`. Closing a room by

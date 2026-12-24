@@ -118,7 +118,7 @@ reachable **from that device's browser**. The plugin's **Web Client** settings
 also let an administrator choose the room interface's theme and adjust its
 opacity and text size.
 
-![OpenWatchParty Web Client settings for SyncPlay visibility, optional guest sync adjustment and room opacity and text size](/assets/images/plugin-configuration.png)
+![WatchTogether Web Client settings for SyncPlay visibility, optional guest sync adjustment and room opacity and text size](/assets/images/plugin-configuration.png)
 
 ### 4. If your guest is on another network
 
@@ -176,7 +176,7 @@ header, with a short help. It does not block anything: select **Got it** to
 close the help, or close the panel. It is shown once per browser; the **?**
 in the panel brings the help back.
 
-![OpenWatchParty panel open below the header button, with its help and the Got it button](/assets/images/tutorial-first-run.png)
+![WatchTogether panel open below the header button, with its help and the Got it button](/assets/images/tutorial-first-run.png)
 
 ## Host: create a room
 
@@ -197,7 +197,7 @@ turn into a bar at the top right showing `<your username>'s room`; select its
 people icon to see your name with a **Host** badge. Keep the movie open while
 the guest joins.
 
-![OpenWatchParty lobby in the player showing an Online connection, no active rooms and the Create Room button](/assets/images/tutorial-lobby.png)
+![WatchTogether lobby in the player showing an Online connection, no active rooms and the Create Room button](/assets/images/tutorial-lobby.png)
 
 An empty room list before creation is normal. If you see **Offline**, check
 the [connection troubleshooting](/operations/troubleshooting/#cannot-connect-to-session-server).
@@ -257,7 +257,7 @@ episodes; guests can view it. Near the credits, a 10-second **Up next** strip
 lets the host cancel the advance or start the next episode immediately. A room
 that is watching a movie does not show a queue.
 
-![OpenWatchParty episode queue with the current episode, the automatically added next episode and host queue controls](/assets/images/watch-party-queue.png)
+![WatchTogether episode queue with the current episode, the automatically added next episode and host queue controls](/assets/images/watch-party-queue.png)
 
 ![Live up-next countdown with Cancel and Next controls above the episode queue](/assets/images/watch-party-up-next.png)
 
