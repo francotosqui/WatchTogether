@@ -55,6 +55,9 @@ The plugin GUID, settings and routes are unchanged; see
 
 ### Fixed
 
+- `owpctl` waits until the restarted Jellyfin runs the installed plugin. It
+  could continue too early and end with "installation did not complete"; the
+  setup page now also shows the reason of a failure.
 - Token requests failing with a 500 error every second time when the RSA
   signing key was active
   ([#259](https://github.com/mhbxyz/OpenWatchParty/issues/259)).

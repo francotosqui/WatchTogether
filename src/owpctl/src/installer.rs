@@ -126,7 +126,7 @@ pub fn install(
         if plugin_needs_install {
             jellyfin.install_plugin(version)?;
             restart_jellyfin(&config.jellyfin.runtime, &jellyfin)?;
-            wait_for_jellyfin(&jellyfin)?;
+            wait_for_plugin(&jellyfin, version, 180, Duration::from_secs(1))?;
         } else if repository_changed {
             // Repository was added for future upgrades; no restart is needed.
         }
@@ -335,14 +335,25 @@ fn restart_jellyfin(runtime: &JellyfinRuntime, jellyfin: &JellyfinClient) -> any
     }
 }
 
-fn wait_for_jellyfin(client: &JellyfinClient) -> anyhow::Result<()> {
-    for _ in 0..60 {
-        if client.public_info().is_ok() {
+/// Waits until the restarted Jellyfin runs the installed plugin version. Its
+/// public API is no sign of that: it also answers just before Jellyfin stops
+/// and while it is still starting, when the plugin is not loaded.
+fn wait_for_plugin(
+    client: &JellyfinClient,
+    version: &str,
+    attempts: u32,
+    delay: Duration,
+) -> anyhow::Result<()> {
+    for _ in 0..attempts {
+        if client
+            .plugin_info()
+            .is_ok_and(|plugin| plugin.version == version)
+        {
             return Ok(());
         }
-        thread::sleep(Duration::from_secs(1));
+        thread::sleep(delay);
     }
-    bail!("Jellyfin did not restart within 60 seconds")
+    bail!("Jellyfin did not start with WatchTogether {version} after the restart")
 }
 
 fn wait_for_health(config: &DesiredConfig) -> anyhow::Result<()> {
@@ -394,6 +405,58 @@ fn interrupted_phase(previous: Option<&InstallationState>) -> Option<&str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Answers one request with each response, in order.
+    fn jellyfin_answering(
+        responses: Vec<(&'static str, String)>,
+    ) -> (JellyfinClient, thread::JoinHandle<()>) {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/", listener.local_addr().unwrap());
+        let server = thread::spawn(move || {
+            for (status, body) in responses {
+                let (mut stream, _) = listener.accept().unwrap();
+                let read = stream.read(&mut [0; 4096]).unwrap();
+                assert!(read > 0);
+                write!(
+                    stream,
+                    "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                )
+                .unwrap();
+            }
+        });
+        let client = JellyfinClient::new(url::Url::parse(&url).unwrap()).unwrap();
+        (client, server)
+    }
+
+    fn plugin_version(version: &str) -> String {
+        format!(r#"{{"id":"id","name":"WatchTogether","version":"{version}"}}"#)
+    }
+
+    #[test]
+    fn a_restart_ends_when_the_installed_plugin_version_is_running() {
+        let (client, server) = jellyfin_answering(vec![
+            // Still the old process, then Jellyfin starting, then the new one.
+            ("200 OK", plugin_version("0.8.0")),
+            ("503 Service Unavailable", String::new()),
+            ("404 Not Found", String::new()),
+            ("200 OK", plugin_version("0.9.0")),
+        ]);
+        wait_for_plugin(&client, "0.9.0", 4, Duration::ZERO).unwrap();
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn a_restart_without_the_installed_plugin_is_an_error() {
+        let (client, server) = jellyfin_answering(vec![
+            ("200 OK", plugin_version("0.8.0")),
+            ("200 OK", plugin_version("0.8.0")),
+        ]);
+        let error = wait_for_plugin(&client, "0.9.0", 2, Duration::ZERO).unwrap_err();
+        assert!(error.to_string().contains("WatchTogether 0.9.0"), "{error}");
+        server.join().unwrap();
+    }
 
     /// The configuration a freshly installed plugin reports: its defaults.
     fn installed_defaults() -> serde_json::Value {
