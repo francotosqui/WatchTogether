@@ -12,6 +12,8 @@ const createHarness = ({ currentScriptSrc = LOADER_URL, pageUrl = PAGE_URL, beha
   const location = new URL(pageUrl);
   location.reload = () => { reloadCount++; };
   const scripts = [];
+  const links = []; // every <link> ever appended
+  const linked = new Set(); // the ones still in the head
   const timers = new Map();
   let nextTimer = 1;
   let initCount = 0;
@@ -20,6 +22,8 @@ const createHarness = ({ currentScriptSrc = LOADER_URL, pageUrl = PAGE_URL, beha
   const harness = {
     behavior: behavior || ((script) => queueMicrotask(() => harness.load(script))),
     scripts,
+    links,
+    linked,
     load(script) {
       if (script.module === 'app/lifecycle.js') {
         window.OpenWatchParty.app = {
@@ -50,20 +54,27 @@ const createHarness = ({ currentScriptSrc = LOADER_URL, pageUrl = PAGE_URL, beha
   };
 
   const head = {
-    appendChild(script) {
-      script.parentNode = head;
-      scripts.push(script);
-      harness.behavior(script, harness);
+    appendChild(element) {
+      element.parentNode = head;
+      if (element.tag === 'link') {
+        links.push(element);
+        linked.add(element);
+        return;
+      }
+      scripts.push(element);
+      harness.behavior(element, harness);
     },
-    removeChild(script) {
-      script.removed = true;
-      script.parentNode = null;
+    removeChild(element) {
+      element.removed = true;
+      element.parentNode = null;
+      linked.delete(element);
     },
   };
   const document = {
     currentScript: null,
-    createElement() {
-      const script = { async: true, onload: null, onerror: null, parentNode: null, removed: false };
+    createElement(tag) {
+      if (tag === 'link') return { tag, rel: '', as: '', href: '', parentNode: null };
+      const script = { tag, async: true, onload: null, onerror: null, parentNode: null, removed: false };
       Object.defineProperty(script, 'src', {
         get: () => script.resolvedSrc,
         set(value) {
@@ -331,5 +342,55 @@ describe('plugin loader failure recovery', () => {
     assert.equal(loader.state, 'loaded');
     assert.equal(loader.initialized, true);
     assert.equal(harness.initCount, 2);
+  });
+});
+
+describe('plugin loader preload', () => {
+  const resolved = link => new URL(link.href, PAGE_URL).href;
+
+  it('preloads every module, at the URL its script will use, before the first script finishes', async () => {
+    const harness = createHarness({
+      currentScriptSrc: 'https://media.example/jellyfin/OpenWatchParty/ClientScript?v=p',
+      pageUrl: 'https://media.example/jellyfin/web/index.html',
+      behavior() {},
+    });
+    const preloads = harness.links.map(link => new URL(link.href, 'https://media.example/').href);
+    assert.equal(harness.scripts.length, 1);
+    assert.ok(harness.links.every(link => link.rel === 'preload' && link.as === 'script'));
+
+    harness.behavior = script => queueMicrotask(() => harness.load(script));
+    harness.load(harness.scripts[0]);
+    await harness.OWP.loader.promise;
+
+    assert.deepEqual(preloads, harness.scripts.map(script => script.src));
+  });
+
+  it('removes the preload links once loading ends', async () => {
+    const harness = createHarness();
+    await harness.OWP.loader.promise;
+
+    assert.equal(harness.links.length, 51);
+    assert.equal(harness.linked.size, 0);
+  });
+
+  it('removes the links after a failure and preloads only the missing modules on a retry', async () => {
+    let fail = true;
+    const harness = createHarness({ behavior(script, h) {
+      queueMicrotask(() => fail && script.module === 'ui/room.js' ? h.error(script) : h.load(script));
+    } });
+    const loader = harness.OWP.loader;
+    await assert.rejects(loader.promise);
+    assert.equal(harness.linked.size, 0);
+
+    fail = false;
+    const before = harness.links.length;
+    const missing = 51 - loader.loadedModules.size;
+    const retry = loader.retry();
+    const retried = harness.links.slice(before).map(resolved);
+    assert.equal(retried.length, missing);
+    assert.equal(new Set(retried).size, missing);
+    assert.equal(harness.linked.size, missing);
+    await retry;
+    assert.equal(harness.linked.size, 0);
   });
 });

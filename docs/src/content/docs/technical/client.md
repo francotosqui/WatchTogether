@@ -35,9 +35,11 @@ plugin.js                    # Loader - loads modules in parallel waves
         ├── cleanup.js, invite.js, lifecycle.js, queue.js, tracks.js, segments.js
 ```
 
-The 44 modules are loaded in dependency waves, parallelizing where possible:
+The modules are loaded in dependency waves, parallelizing where possible:
 `state.js` → utility waves → UI waves → playback and chat → `ws/send` →
 `ws/auth` → `ws/validation` → WebSocket handlers → `ws/connection` → `app/*`.
+The waves set the order of execution; downloads all start at once through
+`<link rel="preload">` tags, removed once loading ends.
 
 ### Panel views
 

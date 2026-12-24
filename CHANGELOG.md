@@ -74,6 +74,8 @@ The plugin GUID, settings and routes are unchanged; see
   proxy answers `/health` with an error status.
 - Starting a room no longer makes guests skip ahead by the countdown, or the
   whole room by the time it waited for someone to be ready.
+- The client downloads all its modules at once, so the first load is much
+  faster over a slow connection.
 - Playback synchronization: guests who join while a video loads follow the
   latest room state, drift correction waits for seeks and scheduled commands,
   blocked autoplay waits for the viewer to press play, and a guest changing

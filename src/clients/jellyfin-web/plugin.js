@@ -77,9 +77,11 @@
     }
   };
 
-  const removeScript = (script) => {
-    if (script.parentNode) script.parentNode.removeChild(script);
+  const removeElement = (element) => {
+    if (element.parentNode) element.parentNode.removeChild(element);
   };
+
+  const moduleUrl = (src) => `${loader.base}/${src}?v=${loader.cacheBust}`;
 
   const cancelPending = () => {
     for (const cancel of pending) cancel();
@@ -99,7 +101,7 @@
         active = false;
         clearTimeout(timer);
         pending.delete(cancel);
-        if (remove) removeScript(script);
+        if (remove) removeElement(script);
         return true;
       };
       const cancel = () => {
@@ -109,7 +111,7 @@
         if (stop(true)) reject(error);
       };
 
-      script.src = `${loader.base}/${src}?v=${loader.cacheBust}`;
+      script.src = moduleUrl(src);
       script.async = false;
       script.onload = () => {
         if (!active || currentGeneration !== generation || loader.state !== 'loading') return;
@@ -124,75 +126,100 @@
     });
   };
 
-  const loadAll = async (currentGeneration) => {
-    const load = (src) => loadScript(src, currentGeneration);
-    await load('state.js');
-    await Promise.all([
+  // Modules of one wave load together, after the previous wave has run. The
+  // server's tests read these load('...') calls, so keep that form.
+  const load = (src) => src;
+  const WAVES = [
+    [load('state.js')],
+    [
       load('utils/time.js'),
       load('utils/url.js'),
       load('utils/i18n.js'),
       load('utils/video.js'),
       load('utils/native-player.js'),
       load('utils/misc.js'),
-    ]);
-    await Promise.all([
+    ],
+    [
       load('utils/media.js'),
       load('utils/log.js'),
-    ]);
-    await Promise.all([
+    ],
+    [
       load('ui/styles.js'),
       load('ui/indicators.js'),
       load('ui/toasts.js'),
       load('ui/cards.js'),
       load('ui/panel-elements.js'),
       load('ui/avatars.js'),
-    ]);
-    await Promise.all([
+    ],
+    [
       load('ui/lobby.js'),
       load('ui/participants.js'),
       load('ui/leave-confirm.js'),
       load('ui/saved-sessions.js'),
-    ]);
-    await load('ui/room.js');
-    await Promise.all([
+    ],
+    [load('ui/room.js')],
+    [
       load('ui/home.js'),
       load('ui/queue.js'),
       load('ui/guest-controls.js'),
       load('ui/render.js'),
       load('ui/header.js'),
-    ]);
-    await Promise.all([
+    ],
+    [
       load('playback/play.js'),
       load('playback/bind.js'),
       load('playback/sync.js'),
-    ]);
-    await load('chat/emoji-data.js');
-    await Promise.all([
+    ],
+    [load('chat/emoji-data.js')],
+    [
       load('chat/messages.js'),
       load('chat/typing.js'),
       load('chat/mentions.js'),
       load('chat/alerts.js'),
       load('chat/emoji-picker.js'),
       load('chat/input.js'),
-    ]);
-    await load('ws/send.js');
-    await load('app/saved-sessions.js');
-    await load('ws/auth.js');
-    await load('ws/validation.js');
-    await Promise.all([
+    ],
+    [load('ws/send.js')],
+    [load('app/saved-sessions.js')],
+    [load('ws/auth.js')],
+    [load('ws/validation.js')],
+    [
       load('ws/handlers/room.js'),
       load('ws/handlers/sync.js'),
       load('ws/handlers/playback.js'),
       load('ws/handlers/clock.js'),
-    ]);
-    await load('ws/connection.js');
-    await load('app/invite.js');
-    await load('app/queue.js');
-    await load('app/tracks.js');
-    await load('app/segments.js');
-    await load('app/start.js');
-    await load('app/lifecycle.js');
-    await load('app/cleanup.js');
+    ],
+    [load('ws/connection.js')],
+    [load('app/invite.js')],
+    [load('app/queue.js')],
+    [load('app/tracks.js')],
+    [load('app/segments.js')],
+    [load('app/start.js')],
+    [load('app/lifecycle.js')],
+    [load('app/cleanup.js')],
+  ];
+
+  // Lets the browser download all modules at once; they still run in wave order.
+  const preloadModules = () => WAVES.flat()
+    .filter((src) => !loader.loadedModules.has(src))
+    .map((src) => {
+      const link = document.createElement('link');
+      link.rel = 'preload';
+      link.as = 'script';
+      link.href = moduleUrl(src);
+      document.head.appendChild(link);
+      return link;
+    });
+
+  const loadAll = async (currentGeneration) => {
+    const preloads = preloadModules();
+    try {
+      for (const wave of WAVES) {
+        await Promise.all(wave.map((src) => loadScript(src, currentGeneration)));
+      }
+    } finally {
+      preloads.forEach(removeElement);
+    }
   };
 
   loader.retry = () => {
