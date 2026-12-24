@@ -82,4 +82,4 @@ Rust server tests are generally colocated with modules under `src/server/src/`; 
 
 ## CI
 
-GitHub Actions runs Rust and `owpctl` formatting, Clippy, and locked tests; .NET restore/build/tests; JavaScript lint, syntax, and unit tests; and release-script checks. The `E2E` workflow runs on relevant pull requests and manually. See [CI/CD](/development/ci/) for workflow triggers and security checks.
+GitHub Actions runs Rust and `owpctl` formatting, Clippy, and locked tests; .NET restore/build/tests; JavaScript lint, syntax, and unit tests; and release-script checks. The `E2E` workflow runs on relevant pushes to `dev`, pull requests and manually. See [CI/CD](/development/ci/) for workflow triggers and security checks.

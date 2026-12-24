@@ -1,6 +1,19 @@
 name: E2E
 
 on:
+  push:
+    branches: [dev]
+    paths:
+      - 'src/clients/**'
+      - 'src/server/**'
+      - 'src/plugins/**'
+      - 'e2e/**'
+      - 'justfile'
+      - 'infra/just/**'
+      - 'infra/docker/**'
+      - 'infra/scripts/download-dev-media.py'
+      - 'infra/scripts/provision-dev-users.py'
+      - '.github/workflows/e2e.yml'
   pull_request:
     branches: [main, dev]
     paths:
