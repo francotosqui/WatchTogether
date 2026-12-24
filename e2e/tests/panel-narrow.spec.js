@@ -1,10 +1,13 @@
 const { test, expect } = require('@playwright/test');
 const helpers = require('./helpers');
 
+// The narrowest phones: wider ones fit the whole header with some fonts.
+const WIDTH = 320;
+
 // A phone-sized window with the largest text: the lobby header keeps every
 // button inside the window (the status shows only its dot).
 test('the lobby header keeps its buttons in a narrow window with the largest text', async ({ browser }) => {
-  const context = await browser.newContext({ viewport: { width: 375, height: 800 }, locale: 'es-AR' });
+  const context = await browser.newContext({ viewport: { width: WIDTH, height: 800 }, locale: 'es-AR' });
   const page = await context.newPage();
   try {
     await helpers.login(page, helpers.HOST_USER);
@@ -25,7 +28,7 @@ test('the lobby header keeps its buttons in a narrow window with the largest tex
     expect(edges.length).toBeGreaterThanOrEqual(2);
     for (const edge of edges) {
       expect(edge.left).toBeGreaterThanOrEqual(0);
-      expect(edge.right).toBeLessThanOrEqual(375);
+      expect(edge.right).toBeLessThanOrEqual(WIDTH);
     }
     await expect(page.locator('#owp-ws-indicator')).toHaveAttribute('title', 'En línea');
 
