@@ -1,12 +1,16 @@
 //! Test-only crate compiling the production modules directly: no forked parser
 //! or dispatch implementation, and no changes to the shipping server binary.
 #![allow(dead_code)]
+#[path = "../../src/admin.rs"]
+mod admin;
 #[path = "../../src/auth.rs"]
 mod auth;
 #[path = "../../src/messaging.rs"]
 mod messaging;
 #[path = "../../src/metrics.rs"]
 mod metrics;
+#[path = "../../src/persistence/mod.rs"]
+mod persistence;
 #[path = "../../src/room/mod.rs"]
 mod room;
 #[path = "../../src/routes.rs"]
