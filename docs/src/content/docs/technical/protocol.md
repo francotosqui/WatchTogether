@@ -531,6 +531,7 @@ With `start_when_ready`, a play waits until every member can play, and the clien
 - **A member is ready** once it sent `ready` for the room's media and its last `readiness` didn't say otherwise. A member without the feature counts as before: `ready` only.
 - **How long a play waits:** 20 seconds when the member who asked for it negotiated the feature, 2 seconds otherwise (an older client would show nothing while it waits). Then it starts without the members still not ready. A member that leaves stops being awaited, and a pending play starts as soon as the others are ready. A pause cancels the wait; the host leaving does too.
 - **Countdown:** the play that starts the room's item is scheduled 3 seconds ahead instead of 1, when the member who asked for it negotiated the feature: the room's first play when it was created paused (a host state update that reports playing starts the item too), and after a move to another queued item, unless that item goes on the same `series` as the previous one. Members without the feature start at the same `target_server_ts`, without a countdown.
+- **Position:** nobody's video moves during such a wait or countdown, so the `player_event` carries `server_ts` equal to its `target_server_ts`, and members play on from `position` at that moment. When the member who asked doesn't have the feature, `server_ts` is when it asked, as for any other play: its video kept playing.
 
 #### `readiness`
 

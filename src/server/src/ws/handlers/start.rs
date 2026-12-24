@@ -548,10 +548,21 @@ mod tests {
             .unwrap()
             .server_ts
             .unwrap();
-        assert_eq!(
-            play["target_server_ts"].as_u64().unwrap() - event_ts,
-            COUNTDOWN_MS
-        );
+        // The videos are held during the countdown: the play counts from its
+        // target, not from when it was asked.
+        assert_eq!(play["target_server_ts"].as_u64().unwrap(), event_ts);
+        {
+            let locked = state.read().await;
+            let room = &locked.rooms["r1"];
+            assert_eq!(room.state_server_ts, event_ts);
+            assert_eq!(room.target_server_ts, Some(event_ts));
+        }
+        let countdown_start = messages
+            .iter()
+            .find(|msg| msg.msg_type == ServerMessageType::PlayerEvent)
+            .unwrap()
+            .ts;
+        assert_eq!(event_ts - countdown_start, COUNTDOWN_MS);
         let states = of_type(&messages, ServerMessageType::StartState);
         assert_eq!(states.len(), 1);
         assert_eq!(states[0]["state"], "starting");
@@ -583,7 +594,28 @@ mod tests {
                 - last.server_ts.unwrap(),
             PLAY_SCHEDULE_MS
         );
+        // Without a countdown the host's video keeps playing.
+        assert_eq!(state.read().await.rooms["r1"].state_server_ts, last.ts);
         assert!(of_type(&messages, ServerMessageType::StartState).is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_pause_during_the_countdown_keeps_the_position() {
+        let (state, _rx) = room([true, true, true]).await;
+        state
+            .write()
+            .await
+            .rooms
+            .get_mut("r1")
+            .unwrap()
+            .countdown_pending = true;
+        let tasks = crate::tasks::AppTasks::new();
+        handle_playback("host", player_event("play"), &state, &tasks).await;
+        tokio::time::sleep(Duration::from_millis(20)).await;
+
+        handle_playback("ana", player_event("pause"), &state, &tasks).await;
+
+        assert_eq!(state.read().await.rooms["r1"].state.position, 30.0);
     }
 
     #[tokio::test]

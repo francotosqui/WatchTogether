@@ -405,7 +405,7 @@ pub(in crate::ws) async fn handle_playback(
                         } else {
                             (PLAY_SCHEDULE_MS, false)
                         };
-                        let outgoing = apply_state_changes(
+                        let mut outgoing = apply_state_changes(
                             room,
                             &message,
                             client_id,
@@ -413,6 +413,12 @@ pub(in crate::ws) async fn handle_playback(
                             now,
                             play_lead_ms,
                         );
+                        // The videos are held during a countdown, so the
+                        // position counts from its end.
+                        if countdown {
+                            room.state_server_ts = current_ts + play_lead_ms;
+                            outgoing.server_ts = Some(room.state_server_ts);
+                        }
                         if from_guest && !guest_seek {
                             room.guest_command_until = room.command_cooldown_until;
                         }

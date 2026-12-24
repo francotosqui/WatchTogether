@@ -48,6 +48,29 @@ async function watchPlaying(page) {
 }
 const startedAfter = page => page.evaluate(() => window.__playingAt.at(-1));
 
+// Where each page's video was one second after it started for good: about a
+// second past where the room was, not ahead by the time it was held.
+async function watchFilm(page) {
+  await page.evaluate(() => {
+    const video = window.OpenWatchParty.utils.getVideo();
+    window.__heldAt = video.currentTime;
+    window.__film = [];
+    clearInterval(window.__filmTimer);
+    window.__filmTimer = setInterval(() => {
+      if (!video.paused) window.__film.push(video.currentTime);
+    }, 50);
+  });
+}
+const furthest = page => page.evaluate(() => {
+  clearInterval(window.__filmTimer);
+  return { ahead: Math.max(...window.__film) - window.__heldAt, played: window.__film.length * 0.05 };
+});
+async function expectNothingSkipped(page) {
+  const { ahead, played } = await furthest(page);
+  expect(played).toBeGreaterThan(1);
+  expect(ahead).toBeLessThan(played + 1.2);
+}
+
 // The guest says it isn't ready (as a client does while it buffers), or is again.
 const guestReadiness = (payload) => guest.evaluate(p => window.OpenWatchParty.actions.send('readiness', p), payload);
 
@@ -82,6 +105,8 @@ test('the first play of a room created paused counts down for everyone, then bot
 
   await watchPlaying(host);
   await watchPlaying(guest);
+  await watchFilm(host);
+  await watchFilm(guest);
   await helpers.togglePlayback(host);
 
   for (const page of [host, guest]) {
@@ -95,6 +120,9 @@ test('the first play of a room created paused counts down for everyone, then bot
   expect(guestStart).toBeGreaterThan(2_400);
   expect(Math.abs(hostStart - guestStart)).toBeLessThan(800);
   await expect(startLabel(host)).toHaveCount(0);
+  await host.waitForTimeout(1_500);
+  await expectNothingSkipped(host);
+  await expectNothingSkipped(guest);
   await afterCommand();
 });
 
@@ -154,3 +182,23 @@ async function guestReady() {
   await guestReadyToPlay();
   await guestReadiness({ ready: true });
 }
+
+test('a guest\'s play that waited starts from where the room was', async () => {
+  await helpers.togglePlayback(host);
+  await helpers.waitForPaused(host);
+  await helpers.waitForPaused(guest);
+  await afterCommand();
+  await guestReadiness({ ready: false, reason: 'buffering' });
+  await watchFilm(host);
+  await watchFilm(guest);
+
+  await helpers.togglePlayback(guest);
+  await expect(startLabel(host)).toContainText(`Waiting for ${helpers.GUEST_USER}`);
+  await host.waitForTimeout(6_000);
+  await guestReadiness({ ready: true });
+  await helpers.waitForPlaying(host);
+  await helpers.waitForPlaying(guest);
+  await host.waitForTimeout(1_500);
+  await expectNothingSkipped(host);
+  await expectNothingSkipped(guest);
+});

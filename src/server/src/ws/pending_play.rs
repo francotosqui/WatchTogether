@@ -173,10 +173,15 @@ pub(super) fn prepare_scheduled_play(
     target_server_ts: u64,
     lead_ms: u64,
 ) -> (Vec<ClientSender>, WsMessage) {
-    // Members project the position from `event_server_ts`. After a queue
-    // advance they were loading the new item, not playing it, so it starts
-    // from 0 when the play does instead of from when the advance was made.
-    let event_server_ts = if starting_queue_item(room) {
+    // Members project the position from `event_server_ts`, which assumes the
+    // video kept playing since then. It didn't after a queue advance (the item
+    // was loading) or while a `start_when_ready` client's wait held it: the
+    // position then counts from when the play starts.
+    let held = room
+        .pending_play
+        .as_ref()
+        .is_some_and(|pending| pending.shows_start);
+    let event_server_ts = if held || starting_queue_item(room) {
         target_server_ts
     } else {
         event_server_ts
@@ -391,6 +396,44 @@ mod tests {
         assert_eq!(room.state_server_ts, 9000);
         assert_eq!(message.server_ts, Some(9000));
         assert_eq!(message.payload.unwrap()["position"], 0.0);
+    }
+
+    /// Starts a pending play made at 4000 and returns its play and target.
+    fn start_waited_play(shows_start: bool) -> (u64, WsMessage, u64) {
+        let mut room = test_helpers::create_room("r1", "host");
+        let (host, mut rx) = test_helpers::create_client_with_rx("host", "Host", true);
+        let clients = HashMap::from([("host".to_string(), host)]);
+        room.pending_play = Some(crate::types::PendingPlay {
+            initiator_id: "host".into(),
+            position: 12.0,
+            generation: crate::types::next_pending_play_generation(),
+            position_ts: 4000,
+            deadline_server_ts: 0,
+            shows_start,
+        });
+
+        start_pending_play(&mut room, &clients);
+
+        let play = std::iter::from_fn(|| test_helpers::recv_msg(&mut rx))
+            .find(|msg| msg.msg_type == ServerMessageType::PlayerEvent)
+            .unwrap();
+        (room.state_server_ts, play, room.target_server_ts.unwrap())
+    }
+
+    #[test]
+    fn a_waited_play_whose_videos_were_held_plays_from_its_target() {
+        let (state_server_ts, play, target) = start_waited_play(true);
+
+        assert_eq!(state_server_ts, target);
+        assert_eq!(play.server_ts, Some(target));
+    }
+
+    #[test]
+    fn a_waited_play_of_an_older_client_plays_from_when_it_was_asked() {
+        let (state_server_ts, play, _) = start_waited_play(false);
+
+        assert_eq!(state_server_ts, 4000);
+        assert_eq!(play.server_ts, Some(4000));
     }
 
     #[tokio::test(start_paused = true)]
