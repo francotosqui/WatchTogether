@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.9.0] - Unreleased
+## [0.9.0] - 2026-12-25
 
 This release targets Jellyfin 12.0 and 12.1 with target ABI
 `12.0.0.0`. The WebSocket protocol remains version 1. Rust source

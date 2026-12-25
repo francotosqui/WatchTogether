@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-0.9.0%20test-b35900?style=flat-square" alt="Version 0.9.0 test release">
+  <img src="https://img.shields.io/badge/version-0.9.0-b35900?style=flat-square" alt="Version 0.9.0">
   <img src="https://img.shields.io/badge/Jellyfin-12%2B-0077a8?style=flat-square" alt="Jellyfin 12+">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2c7a3f?style=flat-square" alt="MIT license"></a>
 </p>
