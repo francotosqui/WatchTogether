@@ -1,0 +1,34 @@
+---
+import { withBase } from '../lib/paths';
+
+const features = [
+  {
+    title: 'Talk without leaving the film',
+    body: 'Chat, mentions and emoji next to the player. People who arrive late can read what they missed.',
+    image: '/assets/images/watch-party-panel-closeup.png', width: 834, height: 350,
+    alt: 'Room chat open over the film, with messages from the host and a guest',
+  },
+  {
+    title: 'The next episode is already lined up',
+    body: 'Series fill the queue by themselves. Guests can suggest something else and the host decides.',
+    image: '/assets/images/watch-party-up-next.png', width: 1012, height: 558,
+    alt: 'Room queue with a countdown to the next episode',
+  },
+  {
+    title: 'Everyone keeps their own language',
+    body: 'Dubbed for one, subtitled for another. The room still shares the same second.',
+    image: '/assets/readme/audio-subtitles.png', width: 876, height: 482,
+    alt: 'Participants list showing the audio and subtitles each person uses',
+  },
+];
+---
+<section class="room-section" id="room" aria-labelledby="room-title">
+  <h2 id="room-title">The room sits in the corner of the film, and hides when you stop moving.</h2>
+  {features.map(({ title, body, image, width, height, alt }) => (
+    <div class="room-feature">
+      <img src={withBase(image)} width={width} height={height} alt={alt} loading="lazy">
+      <div><h3>{title}</h3><p>{body}</p></div>
+    </div>
+  ))}
+  <a class="room-more" href={withBase('/product/features/')}>See everything a room can do</a>
+</section>

@@ -43,21 +43,13 @@ export const introducePage = () => {
       });
     };
 
-    const stagger = window.matchMedia('(min-width: 761px)').matches ? 120 : 0;
     reveal('.site-header', 'down', 0, 0, true);
-    reveal('.hero-kicker', 'up', 50, 0, true);
-    reveal('.hero h1', 'up', 150, 0, true);
-    reveal('.hero-support', 'up', 350, 0, true);
-    reveal('.demo-frame', 'up', 450, 0, true);
-    reveal('.demo-footnote', 'fade', 650, 0, true);
-    reveal('.promise-item', 'up', 0, stagger);
-    reveal('.section-heading', 'up');
-    reveal('.step', 'up', 0, stagger);
-    reveal('.steps-note', 'fade', 100);
-    reveal('.feature-tabs', 'up');
-    reveal('.guide-copy', 'up');
-    reveal('.guide-links', 'up', 150);
-    reveal('.site-footer', 'fade');
+    reveal('.hero h1', 'up', 100, 0, true);
+    reveal('.hero-support', 'up', 250, 0, true);
+    reveal('.demo-pair', 'up', 400, 0, true);
+    reveal('.demo-toolbar', 'fade', 600, 0, true);
+    reveal('.room-section h2', 'up');
+    reveal('.room-feature', 'up');
 
     // Keyboard navigation must never land on a control waiting to appear.
     document.addEventListener('focusin', event => {

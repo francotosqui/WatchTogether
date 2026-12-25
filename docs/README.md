@@ -28,8 +28,8 @@ npm run preview   # Serve the production build locally
 | --- | --- |
 | `src/pages/index.astro` | Compose the product home page |
 | `src/layouts/LandingLayout.astro` | Product-page shell and metadata |
-| `src/components/` | Shared branding, site navigation, paired video demo and interactive room previews |
-| `src/scripts/` | Independent entrance animations, paired playback and preview interactions |
+| `src/components/` | Shared branding, site navigation and paired video demo |
+| `src/scripts/` | Independent entrance animations and paired playback |
 | `src/styles/` | Shared branding, product-page styles and Starlight theme |
 | `src/config/navigation.mjs` | Documentation labels, grouping and ordering |
 | `src/content/docs/product/` | Illustrated first watch party, room controls, features and FAQ |

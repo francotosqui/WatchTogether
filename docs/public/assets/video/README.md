@@ -27,7 +27,3 @@ accounts should be used.
 Film: [Wing It!](https://studio.blender.org/films/wing-it/) © Blender Studio,
 licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 The landing page includes the same attribution.
-
-The interactive menus elsewhere on the landing page are HTML/CSS previews of
-WatchTogether controls and use its existing outline icons. They are separate
-from these real recordings.

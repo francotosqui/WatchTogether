@@ -1,5 +1,3 @@
-.brand { display: inline-flex; align-items: center; gap: 11px; white-space: nowrap; font-family: Manrope, Arial, sans-serif; font-weight: 800; letter-spacing: -.045em; font-size: 20px; color: #f8f9ff; text-decoration: none; }
-.brand img { display: block; flex: none; border-radius: 9px; }
-.brand-watch { color: #27c8f7; }
-.brand:focus-visible { outline: 3px solid #27c8f7; outline-offset: 5px; }
-@media (max-width: 760px) { .brand { font-size: 18px; }.brand img { width: 36px; height: 36px; } }
+.brand { display: inline-flex; align-items: center; gap: 12px; min-height: 44px; white-space: nowrap; font-family: "Bricolage Grotesque", "Trebuchet MS", sans-serif; font-weight: 800; letter-spacing: -.02em; font-size: 22px; color: #f1f5fa; text-decoration: none; }
+.brand img { display: block; flex: none; }
+.brand:focus-visible { outline: 3px solid #ff8a3d; outline-offset: 3px; }

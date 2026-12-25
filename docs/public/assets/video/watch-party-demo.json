@@ -1,5 +1,5 @@
 {
-  "duration": 34.549,
+  "duration": 36.347,
   "events": [
     {
       "at": 0,
@@ -14,19 +14,19 @@
       "label": "A friend joins from Jellyfin"
     },
     {
-      "at": 7.6,
+      "at": 9.52,
       "label": "Press play. Both screens follow."
     },
     {
-      "at": 15.48,
+      "at": 17.4,
       "label": "Chat without leaving the film"
     },
     {
-      "at": 23.12,
+      "at": 24.95,
       "label": "A guest pauses for everyone"
     },
     {
-      "at": 26.5,
+      "at": 28.34,
       "label": "The host resumes the room"
     }
   ]

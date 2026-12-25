@@ -1,0 +1,49 @@
+---
+import { withBase } from '../lib/paths';
+
+const manifest = 'https://francotosqui.github.io/WatchTogether/jellyfin-plugin-repo/manifest.json';
+const server = `JWT_SECRET="$(openssl rand -base64 32)"
+echo "Secret for the plugin: $JWT_SECRET"
+
+docker run -d \\
+  --name owp-session \\
+  --restart unless-stopped \\
+  -p 127.0.0.1:3000:3000 \\
+  -e ALLOWED_ORIGINS="https://jellyfin.example.com" \\
+  -e JWT_SECRET="$JWT_SECRET" \\
+  ghcr.io/francotosqui/watchtogether-session-server:0.9.0`;
+---
+<section class="install-section" id="install" aria-labelledby="install-title">
+  <div class="install-inner">
+    <div class="install-intro">
+      <h2 id="install-title">Set it up once. Your friends just open Jellyfin.</h2>
+      <p>WatchTogether has two parts, and it needs both:</p>
+      <dl>
+        <div><dt>The plugin</dt><dd>Adds the rooms, the chat and the queue inside Jellyfin.</dd></div>
+        <div><dt>The session server</dt><dd>A small Docker container next to Jellyfin. It keeps everyone on the same second.</dd></div>
+      </dl>
+      <p>You need Jellyfin 12+, Docker and administrator access. Each person joins with their own Jellyfin account.</p>
+      <a class="button button-dark" href={withBase('/product/first-watch-party/')}>Read the full guide</a>
+    </div>
+    <ol class="install-steps">
+      <li>
+        <strong>Install the plugin</strong>
+        <span>In Jellyfin, open Dashboard, Plugins, Repositories and add this address. Then install WatchTogether from the catalog and restart Jellyfin.</span>
+        <pre class="address"><code>{manifest}</code></pre>
+      </li>
+      <li>
+        <strong>Start the session server</strong>
+        <span>Run this on the same machine, with your own Jellyfin address.</span>
+        <pre tabindex="0"><code>{server}</code></pre>
+      </li>
+      <li>
+        <strong>Connect the two</strong>
+        <span>Paste the secret in the plugin's settings and set the server's address. Friends outside your network need a <a href={withBase('/product/first-watch-party/#4-if-your-guest-is-on-another-network')}>public secure address</a>.</span>
+      </li>
+      <li>
+        <strong>Open a film and press Watch Party</strong>
+        <span>Create the room, then send the link.</span>
+      </li>
+    </ol>
+  </div>
+</section>

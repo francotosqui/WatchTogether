@@ -32,16 +32,32 @@
 
 ## Install
 
+WatchTogether has two parts, and it needs both: a **Jellyfin plugin**, which adds the rooms inside Jellyfin, and a **session server**, a small Docker container next to it that keeps everyone in sync.
+
 You need Jellyfin 12+, Docker and administrator access.
 
-1. In Jellyfin, open **Dashboard > Plugins > Repositories** and add:
+1. **Install the plugin.** In Jellyfin, open **Dashboard > Plugins > Repositories** and add this address. Then install **WatchTogether** from the catalog and restart Jellyfin.
 
    ```text
    https://francotosqui.github.io/WatchTogether/jellyfin-plugin-repo/manifest.json
    ```
 
-2. Install **WatchTogether** from the catalog and restart Jellyfin.
-3. Start the session server and connect it to the plugin. The [install guide](https://francotosqui.github.io/WatchTogether/operations/installation/) has the commands.
+2. **Start the session server**, with your own Jellyfin address:
+
+   ```bash
+   JWT_SECRET="$(openssl rand -base64 32)"
+   echo "Secret for the plugin: $JWT_SECRET"
+
+   docker run -d \
+     --name owp-session \
+     --restart unless-stopped \
+     -p 127.0.0.1:3000:3000 \
+     -e ALLOWED_ORIGINS="https://jellyfin.example.com" \
+     -e JWT_SECRET="$JWT_SECRET" \
+     ghcr.io/francotosqui/watchtogether-session-server:0.9.0
+   ```
+
+3. **Connect the two.** Paste the secret in the plugin's settings and set the server's address. The [install guide](https://francotosqui.github.io/WatchTogether/operations/installation/) explains it, and what to do for friends outside your network.
 4. Open a film and press **Watch Party**.
 
 ## Coming from OpenWatchParty
