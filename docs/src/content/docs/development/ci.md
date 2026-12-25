@@ -19,7 +19,7 @@ Runs on pushes and pull requests targeting `main` or `dev`.
 
 ## Security (`security.yml`)
 
-Runs on pushes and pull requests to `main` or `dev`, and weekly on Monday at 00:00 UTC. It runs Gitleaks, Cargo Audit for both Rust lockfiles, NuGet and npm audits, a separate npm audit for the Astro site dependencies, Trivy on a release-mode server image, and JavaScript CodeQL analysis. Critical and high Trivy findings fail the scan when not ignored as unfixed.
+Runs on pushes and pull requests to `main` or `dev`, and weekly on Monday at 00:00 UTC. It runs Gitleaks, Cargo Audit for both Rust lockfiles, NuGet and npm audits, a separate npm audit for the Astro site dependencies (`infra/scripts/audit-site.mjs` lists the few accepted advisories and why; any other fails), Trivy on a release-mode server image, and JavaScript CodeQL analysis. Critical and high Trivy findings fail the scan when not ignored as unfixed.
 
 ## End-to-end and server hardening
 

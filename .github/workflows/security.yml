@@ -86,8 +86,11 @@ jobs:
       - name: Install locked site dependencies
         run: npm ci
 
+      - name: Test the audit exceptions
+        run: node --test ../infra/scripts/tests/audit-site.test.mjs
+
       - name: Audit site dependencies
-        run: npm audit
+        run: node ../infra/scripts/audit-site.mjs
 
   npm-audit:
     name: npm Audit
