@@ -59,13 +59,6 @@ image: ghcr.io/francotosqui/watchtogether-session-server:0.9.0@sha256:<digest-fr
 
 Commit the Compose pin update, then run `infra/scripts/verify-pins.sh` and review the pinned digest against the successful release build. For the 0.7 source after the follow-up update, the reference is `ghcr.io/mhbxyz/owp-session-server:0.7.0@sha256:8e925305e4fc750ad08c1bf50318ea4fa45996c6130a63486cbaf4a9d4b41c20`. Production Compose keeps JWT authentication required (`ALLOW_INSECURE_NO_AUTH=false`); coordinate server and plugin JWT configuration as described in [deployment](/operations/deployment/) and [configuration](/operations/configuration/).
 
-### First WatchTogether release
-
-The first image under the WatchTogether name has no digest until it is published, so the production Compose file and the installation, deployment and configuration examples name `ghcr.io/francotosqui/watchtogether-session-server:0.9.0` without one. After the 0.9.0 image is published:
-
-1. Append `@sha256:<digest-from-the-successful-release-build>` to that reference in the Compose file and in those examples.
-2. Delete the `watchtogether-session-server:0.9.0` exception from `infra/scripts/verify-pins.sh`, then run it.
-
 ## Artifact verification
 
 The release includes checksum files for the plugin ZIP and `owpctl` binaries, plus Sigstore bundles and provenance files for those artifacts and the session-server image. The image is identified by its registry digest rather than a downloadable checksum file; release SBOMs describe the shipped components. Confirm the GitHub Release and versioned GHCR image are available first, then verify checksums, signatures, and attestations before advising users to upgrade. For example, after installing Cosign and GitHub CLI, download the release assets and confirm they are published:

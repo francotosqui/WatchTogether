@@ -63,10 +63,6 @@ for compose_file in "${compose_files[@]}"; do
         image=${image#*image: }
 
         # A dynamic Jellyfin tag is intentional because version.json drives it; its digest stays literal.
-        # WatchTogether 0.9.0 has no digest until its first release publishes the
-        # image. Pin it then and delete this exception (see the release process).
-        [[ $compose_file == */prod/* && $image == ghcr.io/francotosqui/watchtogether-session-server:0.9.0 ]] && continue
-
         [[ $image =~ :[^@[:space:]]+@sha256:[0-9a-f]{64}$ ]] || \
             report "${compose_file#"$repository_root/"}:$line_number image '$image' is not tag-and-digest pinned"
     done < <(grep -nE '^[[:space:]]+image:[[:space:]]+' "$compose_file" || true)

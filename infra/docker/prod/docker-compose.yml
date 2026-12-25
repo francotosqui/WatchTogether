@@ -1,6 +1,6 @@
 services:
   session-server:
-    image: ghcr.io/francotosqui/watchtogether-session-server:0.9.0
+    image: ghcr.io/francotosqui/watchtogether-session-server:0.9.0@sha256:f88e1d9a78e910699022aaf34687eb0d43bd14308d5d99ff8ecd78a577a48605
     container_name: owp-session-server
     restart: unless-stopped
     init: true
