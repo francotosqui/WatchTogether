@@ -1,5 +1,12 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- Seeking many times in a row could disconnect you from the room for about a
+  second. Reconnecting after a while offline could do the same.
+
 ## [0.9.0] - 2026-12-25
 
 This release targets Jellyfin 12.0 and 12.1 with target ABI

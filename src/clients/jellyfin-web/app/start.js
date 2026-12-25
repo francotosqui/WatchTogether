@@ -43,6 +43,18 @@
     if (video) WATCHED_EVENTS.forEach(type => video.addEventListener(type, onVideoEvent));
   };
 
+  // Each seek changes the readiness twice, and the server closes a connection
+  // that sends more than 30 messages in a second. In a burst of changes only
+  // the first ones go out at once: the sync loop sends the last one. While the
+  // room waits for someone, every change counts.
+  const READINESS_BURST = 4;
+  const READINESS_WINDOW_MS = 1000;
+  let readinessSentAt = [];
+  const inBurst = (now) => {
+    readinessSentAt = readinessSentAt.filter(at => at <= now && now - at < READINESS_WINDOW_MS);
+    return state.startPhase !== 'waiting' && readinessSentAt.length >= READINESS_BURST;
+  };
+
   // Sends this client's readiness when it changes (and again after a
   // reconnection: a new client id).
   const report = () => {
@@ -52,8 +64,13 @@
     watchVideo(state.currentVideoElement || utils.getVideo());
     const reason = ownReason();
     // Per item too: the server forgets what was said about the previous one.
-    const key = `${state.roomId}|${state.clientId}|${state.roomMediaId}|${reason || ''}`;
+    const item = `${state.roomId}|${state.clientId}|${state.roomMediaId}|`;
+    const key = `${item}${reason || ''}`;
     if (key === state.readinessSentKey) return;
+    const now = utils.nowMs();
+    if (!state.readinessSentKey.startsWith(item)) readinessSentAt = [];
+    else if (inBurst(now)) return;
+    readinessSentAt.push(now);
     state.readinessSentKey = key;
     send('readiness', reason ? { ready: false, reason } : { ready: true });
   };

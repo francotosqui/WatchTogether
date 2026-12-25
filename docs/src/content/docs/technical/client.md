@@ -389,6 +389,12 @@ sends `auth` first, then flushes that diagnostic through `client_log`. A host th
 rejoins during the server's 10-second grace period regains the host role under its
 new connection ID.
 
+Diagnostics leave at most three per second on a connection (`utils/log.js`), in order;
+the rest wait in `logBuffer`. The server closes a connection that sends more than
+30 messages in a second, diagnostics included. For the same reason `app/start.js`
+sends at most four `readiness` changes per second unless the room is waiting; the
+sync loop sends the latest one afterwards.
+
 ### Token request lifecycle
 
 `fetchAuthToken` owns request generation, ApiClient waiting, the abort deadline,

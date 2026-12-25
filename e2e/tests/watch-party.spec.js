@@ -90,6 +90,30 @@ test('pause, play and seek propagate to the guest', async () => {
     .toBeLessThan(3);
 });
 
+// The server closes a connection that sends more than 30 messages in a second,
+// and one seek sends several.
+test('many seeks in a row keep the host connected and the guest in sync', async () => {
+  await openRoomWithGuest('header');
+  const { clientId } = await helpers.owpState(host);
+  await host.evaluate(async () => {
+    const video = document.querySelector('video');
+    for (let i = 0; i < 30; i++) {
+      const seeked = new Promise(resolve => video.addEventListener('seeked', resolve, { once: true }));
+      video.currentTime = 100 + (i % 5) * 6;
+      await Promise.race([seeked, new Promise(resolve => setTimeout(resolve, 1500))]);
+      await new Promise(resolve => setTimeout(resolve, 50));
+    }
+  });
+  await helpers.waitForSettled(host);
+  const after = await helpers.owpState(host);
+  // A new connection would have another client id.
+  expect(after.clientId).toBe(clientId);
+  expect(after.isHost).toBe(true);
+  await expect
+    .poll(async () => Math.abs((await helpers.videoState(host)).time - (await helpers.videoState(guest)).time), { timeout: 15_000 })
+    .toBeLessThan(1);
+});
+
 test('a guest pause pauses the host, and the host play resumes the guest', async () => {
   await openRoomWithGuest('header');
   await helpers.waitForSettled(guest);

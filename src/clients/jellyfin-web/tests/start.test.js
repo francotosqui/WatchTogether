@@ -160,6 +160,52 @@ describe('start when ready', () => {
       assert.equal(OWP.state.pendingPlayUntil, 0);
     });
 
+    // One seek changes the readiness twice; the server closes a connection
+    // with more than 30 messages in a second.
+    const seekFast = (times) => {
+      for (let i = 0; i < times; i++) {
+        video.seeking = true;
+        video.fire('seeking');
+        video.seeking = false;
+        video.fire('seeked');
+      }
+    };
+
+    it('sends a burst of changes as a few, and the last one within the sync loop', (t) => {
+      let now = 1_000_000;
+      t.mock.method(OWP.utils, 'nowMs', () => now);
+      start.report();
+      seekFast(10);
+      assert.ok(readinessSent().length <= 4, `${readinessSent().length} sent`);
+      video.seeking = true;
+      video.fire('seeking');
+      now += 1000;
+      start.report();
+      assert.deepEqual(readinessSent().at(-1), { ready: false, reason: 'buffering' });
+      video.seeking = false;
+      video.fire('seeked');
+      assert.deepEqual(readinessSent().at(-1), { ready: true });
+    });
+
+    it('does not hold back a change while the room waits, nor for another item', (t) => {
+      t.mock.method(OWP.utils, 'nowMs', () => 1_000_000);
+      start.report();
+      seekFast(10);
+      const before = readinessSent().length;
+      OWP.state.roomMediaId = 'other';
+      start.report();
+      assert.equal(readinessSent().length, before + 1);
+      seekFast(10);
+      video.seeking = true;
+      video.fire('seeking');
+      start.onStartState(waiting([member('client-1', 'Me', 'buffering')]));
+      start.report();
+      assert.deepEqual(readinessSent().at(-1), { ready: false, reason: 'buffering' });
+      video.seeking = false;
+      video.fire('seeked');
+      assert.deepEqual(readinessSent().at(-1), { ready: true });
+    });
+
     it('follows the video events at once', () => {
       start.report();
       OWP.state.isBuffering = true;
