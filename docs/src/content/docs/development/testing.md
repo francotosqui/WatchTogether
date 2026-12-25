@@ -30,7 +30,7 @@ cd src/server
 cargo test --locked test_name -- --nocapture
 ```
 
-The Rust toolchain is pinned to 1.88.0. Run Cargo commands from the relevant crate directory so the repository toolchain file is applied.
+The Rust toolchain is pinned to 1.100.1. Run Cargo commands from the relevant crate directory so the repository toolchain file is applied.
 
 ## End-to-end tests
 

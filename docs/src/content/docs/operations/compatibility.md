@@ -24,7 +24,7 @@ This matrix lists the current recommended plugin release for each Jellyfin line;
 - The shared manifest contains multiple historical plugin packages. Their presence or matching target ABI does not establish current support for an older release or Jellyfin line; use the current release listed above for that line.
 - Development and integration testing use the Jellyfin `12.1` image.
 - Automatic client injection uses File Transformation `3.0.1.0` (archive ABI `12.0.0`). Native injection is preferred; see [installation](/operations/installation/#client-injection-compatibility-fallbacks) for fallbacks.
-- The target ABI is the plugin compatibility declaration; the image version is the environment tested by this repository. WebSocket protocol version `1` is separate from the Jellyfin plugin ABI. Session server and `owpctl` source builds require Rust `1.88` or newer.
+- The target ABI is the plugin compatibility declaration; the image version is the environment tested by this repository. WebSocket protocol version `1` is separate from the Jellyfin plugin ABI. Session server and `owpctl` source builds require Rust `1.100.1` or newer.
 
 ## How to Verify Locally
 

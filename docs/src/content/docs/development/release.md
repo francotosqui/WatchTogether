@@ -111,7 +111,7 @@ Before enabling automatic updates, confirm the official catalog entry uses the s
 
 `just bump X.Y.Z` updates mirrored product-version values from `version.json`; it does not create a release or update the production image digest. `infra/scripts/verify-versions.sh` checks version mirrors and an optional release tag. `just release` runs workflow-permission, pin, secret-scan, and pre-commit checks before packaging the plugin. `just test release` runs the release-script and contract regression checks. Use `infra/scripts/package-plugin.sh` to build and validate the plugin archive locally; it requires Docker, the pinned SDK container, and `zip`.
 
-The package script uses the repository's pinned .NET SDK 10.0.401 container, targets Jellyfin package version `12.0.0` / ABI `12.0.0.0`, embeds client assets, and writes `dist/OpenWatchParty-vX.Y.Z.zip`. The published workflow also builds `owpctl` for Linux, macOS, and Windows with Rust 1.88.0.
+The package script uses the repository's pinned .NET SDK 10.0.401 container, targets Jellyfin package version `12.0.0` / ABI `12.0.0.0`, embeds client assets, and writes `dist/OpenWatchParty-vX.Y.Z.zip`. The published workflow also builds `owpctl` for Linux, macOS, and Windows with Rust 1.100.1.
 
 ## Release tags and artifacts
 

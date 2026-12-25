@@ -26,6 +26,8 @@ impl Fixture {
         Self::with_ws_bind(rooms, close_error, supported, "127.0.0.1:0")
     }
 
+    // Tungstenite fixes the handshake callback's error type.
+    #[allow(clippy::result_large_err)]
     fn with_ws_bind(
         rooms: Vec<Value>,
         close_error: Option<&'static str>,

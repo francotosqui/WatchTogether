@@ -12,7 +12,7 @@ Runs on pushes and pull requests targeting `main` or `dev`.
 
 | Job | Checks |
 |---|---|
-| Rust Tests | Rust `1.88.0` formatting, locked Clippy and tests for the session server and `owpctl` |
+| Rust Tests | Rust `1.100.1` formatting, locked Clippy and tests for the session server and `owpctl` |
 | .NET Tests | .NET SDK 10.0.401 locked restore, build, and tests; verifies locked restore rejects dependency drift |
 | JavaScript Lint & Tests | Node 20.20.2 install, recursive ESLint, syntax check, and client unit tests |
 | Release Script Tests | shellcheck, workflow lint and repository release/script/contract regression checks |

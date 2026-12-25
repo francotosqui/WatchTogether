@@ -3,8 +3,8 @@
 ## [0.9.0] - Unreleased
 
 This release targets Jellyfin 12.0 and 12.1 with target ABI
-`12.0.0.0`. The WebSocket protocol remains version 1. Rust builds retain the
-1.88 minimum supported toolchain. Plugin automatic updates remain disabled by
+`12.0.0.0`. The WebSocket protocol remains version 1. Rust source
+builds now require 1.100.1. Plugin automatic updates remain disabled by
 default.
 
 OpenWatchParty continues under the name WatchTogether, with a new plugin

@@ -11,7 +11,7 @@ title: "Development Setup"
 - Git, Python 3, `jq`, `curl`, `unzip`, and OpenSSL
 - Node.js 20.20.2 for the CI-matched client and end-to-end workflows (the client package also accepts `^20.19.0 || ^22.13.0 || >=24`)
 
-Rust server work uses Rust 1.88.0, pinned in `rust-toolchain.toml` and CI. The Jellyfin plugin builds in the pinned .NET SDK 10.0.401 container; a local .NET installation is not needed. The Astro documentation site uses Node.js 24 in CI (minimum `>=22.23.4`). `mold` is optional and only speeds up local Rust linking.
+Rust server work uses Rust 1.100.1, pinned in `rust-toolchain.toml` and CI. The Jellyfin plugin builds in the pinned .NET SDK 10.0.401 container; a local .NET installation is not needed. The Astro documentation site uses Node.js 24 in CI (minimum `>=22.23.4`). `mold` is optional and only speeds up local Rust linking.
 
 ## Start the development stack
 

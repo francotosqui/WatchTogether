@@ -6,7 +6,7 @@ title: "Session Server (Rust)"
 
 ## Overview
 
-The WatchTogether session server is an asynchronous Rust application using Warp for WebSocket handling and Tokio as the async runtime. The pinned Rust toolchain/MSRV is 1.88.0. It manages rooms, clients, playback synchronization, participant status and media queues in memory.
+The WatchTogether session server is an asynchronous Rust application using Warp for WebSocket handling and Tokio as the async runtime. The pinned Rust toolchain/MSRV is 1.100.1. It manages rooms, clients, playback synchronization, participant status and media queues in memory.
 
 ## Module Structure
 
@@ -62,7 +62,7 @@ let app_tasks = tasks::AppTasks::new();
 the task tracker to `routes::build_routes`. It starts heartbeat and zombie
 cleanup tasks and coordinates their cancellation with graceful server shutdown.
 `HOST` and `PORT` default to `0.0.0.0` and `3000`. `rust-toolchain.toml` pins
-Rust 1.88.0.
+Rust 1.100.1.
 
 ### Global State
 

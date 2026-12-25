@@ -2,7 +2,7 @@
 name = "owpctl"
 version = "0.9.0"
 edition = "2021"
-rust-version = "1.88"
+rust-version = "1.100.1"
 description = "WatchTogether installer, configuration and diagnostics tool"
 license = "GPL-3.0-or-later"
 

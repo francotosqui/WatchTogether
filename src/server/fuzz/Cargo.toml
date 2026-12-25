@@ -22,7 +22,7 @@ log = "0.4"
 jsonwebtoken = { version = "11", features = ["aws_lc_rs"] }
 base64 = "0.23"
 ipnet = "2"
-rusqlite = { version = "=0.37.0", features = ["bundled"] }
+rusqlite = { version = "=0.44.0", features = ["bundled"] }
 
 [[bin]]
 name = "inbound_ws"

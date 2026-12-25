@@ -29,7 +29,7 @@ This uses the current user's configuration and Docker access. For a system-wide 
 - **Jellyfin 10.11 line**: use the compatible `0.3.4` plugin release; do not install the Jellyfin 12 plugin on that line
 - **Validated environment**: Jellyfin packages `12.0.0` and image `12.1`
 - **Session protocol**: version `1`; it is independent of the plugin ABI
-- **Source builds**: Rust `1.88.0` or newer for the session server and `owpctl`
+- **Source builds**: Rust `1.100.1` or newer for the session server and `owpctl`
 
 ## Choose Your Installation Path
 
@@ -157,7 +157,7 @@ docker run -d \
 #### Option C: Build from Source (Native)
 
 Requirements:
-- Rust 1.88.0 or newer
+- Rust 1.100.1 or newer
 
 ```bash
 export ALLOWED_ORIGINS="https://jellyfin.example.com"
