@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Exercise the real 0.8 -> candidate -> 0.8 -> candidate Jellyfin upgrade path.
+"""Exercise the real published -> candidate -> published -> candidate Jellyfin upgrade path.
 
-Python standard library and Docker CLI only. Run with --dist PUBLISH_DIRECTORY.
+Python standard library and Docker CLI only. Run with --dist PUBLISH_DIRECTORY;
+infra/scripts/test-upgrade.sh builds that directory and runs this.
 No production container, existing volume, plugin file or configuration is touched.
 --keep preserves the disposable container/volumes and workspace for inspection;
 the in-process repository always stops when this program exits.
@@ -33,14 +34,15 @@ import zipfile
 
 
 GUID = "0f2fd0fd-09ff-4f49-9f1c-4a8f421a4b7d"
-OFFICIAL = "https://openwatchparty.com/jellyfin-plugin-repo/manifest.json"
+OFFICIAL = "https://francotosqui.github.io/WatchTogether/jellyfin-plugin-repo/manifest.json"
 CONFIG = f"/Plugins/{GUID}/Configuration"
-# The official catalog serves the previous name; the candidate uses the new one.
+# Older versions in the catalog use the previous name, OpenWatchParty.
 # /Packages merges both under either, so packages are always matched by GUID.
 NAME = "WatchTogether"
 CLIENT = ('MediaBrowser Client="OpenWatchParty upgrade lab", Device="lab", '
           'DeviceId="owp-upgrade-lab", Version="1.0"')
 WAIT_SECONDS = 60
+REPOSITORY = Path(__file__).resolve().parents[3]
 
 
 class LabError(Exception):
@@ -59,6 +61,22 @@ def version_key(value):
     if not 2 <= len(parts) <= 4 or any(not p.isdigit() for p in parts):
         raise LabError("versión inválida")
     return tuple(map(int, parts)) + (0,) * (4 - len(parts))
+
+
+def published_package():
+    """The catalog entry of the plugin, as this checkout has it."""
+    manifest = json.loads((REPOSITORY / "docs/public/jellyfin-plugin-repo/manifest.json").read_text())
+    return next(p for p in manifest if field(p, "guid") == GUID)
+
+
+def newest_published():
+    return max((v["version"] for v in published_package()["versions"]), key=version_key)
+
+
+def current_jellyfin():
+    """The image of the newest Jellyfin release the project tests on."""
+    compose = (REPOSITORY / "infra/docker/dev/docker-compose.current.yml").read_text()
+    return re.search(r"^\s+image:\s+(\S+)$", compose, re.MULTILINE)[1]
 
 
 def require(condition, detail):
@@ -259,7 +277,7 @@ class Lab:
                     "--publish", f"127.0.0.1:{self.args.port}:8096",
                     "--volume", "/config", "--volume", "/cache",
                     "--add-host", "host.docker.internal:host-gateway",
-                    "--pull=missing", "jellyfin/jellyfin:12.1")
+                    "--pull=missing", self.args.image)
         require(self.owned_id(), "Docker no escribió el identificador propio")
         self.docker("start", self.cid)
         self.emit("INFO", f"contenedor {self.name}; carpeta {self.root}")
@@ -390,11 +408,9 @@ class Lab:
         source = self.args.dist.resolve()
         require(source.is_dir() and (source / "OpenWatchPartyPlugin.dll").is_file(),
                 "--dist debe contener OpenWatchPartyPlugin.dll en la raíz")
-        template_path = Path(__file__).resolve().parents[3] / "docs/public/jellyfin-plugin-repo/manifest.json"
-        template = json.loads(template_path.read_text())
-        package = copy.deepcopy(next(p for p in template if field(p, "guid") == GUID))
+        package = copy.deepcopy(published_package())
         baseline = next(v for v in package["versions"]
-                        if version_key(v["version"]) == version_key("0.8.0"))
+                        if version_key(v["version"]) == version_key(self.args.baseline))
         package["name"] = NAME
         package["owner"] = "francotosqui"
         public = self.root / "repository"
@@ -437,7 +453,7 @@ class Lab:
         for package, release in offers:
             self.emit("INFO", f"/Packages GUID {GUID}: {field(release, 'Version')}; "
                       f"catálogo {field(release, 'RepositoryUrl', '(sin origen)')}")
-        for version, repo in (("0.8.0", OFFICIAL), (self.args.version, self.local_url)):
+        for version, repo in ((self.args.baseline, OFFICIAL), (self.args.version, self.local_url)):
             require(any(version_key(field(v, "Version")) == version_key(version)
                         and field(v, "RepositoryUrl") == repo for _, v in offers),
                     f"falta {version} con su origen en /Packages")
@@ -465,10 +481,11 @@ class Lab:
         # Observe the actual startup job, rather than passing before it executes.
         self.check("tarea automática de arranque terminada", lambda: self.wait(
             finished, "PluginUpdates de este arranque"))
-        self.check("0.8.0 sigue siendo la única versión activa", lambda: self.active("0.8.0"))
+        self.check(f"{self.args.baseline} sigue siendo la única versión activa",
+                   lambda: self.active(self.args.baseline))
         def no_pending():
             plugins = self.plugins()
-            require(all(version_key(field(p, "Version")) == version_key("0.8.0")
+            require(all(version_key(field(p, "Version")) == version_key(self.args.baseline)
                         for p in plugins), "se descargó otra versión automáticamente")
         self.check("sin otra versión descargada ni actualización pendiente", no_pending)
 
@@ -509,9 +526,11 @@ class Lab:
             return
 
         self.step = "2"
-        self.check("catálogo oficial agregado", lambda: self.add_repo(OFFICIAL, "OpenWatchParty official"))
-        self.check("instalar 0.8.0 oficial y reiniciar", lambda: self.transition("0.8.0", OFFICIAL))
-        baseline, _ = self.check("0.8.0 es la única versión activa", lambda: self.active("0.8.0"))
+        self.check("catálogo oficial agregado", lambda: self.add_repo(OFFICIAL, f"{NAME} official"))
+        self.check(f"instalar {self.args.baseline} oficial y reiniciar",
+                   lambda: self.transition(self.args.baseline, OFFICIAL))
+        baseline, _ = self.check(f"{self.args.baseline} es la única versión activa",
+                                 lambda: self.active(self.args.baseline))
 
         self.step = "3"
         if baseline:
@@ -519,7 +538,7 @@ class Lab:
             self.configuration_checks()
             self.check("/OpenWatchParty/Token HTTP 200 con JWT", self.token_check)
         else:
-            self.emit("INFO", "omitido: no está activa la 0.8.0 inicial")
+            self.emit("INFO", f"omitido: no está activa la {self.args.baseline} inicial")
 
         self.step = "4"
         served, _ = self.check("ZIP, manifiesto y catálogo local agregados", self.serve)
@@ -533,7 +552,7 @@ class Lab:
 
         for step, version, repository, rollback in (
                 ("6", self.args.version, self.local_url, False),
-                ("7", "0.8.0", OFFICIAL, True),
+                ("7", self.args.baseline, OFFICIAL, True),
                 ("8", self.args.version, self.local_url, False)):
             self.step = step
             if repository is None:
@@ -583,13 +602,16 @@ class Lab:
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dist", required=True, type=Path)
-    parser.add_argument("--version", default="0.9.0.0")
+    parser.add_argument("--version", required=True, help="assembly version of --dist")
+    parser.add_argument("--baseline", default=newest_published(),
+                        help="published version to upgrade from (default: the newest one)")
+    parser.add_argument("--image", default=current_jellyfin())
     parser.add_argument("--port", type=int, default=18197)
     parser.add_argument("--keep", action="store_true")
     args = parser.parse_args()
     try:
-        require(version_key(args.version) > version_key("0.8.0"),
-                "--version debe ser posterior a 0.8.0")
+        require(version_key(args.version) > version_key(args.baseline),
+                f"--version debe ser posterior a {args.baseline}")
         require(1 <= args.port <= 65535, "--port fuera de rango")
         require(args.dist.is_dir() and (args.dist / "OpenWatchPartyPlugin.dll").is_file(),
                 "--dist debe contener OpenWatchPartyPlugin.dll en la raíz")

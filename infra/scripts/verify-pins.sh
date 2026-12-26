@@ -54,6 +54,7 @@ done < <(find "$repository_root/infra/docker" -type f \( -name 'Dockerfile' -o -
 
 compose_files=(
     "$repository_root/infra/docker/dev/docker-compose.yml"
+    "$repository_root/infra/docker/dev/docker-compose.current.yml"
     "$repository_root/infra/docker/prod/docker-compose.yml"
 )
 for compose_file in "${compose_files[@]}"; do

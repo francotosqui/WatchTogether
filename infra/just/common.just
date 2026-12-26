@@ -10,7 +10,9 @@ set quiet
 project_name      := "OpenWatchParty"
 compose_file      := "infra/docker/dev/docker-compose.yml"
 jellyfin_version  := `jq -er .jellyfinImageVersion version.json`
-compose           := "JELLYFIN_VERSION=" + jellyfin_version + " docker compose -f " + compose_file
+# JELLYFIN_CURRENT=true runs the newest Jellyfin release instead of the oldest supported one.
+compose_current   := if env("JELLYFIN_CURRENT", "") == "true" { " -f infra/docker/dev/docker-compose.current.yml" } else { "" }
+compose           := "JELLYFIN_VERSION=" + jellyfin_version + " docker compose -f " + compose_file + compose_current
 compose_tools     := "JELLYFIN_VERSION=" + jellyfin_version + " docker compose --profile tools -f " + compose_file
 compose_prod_file := "infra/docker/prod/docker-compose.yml"
 compose_prod      := "docker compose -f " + compose_prod_file

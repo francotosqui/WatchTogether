@@ -15,6 +15,7 @@ jobs:
           ubuntu:latest # openwatchparty/session-server:test
 YAML
 touch "$temporary_dir/infra/docker/dev/docker-compose.yml" \
+    "$temporary_dir/infra/docker/dev/docker-compose.current.yml" \
     "$temporary_dir/infra/docker/prod/docker-compose.yml" \
     "$temporary_dir/infra/just/empty.just"
 
