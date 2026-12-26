@@ -1,7 +1,10 @@
 version: 2
 updates:
+  # The fuzz crate builds the server's sources: both locks have to move together.
   - package-ecosystem: cargo
-    directory: /src/server
+    directories:
+      - /src/server
+      - /src/server/fuzz
     schedule:
       interval: weekly
       day: monday
@@ -60,6 +63,9 @@ updates:
       docker-dependencies:
         patterns: ["*"]
 
+  # The .NET SDK is pinned in several places that have to agree
+  # (infra/scripts/verify-toolchain.sh), and Dependabot changes them one by one,
+  # so it is updated by hand.
   - package-ecosystem: docker-compose
     directory: /infra/docker/dev
     schedule:
@@ -67,7 +73,6 @@ updates:
       day: friday
     ignore:
       - dependency-name: "dotnet/sdk"
-        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: docker-compose
     directory: /infra/docker/prod
@@ -76,7 +81,6 @@ updates:
       day: friday
     ignore:
       - dependency-name: "dotnet/sdk"
-        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /
