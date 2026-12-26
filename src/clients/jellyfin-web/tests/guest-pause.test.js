@@ -274,4 +274,23 @@ describe('guest-owned pause', () => {
     assert.equal(OWP.state.isHost, true);
     assert.equal(OWP.state.guestPaused, false);
   });
+
+  it('keeps the measured clock offset when a room state arrives', () => {
+    Object.assign(OWP.state, { hasTimeSync: true, serverOffsetMs: 500 });
+
+    // Delayed on the way: its stamp says nothing about the clock offset.
+    OWP._wsHandlers.handleRoomState({
+      room: 'room-a',
+      client: 'guest',
+      server_ts: localNow - 3000,
+      payload: {
+        name: 'Room',
+        participant_count: 2,
+        host_id: 'host',
+        state: { position: 30, play_state: 'playing' }
+      }
+    }, video);
+
+    assert.equal(OWP.state.serverOffsetMs, 500);
+  });
 });

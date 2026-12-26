@@ -1285,6 +1285,16 @@ mod tests {
                 "app_heartbeat"
             ])
         );
+
+        // An older client declares other features, not this one.
+        handle_auth(
+            "client",
+            &auth_message(serde_json::json!({ "token": token, "features": ["host_transfer"] })),
+            &state,
+            &jwt_config,
+        )
+        .await;
+        assert!(!state.read().await.clients["client"].supports_start_when_ready);
     }
 
     #[tokio::test]

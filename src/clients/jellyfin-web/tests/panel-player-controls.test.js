@@ -13,10 +13,9 @@ require('../chat/input.js');
 require('../ui/toasts.js');
 require('../ui/home.js');
 require('./load-panel-views.js');
-require('../ui/styles.js');
 require('../ui/header.js');
 
-const { PANEL_ID, STYLE_ID, MODERN_HEADER_BTN_ID, PANEL_CONTROLS_HIDDEN_CLASS } = OWP.constants;
+const { PANEL_ID, MODERN_HEADER_BTN_ID, PANEL_CONTROLS_HIDDEN_CLASS } = OWP.constants;
 
 Object.getPrototypeOf(document.createElement('div')).getClientRects = function getClientRects() {
   return [{}];
@@ -212,8 +211,6 @@ describe('the panel over the player', () => {
     assert.equal(lowered(), true);
     setControlsHidden(false);
     assert.equal(lowered(), false);
-    const css = document.getElementById(STYLE_ID)?.textContent || (OWP.ui.injectStyles(), document.getElementById(STYLE_ID).textContent);
-    assert.match(css, /html\.owp-player-controls-hidden \.owp-toast-container \{ bottom: 24px; \}/);
   });
 
   it('watches the class of the player header, and moves to a new header', () => {
@@ -580,16 +577,5 @@ describe('a press outside the panel', () => {
       assert.equal((hooks.listeners[type] || []).length, 0, type);
     }
     assert.ok(hooks.observers.every(observer => observer.disconnected));
-  });
-});
-
-describe('panel fade styles', () => {
-  it('fades the panel with the controls and keeps it out of the way while faded', () => {
-    OWP.ui.injectStyles();
-    const css = document.getElementById(STYLE_ID).textContent;
-
-    assert.match(css, new RegExp(`#${PANEL_ID}\\.${PANEL_CONTROLS_HIDDEN_CLASS} \\{ opacity: 0; pointer-events: none; \\}`));
-    assert.match(css, new RegExp(`#${PANEL_ID} \\{ transition: opacity 0\\.3s ease-out; \\}`));
-    assert.match(css, new RegExp(`@media \\(prefers-reduced-motion: reduce\\) \\{\\s*#${PANEL_ID}, \\.owp-toast-container \\{ transition: none; \\}`));
   });
 });

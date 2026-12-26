@@ -853,6 +853,16 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_member_alone_in_the_room_can_report_readiness() {
+        let (state, mut rx) = room([true, true, true]).await;
+        state.write().await.rooms.get_mut("r1").unwrap().clients = vec!["host".into()];
+
+        handle_readiness("host", &readiness(json!({ "ready": true })), &state).await;
+
+        assert!(of_type(&drain(&mut rx[0]), ServerMessageType::Error).is_empty());
+    }
+
+    #[tokio::test]
     async fn the_waiting_list_is_sent_again_only_when_it_changes() {
         let (state, mut rx) = room([true, true, true]).await;
         set_not_ready(&state, "pablo", Some(NotReadyReason::Loading)).await;

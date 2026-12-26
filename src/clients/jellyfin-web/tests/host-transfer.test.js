@@ -711,6 +711,15 @@ describe('host transfer client support', () => {
     assert.equal(sent[0].payload.play_state, 'paused');
   });
 
+  it('does not send its own correction of a promoted guest to the room', () => {
+    const sent = [];
+    const video = new FakeVideo({ currentTime: 10 });
+    privatePauseHeartbeat(video, sent, 'paused');
+    promote();
+    video.listeners.get('seeked')?.();
+    assert.deepEqual(sent, []);
+  });
+
   it('waits for scheduled room work and buffering before resuming a promoted guest', async () => {
     const sent = [];
     const video = new FakeVideo({ currentTime: 10 });

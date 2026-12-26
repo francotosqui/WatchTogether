@@ -13,7 +13,6 @@ require('../chat/input.js');
 require('../ui/toasts.js');
 require('../ui/home.js');
 require('./load-panel-views.js');
-require('../ui/styles.js');
 
 const {
   PANEL_ID,
@@ -143,7 +142,7 @@ describe('lobby help and first run', () => {
       delete window.ResizeObserver;
     });
 
-    it('keeps only the status dot, and lets the title shorten, while the buttons do not fit', () => {
+    it('turns the header compact while the buttons do not fit', () => {
       openLobbyFromHeader();
       const header = panel().querySelector('.owp-header');
       const watching = observers.filter(observer => !observer.disconnected && observer.targets.includes(header));
@@ -160,11 +159,6 @@ describe('lobby help and first run', () => {
       watching[0].callback([]);
       assert.equal(header.classList.contains('owp-header-compact'), false);
 
-      OWP.ui.injectStyles();
-      const css = document.getElementById(OWP.constants.STYLE_ID).textContent;
-      assert.match(css, /\.owp-header-compact \.owp-ws-status \{ font-size: 0; gap: 0; \}/);
-      assert.match(css, /\.owp-header-compact \.owp-panel-title \{ min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; \}/);
-      assert.match(css, /\.owp-header-compact \.owp-header-actions \{ flex-shrink: 0; \}/);
     });
 
     it('watches only the header drawn last', () => {

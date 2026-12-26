@@ -1001,6 +1001,33 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn an_unsigned_host_disconnect_transfers_the_room_at_once() {
+        let state = test_helpers::create_state();
+        let (mut host, _host_rx) = test_helpers::create_client_with_rx("host", "Host", true);
+        let (mut guest, _guest_rx) = test_helpers::create_client_with_rx("guest", "Guest", true);
+        host.room_id = Some("room".to_string());
+        host.supports_host_transfer = true;
+        // No signed session: nothing proves who would come back for the room.
+        host.session_expires_at = None;
+        guest.room_id = Some("room".to_string());
+        guest.supports_host_transfer = true;
+        {
+            let mut locked = state.write().await;
+            locked.clients.insert("host".to_string(), host);
+            locked.clients.insert("guest".to_string(), guest);
+            let mut room = test_helpers::create_room("room", "host");
+            room.clients.push("guest".to_string());
+            locked.rooms.insert("room".to_string(), room);
+        }
+
+        handle_disconnect("host", &state, &AppTasks::new()).await;
+
+        let locked = state.read().await;
+        assert_eq!(locked.rooms["room"].host_id, "guest");
+        assert!(locked.rooms["room"].pending_host_reconnect.is_none());
+    }
+
+    #[tokio::test]
     async fn only_a_disconnect_that_leaves_a_room_sends_the_room_list() {
         let state = test_helpers::create_state();
         let (mut host, _host_rx) = test_helpers::create_client_with_rx("u1", "Host", true);

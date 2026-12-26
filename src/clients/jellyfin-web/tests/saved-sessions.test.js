@@ -42,6 +42,27 @@ describe('saved room sessions', () => {
     element('owp-saved-confirm-cancel').click(); assert.equal(sent.length, count);
     element(id).click(); element('owp-saved-confirm-accept').click(); assert.equal(sent.at(-1).type, 'discard_saved_session'); assert.equal(sent.at(-1).payload.id, snapshot().id);
   });
+  it('closes the lobby list with a second click on the bookmark', () => {
+    receiveList([snapshot()]); OWP.ui.render(true); element('owp-btn-saved').click();
+    element('owp-btn-saved').click();
+    assert.equal(element('owp-saved-section').hidden, true);
+    assert.equal(element('owp-btn-saved').getAttribute('aria-expanded'), 'false');
+  });
+  it('keeps Tab inside the confirmation and leaves the other keys to the buttons', () => {
+    receiveList([snapshot()]); OWP.ui.render(true); element('owp-btn-saved').click(); element(`owp-saved-discard-${snapshot().id}`).click();
+    const press = key => {
+      let prevented = false;
+      element('owp-saved-confirm').dispatchEvent({ type: 'keydown', key, preventDefault() { prevented = true; }, stopPropagation() {} });
+      return prevented;
+    };
+    assert.equal(document.activeElement, element('owp-saved-confirm-cancel'));
+    assert.equal(press('Tab'), true);
+    assert.equal(document.activeElement, element('owp-saved-confirm-accept'));
+    assert.equal(press('Enter'), false, 'Enter must still activate the focused button');
+    assert.equal(document.activeElement, element('owp-saved-confirm-accept'));
+    press('Tab');
+    assert.equal(document.activeElement, element('owp-saved-confirm-cancel'));
+  });
   it('shows Save and close only to Owner and confirms before sending', () => {
     Object.assign(OWP.state, { inRoom: true, isHost: true, roomId: 'room', roomName: 'Room', roomBarSection: 'saved' });
     OWP.ui.render(true); element('owp-saved-save-current').click(); assert.equal(sent.some(message => message.type === 'save_room_session'), false);

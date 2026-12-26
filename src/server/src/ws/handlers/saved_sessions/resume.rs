@@ -254,6 +254,38 @@ mod tests {
         std::fs::remove_dir_all(dir).unwrap();
     }
     #[tokio::test]
+    async fn a_checkpoint_resumes_again_while_other_rooms_are_open() {
+        let (state, dir, _rx) = state().await;
+        let store = state.read().await.saved_room_store.clone().unwrap();
+        let snapshot = test_helpers::saved_room("owner");
+        let id = snapshot.id.clone();
+        store.put(snapshot, 100).await.unwrap();
+        state.write().await.rooms.insert(
+            "other".into(),
+            test_helpers::create_room("other", "someone"),
+        );
+        let tasks = crate::tasks::AppTasks::new();
+        // The second round: the room of the first one has closed.
+        for _ in 0..2 {
+            handle_saved_sessions(
+                "owner",
+                &message(ClientMessageType::ResumeSavedSession, Some(&id)),
+                &state,
+                &tasks,
+            )
+            .await;
+            let mut locked = state.write().await;
+            assert_eq!(locked.rooms.len(), 2);
+            locked.rooms.retain(|room_id, _| room_id == "other");
+            locked.clients.get_mut("owner").unwrap().room_id = None;
+        }
+        tasks.cancel();
+        tasks.wait().await;
+        store.shutdown().await.unwrap();
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[tokio::test]
     async fn resume_rejects_existing_membership_and_foreign_checkpoint() {
         let (state, dir, mut rx) = state().await;
         let store = state.read().await.saved_room_store.clone().unwrap();

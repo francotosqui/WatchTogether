@@ -668,6 +668,12 @@ mod tests {
             &payload,
             Instant::now()
         ));
+        // Nor does a short step back rewind the room.
+        let behind = StateUpdatePayload {
+            position: 9.0,
+            play_state: PlayState::Paused,
+        };
+        assert!(!should_process_state_update(&room, &behind, Instant::now()));
     }
 
     #[test]

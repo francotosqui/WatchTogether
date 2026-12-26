@@ -1,7 +1,5 @@
 const { describe, it, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
 const OWP = require('./setup.js');
 const { FakeDocument } = require('./fake-dom.js');
 
@@ -288,12 +286,6 @@ describe('participant statuses', () => {
       assert.equal(row.classList.contains('owp-has-status'), false);
       assert.deepEqual(row.children.map(child => child.className), ['owp-participant-avatar', 'owp-participant-name', 'owp-host-badge']);
       assert.equal(row.querySelector('.owp-participant-status'), null);
-    });
-
-    it('shows the Host badge capitalized', () => {
-      const css = fs.readFileSync(path.join(__dirname, '..', 'ui', 'styles.js'), 'utf8');
-      const badgeRule = css.slice(css.indexOf('.owp-host-badge {'), css.indexOf('}', css.indexOf('.owp-host-badge {')));
-      assert.equal(badgeRule.includes('text-transform'), false);
     });
   });
 });

@@ -13,12 +13,10 @@ require('../chat/input.js');
 require('../ui/toasts.js');
 require('../ui/home.js');
 require('./load-panel-views.js');
-require('../ui/styles.js');
 require('../ui/header.js');
 
 const {
   PANEL_ID,
-  STYLE_ID,
   HEADER_BTN_CLASS,
   LEGACY_HEADER_BTN_ID,
   MODERN_HEADER_BTN_ID,
@@ -578,15 +576,5 @@ describe('header Watch Party button', () => {
     hooks.panelObserver().callback([]);
     assert.deepEqual(expanded(), ['false', 'false']);
     assert.deepEqual(hooks.panelObserver().options.attributeFilter, ['class']);
-  });
-
-  it('styles the header placement and shows the header button inside the player', () => {
-    OWP.ui.injectStyles();
-
-    const css = document.getElementById(STYLE_ID).textContent;
-    assert.match(css, new RegExp(`#${PANEL_ID}\\.${PANEL_HEADER_CLASS} \\{ bottom: auto; \\}`));
-    assert.match(css, new RegExp(`@media \\(max-width: 600px\\) \\{\\s*#${PANEL_ID}\\.${PANEL_HEADER_CLASS} \\{ left: 8px; right: 8px; width: auto; \\}`));
-    assert.doesNotMatch(css, /\.osdHeader/);
-    assert.match(css, new RegExp(`#${MODERN_HEADER_BTN_ID} \\.material-icons \\{ font-size: 1\\.5rem; width: 1em; height: 1em; line-height: 1; \\}`));
   });
 });

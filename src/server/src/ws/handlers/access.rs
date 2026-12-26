@@ -530,6 +530,22 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn changing_access_with_approval_still_on_keeps_waiters_waiting() {
+        let (state, _host_rx, _guest_rx) = setup().await;
+        join(&state, "guest", "room").await;
+        access(
+            &state,
+            "host",
+            ClientMessageType::SetRoomAccess,
+            serde_json::json!({"approval": true, "unlisted": true}),
+        )
+        .await;
+        let locked = state.read().await;
+        assert_eq!(locked.rooms["room"].clients, vec!["host"]);
+        assert_eq!(locked.rooms["room"].join_requests.len(), 1);
+    }
+
+    #[tokio::test]
     async fn disabling_approval_reports_capacity_overflow() {
         let (state, _host_rx, mut guest_rx) = setup().await;
         join(&state, "guest", "room").await;

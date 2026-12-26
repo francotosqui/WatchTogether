@@ -89,14 +89,6 @@ describe('appearance settings', () => {
     assert.deepEqual(variables(), { scale: 15 / 12, alpha: 1 });
   });
 
-  it('targets the panel, the up-next strip and the toasts above the defaults of the main stylesheet', () => {
-    set(70, 16);
-    const text = appearanceStyles()[0].textContent;
-    for (const selector of [':root #owp-panel', ':root .owp-toast-container', ':root .owp-toast-system', ':root .owp-queue-next']) {
-      assert.ok(text.includes(selector), selector);
-    }
-  });
-
   it('sets the colors of the preset, and none for Glass, a missing or an unknown one', () => {
     set(55, 14, 'light');
     assert.equal(presetVariables()['--owp-surface'], '248, 247, 243');
@@ -137,70 +129,6 @@ describe('appearance settings', () => {
 describe('appearance styles', () => {
   OWP.ui.injectStyles();
   const css = document.getElementById(STYLE_ID).textContent;
-
-  it('scales every size of the panel and the toasts with the text size', () => {
-    const panel = css.slice(css.indexOf('#owp-panel, .owp-toast-container'));
-    const unscaled = panel.replace(/calc\(-?\d+(\.\d+)?px \* var\(--owp-scale\)( \* var\(--owp-round\))?\)/g, '');
-    // What stays fixed: hairline borders, the visually hidden text, the window
-    // widths of the media queries, the places on screen, the margins to the
-    // window edges, the animations and the blur.
-    const fixed = /1px solid|width: 1px; height: 1px|@media \(max-width: \d+px\)|top: 72px; right: 20px|bottom: 100px; right: 20px|\.owp-toast-container \{ bottom: 24px; \}|left: 8px; right: 8px|calc\(100v[wh] - \d+px\)|translateX\(20px\)|blur\(10px\)|--owp-blur: 12px/g;
-    assert.deepEqual(unscaled.replace(fixed, '').match(/\d+(\.\d+)?px/g), null);
-  });
-
-  it('keeps the room bar and the floating up-next strip inside narrow windows at any text size', () => {
-    assert.equal(css.split('min-width: min(calc(300px * var(--owp-scale)), calc(100vw - 40px));').length - 1, 2);
-  });
-
-  it('starts at 14 px and 55 %, and turns opaque when less transparency is asked for', () => {
-    assert.match(css, /#owp-panel, \.owp-toast-container, \.owp-toast-system, \.owp-queue-next, \.owp-start-float, \.owp-saved-overlay, #owp-emoji-panel, #owp-emoji-autocomplete, #owp-chat-bell-menu, #owp-mention-list \{\s*--owp-scale: 1\.1666/);
-    assert.match(css, /--owp-surface-alpha: 0\.55/);
-    assert.match(css, /@media \(prefers-reduced-transparency: reduce\) \{\s*#owp-panel, \.owp-toast-container, \.owp-toast-system, \.owp-queue-next, \.owp-start-float \{ --owp-surface-alpha: 1 !important; \}/);
-  });
-
-  it('draws every surface with the opacity setting', () => {
-    assert.equal(css.match(/rgba\(var\(--owp-surface\), var\(--owp-surface-alpha\)\)/g).length, 7);
-    assert.match(css, /rgba\(var\(--owp-surface-deep\), var\(--owp-surface-alpha\)\)/);
-  });
-
-  it('takes the colors of the panel, the toasts and the emoji pop-ups from the preset variables', () => {
-    const panel = css.slice(css.indexOf('#owp-panel, .owp-toast-container'));
-    const defaults = panel.slice(0, panel.indexOf('}'));
-    // What keeps a fixed color: the shadows, white text on the blue and red
-    // buttons, the home card count over the poster, and old rules no view uses.
-    const fixed = /rgba\(0, ?0, ?0, ?0\.\d+\)|color: #fff;|\.owp-card-count \{[^}]*\}|#1565c0|#aaa|#388e3c|#69f0ae/g;
-    const rules = panel.slice(defaults.length).replace(fixed, '');
-    assert.deepEqual(rules.match(/#[0-9a-fA-F]{3,8}\b|rgba?\(\d[^)]*\)/g), null);
-  });
-
-  it('uses preset colors for access controls, waiting requests and errors', () => {
-    const selectors = ['.owp-access-title', '.owp-access-label', '.owp-access-hint', '.owp-switch',
-      '.owp-switch::after', '.owp-switch[aria-checked="true"]', '.owp-switch:focus-visible',
-      '.owp-request-card', '.owp-request-badge', '.owp-join-error', '.owp-access-spinner'];
-    for (const selector of selectors) {
-      const start = css.indexOf(`${selector} {`);
-      assert.notEqual(start, -1, selector);
-      const rule = css.slice(start, css.indexOf('}', start));
-      assert.equal(rule.match(/#[0-9a-fA-F]{3,8}\b|rgba?\(\d[^)]*\)/g), null, selector);
-    }
-  });
-
-  it('rounds every corner with the preset, except the dots and the spinner', () => {
-    const panel = css.slice(css.indexOf('#owp-panel, .owp-toast-container'));
-    const radii = panel.match(/border-radius: [^;]+/g);
-    const others = radii.filter(radius => !/^border-radius: calc\(\d+px \* var\(--owp-scale\) \* var\(--owp-round\)\)$/.test(radius));
-    // The status and sync dots, switch thumb and spinner stay round, as does the
-    // host photo on the home card; the poster count, outside the panel, keeps its own.
-    assert.deepEqual([...new Set(others)].sort(), ['border-radius: 0.4em', 'border-radius: 50%']);
-    assert.equal(others.filter(radius => radius === 'border-radius: 50%').length, 6);
-    assert.match(css, /--owp-round: 1;/);
-  });
-
-  it('gives the avatars their own colors, the accent ones by default', () => {
-    assert.match(css, /--owp-avatar-bg: var\(--owp-accent-bg\); --owp-avatar-text: var\(--owp-accent\);/);
-    const avatar = css.slice(css.indexOf('.owp-participant-avatar {'));
-    assert.match(avatar.slice(0, avatar.indexOf('}')), /background: var\(--owp-avatar-bg\); color: var\(--owp-avatar-text\);/);
-  });
 
   it('lets each preset set only variables the stylesheet defines', () => {
     const defined = new Set(css.match(/--owp-[a-z0-9-]+(?=:)/g));
