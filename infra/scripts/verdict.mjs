@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // Say in plain words whether a change works, from the jobs of its Checks run.
 //
-// It writes the job summary, comments on the pull request and, for dev and
-// main, keeps one issue open while the branch does not work. It fails when the
-// change does not work or could not be checked.
+// It writes the job summary, comments on a pull request that does not work and
+// keeps one issue open while main does not work. It fails when the change does
+// not work or could not be checked. GitHub already mails whoever pushed about a
+// failed run, so a change that works, or a broken dev, sends nothing else.
 import { appendFileSync, readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { client, trackComment, trackIssue } from './github.mjs';
@@ -177,8 +178,9 @@ async function main() {
 
   try {
     if (pull) {
-      await trackComment(github, pull.number, MARKER, `${text}\n\n<sub>Commit ${pull.head.sha.slice(0, 8)}</sub>`);
-    } else if (event === 'push' && verdict.state !== 'unknown') {
+      await trackComment(github, pull.number, MARKER, `${text}\n\n<sub>Commit ${pull.head.sha.slice(0, 8)}</sub>`,
+        verdict.state === 'works');
+    } else if (event === 'push' && branch === 'main' && verdict.state !== 'unknown') {
       // An older run that ends late must not speak for the branch.
       const { commit } = await github.json('GET', `/branches/${encodeURIComponent(branch)}`);
       if (commit.sha === sha) {

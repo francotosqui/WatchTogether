@@ -98,3 +98,11 @@ test('does not touch an issue or a comment that somebody else wrote', async () =
   await trackComment(github, 3, '<!-- m -->', 'text');
   assert.deepEqual(github.calls.map(([method, path]) => `${method} ${path}`), ['POST /issues/3/comments']);
 });
+test('a change that works only updates a comment that said otherwise', async () => {
+  let github = fakeGitHub([]);
+  await trackComment(github, 3, '<!-- m -->', 'works', true);
+  assert.deepEqual(github.calls, []);
+  github = fakeGitHub([{ id: 5, body: '<!-- m -->\nbroken', user: { login: 'github-actions[bot]' } }]);
+  await trackComment(github, 3, '<!-- m -->', 'works', true);
+  assert.deepEqual(github.calls, [['PATCH', '/issues/comments/5', { body: '<!-- m -->\nworks' }]]);
+});

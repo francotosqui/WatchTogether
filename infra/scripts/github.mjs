@@ -57,13 +57,13 @@ export async function trackIssue(github, title, body, solved) {
   return `updated issue ${open.number}`;
 }
 
-/** Keep one comment per marker on a pull request. */
-export async function trackComment(github, number, marker, text) {
+/** Keep one comment per marker on a pull request; `quiet` updates it but does not start it. */
+export async function trackComment(github, number, marker, text, quiet = false) {
   const body = `${marker}\n${text}`;
   const own = (await github.all(`/issues/${number}/comments`)).find(comment =>
     comment.user.login === BOT && comment.body.startsWith(marker));
   if (own) await github.json('PATCH', `/issues/comments/${own.id}`, { body });
-  else await github.json('POST', `/issues/${number}/comments`, { body });
+  else if (!quiet) await github.json('POST', `/issues/${number}/comments`, { body });
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

@@ -14,7 +14,7 @@ Runs on pushes and pull requests targeting `main` or `dev`. It calls the workflo
 - ❌ **Does not work**: something broke. The verdict says what a person would notice and names the failing tests.
 - ⚠️ **Could not be checked**: GitHub or the network failed before the check started. Run the failed jobs again.
 
-The answer is in the run's summary and, on a pull request, in one comment that is kept up to date. While `dev` or `main` does not work, an issue stays open with the reason; it closes by itself. Pull requests from forks get a read-only token, so they only have the summary. `infra/scripts/verdict.mjs` maps each check to its explanation: add an entry there when you add a job.
+The answer is in the run's summary. A pull request that does not work also gets one comment, which is updated once it works. While `main` does not work, an issue stays open with the reason; it closes by itself. Pull requests from forks get a read-only token, so they only have the summary. `infra/scripts/verdict.mjs` maps each check to its explanation: add an entry there when you add a job.
 
 Pull requests run the end-to-end and upgrade checks only when they touch the app (`infra/scripts/changed-areas.sh`); a push to `dev` or `main` always does.
 
