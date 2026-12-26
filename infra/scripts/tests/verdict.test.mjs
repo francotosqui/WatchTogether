@@ -54,6 +54,8 @@ test('names failing Rust tests and compiler errors', () => {
 test('names the failing Node test, not the suite around it', () => {
   assert.deepEqual(failures(stamp("    not ok 1 - closes the list\n      ---\n      failureType: 'testCodeFailure'\nnot ok 4 - saved rooms\n  ---\n  failureType: 'subtestsFailed'")),
     ['closes the list']);
+  assert.deepEqual(failures(stamp('▶ saved rooms\n  ✖ closes the list (1.2ms)\n✖ saved rooms (2ms)\n\n✖ failing tests:\n\ntest at a.test.js:1:1\n✖ closes the list (1.2ms)\n  AssertionError')),
+    ['closes the list']);
 });
 test('names failing .NET tests and falls back to the last line', () => {
   assert.deepEqual(failures(stamp('  Failed Owp.Tests.TokenTests.Expires [12 ms]\n  Error Message:')), ['Owp.Tests.TokenTests.Expires']);

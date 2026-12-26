@@ -55,6 +55,13 @@ export function failures(log, limit = 5) {
   const found = [];
   output.forEach((line, index) => {
     let match;
+    // Node's spec reporter closes with the failing tests, without their suites.
+    if (line === '✖ failing tests:') {
+      for (const next of output.slice(index + 1)) {
+        const failed = next.match(/^✖ (.+) \([\d.]+ms\)$/);
+        if (failed) found.push(failed[1]);
+      }
+    }
     // Playwright closes with "N failed" and the list; retried tests that passed are under "flaky".
     if (/^ {2}\d+ failed$/.test(line)) {
       for (let next = index + 1; /^ {4}\S/.test(output[next] ?? ''); next++) found.push(output[next].trim().replace(/^\S+ › /, '').replace(/[\s─]+$/, ''));

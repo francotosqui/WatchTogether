@@ -13,7 +13,8 @@ before=${BEFORE:-}
 if [[ $event == pull_request ]]; then
     # The checkout is the merge commit, whose first parent is the target branch.
     base=$(git rev-parse HEAD^1)
-elif [[ $before =~ ^[0-9a-f]{40}$ ]] && git cat-file -e "$before^{commit}" 2>/dev/null; then
+elif [[ $before =~ ^[0-9a-f]{40}$ ]] && { git cat-file -e "$before^{commit}" 2>/dev/null ||
+    git fetch --quiet --depth=1 origin "$before" 2>/dev/null; }; then
     base=$before
 else
     # A new or rewritten branch: compare with the previous commit.
