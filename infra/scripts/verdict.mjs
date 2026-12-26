@@ -47,7 +47,10 @@ export function area(job) {
 
 const clean = line => line.replace(/^\d{4}-\d\d-\d\dT\S+Z /, '').replace(/\x1b\[[0-9;]*[A-Za-z]/g, '').replace(/[\x00-\x08\x0b-\x1f\x7f]/g, '').trimEnd();
 
-/** The failing tests or errors that a job's log names. */
+// What a registry or a download prints when the network fails.
+const NETWORK = /TLS handshake timeout|i\/o timeout|ETIMEDOUT|ECONNRESET|EAI_AGAIN|Temporary failure in name resolution|toomanyrequests|connection reset by peer|error (?:from registry|pulling image)|Client\.Timeout exceeded|\b50[234] (?:Bad Gateway|Service Unavailable|Gateway Time-?out)/i;
+
+/** The failing tests or errors that a job's log names, or else how it ended. */
 export function failures(log, limit = 5) {
   const lines = log.split('\n').map(clean);
   const end = lines.findIndex(line => /^##\[error\]Process completed/.test(line));
@@ -79,13 +82,27 @@ export function failures(log, limit = 5) {
     }
   });
   const named = [...new Set(found)];
+  const network = named.length === 0 && output.slice(-25).some(line => NETWORK.test(line));
   if (named.length === 0) {
     const last = output.filter(line => line.trim() && !/^##\[|^\s+\S+: |^[\s~^]+$/.test(line)).slice(-1);
     named.push(...last);
   }
   const shown = named.slice(0, limit).map(name => name.trim().slice(0, 220));
   if (named.length > limit) shown.push(`and ${named.length - limit} more`);
-  return shown;
+  return { names: shown, network };
+}
+
+const stateOf = problems => problems.length === 0 ? 'works' : problems.every(problem => problem.inconclusive) ? 'unknown' : 'broken';
+
+/** Add what each log says; a network failure is not the fault of the change. */
+export function explain(verdict, logs) {
+  for (const problem of verdict.problems) {
+    const log = logs.get(problem.id);
+    if (log === undefined || problem.inconclusive) continue;
+    const { names, network } = failures(log);
+    Object.assign(problem, { names, inconclusive: network });
+  }
+  return { ...verdict, state: stateOf(verdict.problems) };
 }
 
 /** What the jobs of a run mean. `needs` catches a job that never started. */
@@ -105,8 +122,7 @@ export function judge(jobs, needs = {}) {
   }
   const checked = [...new Set(jobs.filter(job => job.conclusion === 'success' && AREAS.some(([pattern]) => pattern.test(job.name.split(' / ').pop())))
     .map(job => area(job.name).title))].filter(title => !problems.some(problem => problem.title === title));
-  const state = problems.length === 0 ? 'works' : problems.every(problem => problem.inconclusive) ? 'unknown' : 'broken';
-  return { state, problems, checked };
+  return { state: stateOf(problems), problems, checked };
 }
 
 const HEADLINES = {
@@ -146,14 +162,12 @@ async function main() {
   const { GITHUB_RUN_ID: run, GITHUB_EVENT_NAME: event, GITHUB_REF_NAME: branch, GITHUB_SHA: sha, NEEDS, GITHUB_STEP_SUMMARY: summary } = process.env;
   const github = client();
   const jobs = await github.all(`/actions/runs/${run}/jobs?filter=latest`, 'jobs');
-  const verdict = judge(jobs, JSON.parse(NEEDS));
-  for (const problem of verdict.problems) {
-    if (!problem.id || problem.inconclusive) continue;
-    problem.names = await github.text(`/actions/jobs/${problem.id}/logs`).then(failures).catch(error => {
-      console.log(`No log for ${problem.job}: ${error.message}`);
-      return [];
-    });
+  const judged = judge(jobs, JSON.parse(NEEDS));
+  const logs = new Map();
+  for (const { id, job } of judged.problems.filter(problem => problem.id && !problem.inconclusive)) {
+    await github.text(`/actions/jobs/${id}/logs`).then(log => logs.set(id, log), error => console.log(`No log for ${job}: ${error.message}`));
   }
+  const verdict = explain(judged, logs);
 
   const pull = event === 'pull_request' ? JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8')).pull_request : null;
   const subject = pull ? 'This change' : `\`${branch}\``;

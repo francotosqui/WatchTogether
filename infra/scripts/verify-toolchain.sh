@@ -52,7 +52,13 @@ if ! command -v docker >/dev/null 2>&1; then
     fail "Docker is required to read the SDK version from $image; install Docker (or start the daemon) and retry"
 fi
 
-if ! image_sdk=$(docker run --rm --entrypoint dotnet "$image" --version 2>/dev/null); then
+# The first use downloads the image, which a registry hiccup can interrupt.
+image_sdk=''
+for attempt in 1 2 3; do
+    if image_sdk=$(docker run --rm --entrypoint dotnet "$image" --version); then break; fi
+    [[ $attempt == 3 ]] || sleep "${RETRY_SECONDS:-10}"
+done
+if [[ -z $image_sdk ]]; then
     fail "could not read the SDK version from $image; ensure Docker is running and the pinned image is reachable"
 fi
 image_sdk=$(printf '%s' "$image_sdk" | tr -d '[:space:]')

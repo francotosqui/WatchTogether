@@ -1,10 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { failures, judge, markdown } from '../verdict.mjs';
+import { explain, failures as read, judge, markdown } from '../verdict.mjs';
 import { trackComment, trackIssue } from '../github.mjs';
 
 const job = (name, conclusion, step) => ({ id: 1, name, status: 'completed', conclusion, html_url: 'https://example.invalid/1',
   steps: step ? [{ name: 'Checkout', conclusion: 'success' }, { name: step, conclusion: 'failure' }] : [] });
+const failures = log => read(log).names;
 const stamp = text => text.split('\n').map(line => `2026-12-25T09:44:55.1234567Z ${line}`).join('\n');
 
 test('a change works when every check passed or was not needed', () => {
@@ -61,6 +62,14 @@ test('names failing .NET tests and falls back to the last line', () => {
   assert.deepEqual(failures(stamp('  Failed Owp.Tests.TokenTests.Expires [12 ms]\n  Error Message:')), ['Owp.Tests.TokenTests.Expires']);
   assert.deepEqual(failures(stamp('Traceback\nAssertionError: Fuzz lockfile drifted\n##[error]Process completed with exit code 1.')),
     ['AssertionError: Fuzz lockfile drifted']);
+});
+
+test('an interrupted download is not blamed on the change, but a failing test is', () => {
+  const judged = () => judge([job('CI / Release Script Tests', 'failure', 'Verify pinned .NET toolchain alignment')]);
+  const interrupted = 'docker: Error response from daemon: net/http: TLS handshake timeout\nToolchain verification failed\n##[error]Process completed with exit code 1.';
+  assert.equal(explain(judged(), new Map([[1, stamp(interrupted)]])).state, 'unknown');
+  assert.equal(explain(judged(), new Map([[1, stamp(`test a::b ... FAILED\n${interrupted}`)]])).state, 'broken');
+  assert.equal(explain(judged(), new Map()).state, 'broken');
 });
 
 function fakeGitHub(issues) {
