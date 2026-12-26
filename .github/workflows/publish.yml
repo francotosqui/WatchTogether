@@ -482,3 +482,17 @@ jobs:
           git add docs/public/jellyfin-plugin-repo/manifest.json
           git commit -m "Update plugin manifest for ${RELEASE_TAG}"
           git push
+
+  deploy-site:
+    name: Deploy Project Site
+    runs-on: ubuntu-latest
+    needs: [update-plugin-manifest]
+    permissions:
+      actions: write
+    steps:
+      # A push made with GITHUB_TOKEN does not start other workflows, so the
+      # updated plugin catalog needs this explicit start.
+      - name: Start the site deployment
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run docs.yml --ref main --repo "$GITHUB_REPOSITORY"

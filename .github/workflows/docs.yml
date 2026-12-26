@@ -19,6 +19,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    outputs:
+      ready: ${{ steps.release.outputs.ready }}
     defaults:
       run:
         working-directory: docs
@@ -26,7 +28,24 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      # The site shows the version in version.json. Until that version is in the
+      # plugin catalog, its image and downloads do not exist yet, so the site
+      # waits: the Publish workflow deploys it once the catalog is updated.
+      - name: Check that the documented version is published
+        id: release
+        run: |
+          version=$(jq -er .version ../version.json)
+          if [[ $GITHUB_EVENT_NAME == workflow_dispatch ]] || \
+              jq -e --arg version "$version" 'any(.[].versions[]; .version == $version)' \
+                public/jellyfin-plugin-repo/manifest.json > /dev/null; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Version $version is not published yet; the release will deploy the site."
+          fi
+
       - name: Setup Node.js
+        if: steps.release.outputs.ready == 'true'
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
@@ -34,19 +53,23 @@ jobs:
           cache-dependency-path: docs/package-lock.json
 
       - name: Install locked site dependencies
+        if: steps.release.outputs.ready == 'true'
         run: npm ci
 
       - name: Setup Pages
+        if: steps.release.outputs.ready == 'true'
         id: pages
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
 
       - name: Build Astro site and verify links
+        if: steps.release.outputs.ready == 'true'
         run: npm run build
         env:
           SITE_BASE: /WatchTogether/
           SITE_URL: https://francotosqui.github.io
 
       - name: Upload artifact
+        if: steps.release.outputs.ready == 'true'
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: docs/dist
@@ -60,6 +83,7 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     needs: build
+    if: needs.build.outputs.ready == 'true'
     steps:
       - name: Deploy to GitHub Pages
         id: deployment

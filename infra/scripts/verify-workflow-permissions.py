@@ -45,6 +45,7 @@ EXPECTED = {
         },
         "create-release-assets": {"contents": "write"},
         "update-plugin-manifest": {"contents": "write"},
+        "deploy-site": {"actions": "write"},
     },
     "docs.yml": {
         "build": {"contents": "read"},

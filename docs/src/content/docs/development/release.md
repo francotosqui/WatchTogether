@@ -43,7 +43,7 @@ For example, the source tag `v0.7.0` contains a production Compose file that sti
 
 ## Automated publication
 
-Publishing a GitHub Release builds a multi-platform (`linux/amd64`, `linux/arm64`) session-server image and pushes version, major/minor, and `latest` tags. The workflow builds the plugin archive and cross-platform `owpctl` binaries, generates SPDX and CycloneDX SBOMs, creates Sigstore signatures and GitHub provenance attestations, verifies them, and attaches the release assets. It also updates the Jellyfin plugin repository manifest on `main` after publication.
+Publishing a GitHub Release builds a multi-platform (`linux/amd64`, `linux/arm64`) session-server image and pushes version, major/minor, and `latest` tags. The workflow builds the plugin archive and cross-platform `owpctl` binaries, generates SPDX and CycloneDX SBOMs, creates Sigstore signatures and GitHub provenance attestations, verifies them, and attaches the release assets. It also updates the Jellyfin plugin repository manifest on `main` after publication. The project site is deployed last, once the manifest lists the new version; until then, a push to `main` with a new version leaves the published site as it was.
 
 Pushes to `main` that change server or image build inputs publish the `beta` image. This development image is separate from a versioned release.
 

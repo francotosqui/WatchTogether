@@ -442,7 +442,7 @@ Internet → [Jellyfin Auth] → Trusted Zone → [OpenWatchParty]
 
 The session-server runtime uses Alpine Linux. Its base image is pinned by digest, and the Dockerfile upgrades Alpine packages during the image build; the installed package versions can therefore change between builds from the same source commit.
 
-The runtime stage is pinned by digest (`alpine:3.24@sha256:…`) and Dependabot
+The runtime stage is pinned by digest (`alpine:3.25@sha256:…`) and Dependabot
 re-pins it weekly (docker ecosystem, `infra/docker`). The builder stage
 (`rust:*-alpine`) is not part of the shipped image and is not scanned.
 
