@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-0.9.0-b35900?style=flat-square" alt="Version 0.9.0">
+  <img src="https://img.shields.io/badge/version-0.9.1-b35900?style=flat-square" alt="Version 0.9.1">
   <img src="https://img.shields.io/badge/Jellyfin-12%2B-0077a8?style=flat-square" alt="Jellyfin 12+">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2c7a3f?style=flat-square" alt="MIT license"></a>
 </p>
@@ -54,7 +54,7 @@ You need Jellyfin 12+, Docker and administrator access.
      -p 127.0.0.1:3000:3000 \
      -e ALLOWED_ORIGINS="https://jellyfin.example.com" \
      -e JWT_SECRET="$JWT_SECRET" \
-     ghcr.io/francotosqui/watchtogether-session-server:0.9.0
+     ghcr.io/francotosqui/watchtogether-session-server:0.9.1
    ```
 
 3. **Connect the two.** Paste the secret in the plugin's settings and set the server's address. The [install guide](https://francotosqui.github.io/WatchTogether/operations/installation/) explains it, and what to do for friends outside your network.

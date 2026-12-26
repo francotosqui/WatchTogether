@@ -10,6 +10,7 @@ This page summarizes the compatibility encoded by the repository's canonical ver
 
 | WatchTogether | Jellyfin packages | Jellyfin target ABI | Jellyfin image | File Transformation | Status |
 |----------------|-------------------|---------------------|-----------------|---------------------|--------|
+| `0.9.1` | `12.0.0` | `12.0.0.0` | `12.1` | `3.0.1.0` | Supported |
 | `0.9.0` | `12.0.0` | `12.0.0.0` | `12.1` | `3.0.1.0` | Supported |
 | `0.8.0` | `12.0.0` | `12.0.0.0` | `12.1` | `3.0.1.0` | Supported |
 | `0.7.0` | `12.0.0` | `12.0.0.0` | `12.1` | `3.0.1.0` | Supported |

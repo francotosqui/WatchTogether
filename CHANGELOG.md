@@ -1,6 +1,9 @@
 # Changelog
 
-## [Unreleased]
+## [0.9.1] - Unreleased
+
+A fix in the web client. The session server and `owpctl` have no other changes
+than the version. Update the plugin and the session server together.
 
 ### Fixed
 

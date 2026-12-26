@@ -183,6 +183,14 @@ apply_sed 'README.md' 'README product badge alt text' \
     'alt="Version [0-9]+\.[0-9]+\.[0-9]+' \
     's/alt="Version [0-9]+\.[0-9]+\.[0-9]+/alt="Version '"$new_version"'/'
 
+apply_sed 'README.md' 'README image version' \
+    'watchtogether-session-server:[0-9]+\.[0-9]+\.[0-9]+' \
+    's/(watchtogether-session-server:)[0-9]+\.[0-9]+\.[0-9]+/\1'"$new_version"'/'
+
+apply_sed 'docs/src/components/Install.astro' 'home page image version' \
+    'watchtogether-session-server:[0-9]+\.[0-9]+\.[0-9]+' \
+    's/(watchtogether-session-server:)[0-9]+\.[0-9]+\.[0-9]+/\1'"$new_version"'/'
+
 update_compatibility_row
 
 # The backticks below are literal Markdown, not command substitution.
