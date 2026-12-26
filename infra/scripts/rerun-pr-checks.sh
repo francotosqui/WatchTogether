@@ -76,7 +76,7 @@ select_runs() {
     local filter=$1
     jq -c --arg filter "$filter" '
         def stem: .path | split("/") | last | sub("\\.(yml|yaml)$"; "");
-        def allowed: (stem == "ci" or stem == "e2e" or stem == "security" or stem == "server-hardening");
+        def allowed: stem == "checks";
         def wanted:
             ($filter | length) == 0
             or ((stem | ascii_downcase) == ($filter | ascii_downcase))
@@ -135,7 +135,7 @@ fi
 all_runs=$(collect_runs)
 allowed_count=$(jq -r '
     def stem: .path | split("/") | last | sub("\\.(yml|yaml)$"; "");
-    map(select(stem == "ci" or stem == "e2e" or stem == "security" or stem == "server-hardening"))
+    map(select(stem == "checks"))
     | group_by(.path)
     | length
 ' <<< "$all_runs")
@@ -143,7 +143,7 @@ selected=$(select_runs "$filter" "$all_runs")
 
 if [[ $selected == "[]" ]]; then
     if [[ -n $filter ]]; then
-        post_comment "Nothing on the current commit matches \`${filter}\`. \`/rerun\` restarts failed jobs for CI, E2E, Security, and Server Hardening." >/dev/null
+        post_comment "Nothing on the current commit matches \`${filter}\`. \`/rerun\` restarts the failed jobs of Checks." >/dev/null
     elif [[ $allowed_count == 0 ]]; then
         post_comment "No checks on the current commit yet. \`/rerun\` only restarts runs that already exist for this commit." >/dev/null
     else

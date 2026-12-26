@@ -1,43 +1,26 @@
 name: E2E
 
+# Called by checks.yml when a change can affect the app.
 on:
-  push:
-    branches: [dev]
-    paths:
-      - 'src/clients/**'
-      - 'src/server/**'
-      - 'src/plugins/**'
-      - 'e2e/**'
-      - 'justfile'
-      - 'infra/just/**'
-      - 'infra/docker/**'
-      - 'infra/scripts/download-dev-media.py'
-      - 'infra/scripts/provision-dev-users.py'
-      - '.github/workflows/e2e.yml'
-  pull_request:
-    branches: [main, dev]
-    paths:
-      - 'src/clients/**'
-      - 'src/server/**'
-      - 'src/plugins/**'
-      - 'e2e/**'
-      - 'justfile'
-      - 'infra/just/**'
-      - 'infra/docker/**'
-      - 'infra/scripts/download-dev-media.py'
-      - 'infra/scripts/provision-dev-users.py'
-      - '.github/workflows/e2e.yml'
+  workflow_call:
   workflow_dispatch:
 
 permissions: {}
 
 jobs:
   e2e:
-    name: End-to-End
+    name: End-to-End (${{ matrix.jellyfin }} Jellyfin, part ${{ matrix.part }})
     runs-on: ubuntu-latest
     timeout-minutes: 40
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        # The oldest supported release and the newest one, as version.json and
+        # docker-compose.current.yml pin them.
+        jellyfin: [oldest, newest]
+        part: [1, 2, 3]
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -66,12 +49,17 @@ jobs:
       - name: Run the end-to-end suite
         env:
           ALLOW_INSECURE_NO_AUTH: 'false'
+          JELLYFIN_CURRENT: ${{ matrix.jellyfin == 'newest' }}
+          # Save rooms and restart the server in between, as an update does.
+          PERSISTENT_ROOMS_DIR: /data/openwatchparty
+          OWP_E2E_PERSISTENCE_RESTART: '1'
+          PART: ${{ matrix.part }}
         run: |
           # Host recovery requires an authenticated identity. This disposable
           # key is shared only by the dev plugin and session server in this job.
           JWT_SECRET="$(openssl rand -base64 32)"
           export JWT_SECRET
-          just e2e
+          just e2e --shard="$PART/3"
 
       - name: Show session server diagnostics
         if: failure()
@@ -83,8 +71,24 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.jellyfin }}-${{ matrix.part }}
           path: |
             e2e/playwright-report/
             e2e/test-results/
           if-no-files-found: ignore
+
+  upgrade:
+    name: Upgrade from the published version
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+
+      - name: Update the plugin and the server, and go back
+        run: infra/scripts/test-upgrade.sh

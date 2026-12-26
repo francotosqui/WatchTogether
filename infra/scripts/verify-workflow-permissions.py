@@ -10,6 +10,22 @@ ROOT = Path(__file__).resolve().parents[2]
 WORKFLOWS = ROOT / ".github" / "workflows"
 
 EXPECTED = {
+    "checks.yml": {
+        "changes": {"contents": "read"},
+        "ci": {"contents": "read"},
+        "e2e": {"contents": "read"},
+        "security": {"actions": "read", "contents": "read", "security-events": "write"},
+        "hardening": {"contents": "read"},
+        "verdict": {
+            "actions": "read",
+            "contents": "read",
+            "issues": "write",
+            "pull-requests": "write",
+        },
+    },
+    "advisories.yml": {
+        "report": {"contents": "read", "issues": "write"},
+    },
     "server-hardening.yml": {
         "fuzz": {"contents": "read"},
         "load-smoke": {"contents": "read"},
@@ -53,6 +69,7 @@ EXPECTED = {
     },
     "e2e.yml": {
         "e2e": {"contents": "read"},
+        "upgrade": {"contents": "read"},
     },
     "rerun.yml": {
         "rerun": {
@@ -64,11 +81,8 @@ EXPECTED = {
     },
     "security.yml": {
         "secret-scan": {"contents": "read"},
-        "cargo-audit": {"contents": "read"},
-        "nuget-audit": {"contents": "read"},
-        "docs-audit": {"contents": "read"},
-        "npm-audit": {"contents": "read"},
-        "trivy-scan": {"contents": "read", "security-events": "write"},
+        "new-advisories": {"contents": "read"},
+        "image-scan": {"contents": "read"},
         "codeql": {
             "actions": "read",
             "contents": "read",

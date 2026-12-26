@@ -62,16 +62,19 @@ chmod +x "$fake_bin/gh"
 
 sha=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 PR_JSON=$(jq -n --arg sha "$sha" '{user: {login: "francotosqui"}, head: {sha: $sha}}')
-RUNS_JSON=$(jq -n --arg sha "$sha" '{
-  workflow_runs: [
-    {id: 1, name: "CI", path: ".github/workflows/ci.yml", status: "completed", conclusion: "failure", html_url: "https://github.com/mhbxyz/OpenWatchParty/actions/runs/1", run_number: 3, head_sha: $sha},
-    {id: 2, name: "CI", path: ".github/workflows/ci.yml", status: "completed", conclusion: "success", html_url: "https://github.com/mhbxyz/OpenWatchParty/actions/runs/2", run_number: 4, head_sha: $sha},
-    {id: 3, name: "E2E", path: ".github/workflows/e2e.yml", status: "completed", conclusion: "failure", html_url: "https://github.com/mhbxyz/OpenWatchParty/actions/runs/3", run_number: 8, head_sha: $sha},
-    {id: 4, name: "Security", path: ".github/workflows/security.yml", status: "in_progress", conclusion: null, html_url: "https://github.com/mhbxyz/OpenWatchParty/actions/runs/4", run_number: 2, head_sha: $sha},
-    {id: 5, name: "Publish", path: ".github/workflows/publish.yml", status: "completed", conclusion: "failure", html_url: "https://github.com/mhbxyz/OpenWatchParty/actions/runs/5", run_number: 9, head_sha: $sha},
-    {id: 6, name: "Server Hardening", path: ".github/workflows/server-hardening.yml", status: "completed", conclusion: "timed_out", html_url: "https://github.com/mhbxyz/OpenWatchParty/actions/runs/6", run_number: 1, head_sha: $sha}
-  ]
-}')
+run_json() {
+    jq -nc --argjson id "$1" --argjson number "$2" --arg name "$3" --arg status "$4" --arg conclusion "$5" --arg sha "$sha" '{
+        id: $id, run_number: $number, name: $name, path: ".github/workflows/\($name | ascii_downcase).yml",
+        status: $status, conclusion: (if $conclusion == "" then null else $conclusion end), head_sha: $sha,
+        html_url: "https://github.com/mhbxyz/OpenWatchParty/actions/runs/\($id)"
+    }'
+}
+runs() { jq -sc '{workflow_runs: .}'; }
+RUNS_JSON=$({
+    run_json 1 3 Checks completed failure
+    run_json 3 4 Checks completed failure
+    run_json 5 9 Publish completed failure
+} | runs)
 
 run_case() {
     local name=$1
@@ -122,26 +125,34 @@ prose=$(run_case prose \
 [[ ! -s $prose/gh.log ]]
 [[ ! -s $prose/comment.log ]]
 
-# Latest run per workflow wins. Publish is ignored. In-progress security is left alone.
+# The latest run wins. Publish is ignored.
 main_case=$(run_case restart \
     COMMENT_AUTHOR="francotosqui" \
     COMMENT_BODY=$'/rerun\n')
 assert_file_contains "$main_case/rerun.log" "repos/mhbxyz/OpenWatchParty/actions/runs/3/rerun-failed-jobs"
-assert_file_contains "$main_case/rerun.log" "repos/mhbxyz/OpenWatchParty/actions/runs/6/rerun-failed-jobs"
 assert_file_excludes "$main_case/rerun.log" "/runs/1/"
-assert_file_excludes "$main_case/rerun.log" "/runs/2/"
 assert_file_excludes "$main_case/rerun.log" "/runs/5/"
 assert_file_contains "$main_case/comment.log" "https://github.com/mhbxyz/OpenWatchParty/actions/runs/3"
-assert_file_contains "$main_case/comment.log" "Security is still running"
-assert_file_contains "$main_case/comment.log" "CI already passed"
 assert_file_excludes "$main_case/comment.log" "Publish"
+
+running=$(run_case running \
+    COMMENT_AUTHOR="francotosqui" \
+    COMMENT_BODY="/rerun" \
+    RUNS_JSON="$(run_json 4 2 Checks in_progress '' | runs)")
+[[ ! -s $running/rerun.log ]]
+assert_file_contains "$running/comment.log" "Checks is still running"
+
+passed=$(run_case passed \
+    COMMENT_AUTHOR="francotosqui" \
+    COMMENT_BODY="/rerun" \
+    RUNS_JSON="$({ run_json 1 3 Checks completed failure; run_json 2 4 Checks completed success; } | runs)")
+[[ ! -s $passed/rerun.log ]]
+assert_file_contains "$passed/comment.log" "Checks already passed"
 
 filtered=$(run_case filtered \
     COMMENT_AUTHOR="francotosqui" \
-    COMMENT_BODY="/rerun e2e.yml")
+    COMMENT_BODY="/rerun checks.yml")
 assert_file_contains "$filtered/rerun.log" "/runs/3/rerun-failed-jobs"
-assert_file_excludes "$filtered/rerun.log" "/runs/6/"
-assert_file_excludes "$filtered/comment.log" "Server Hardening"
 
 missing=$(run_case missing \
     COMMENT_AUTHOR="francotosqui" \
@@ -185,7 +196,7 @@ if env PATH="$fake_bin:$PATH" \
     REPO="mhbxyz/OpenWatchParty" \
     PR_NUMBER="221" \
     COMMENT_AUTHOR="francotosqui" \
-    COMMENT_BODY="/rerun e2e" \
+    COMMENT_BODY="/rerun checks" \
     RERUN_FAIL_ID="3" \
     "$script" >"$temporary_dir/api-error/stdout" 2>"$temporary_dir/api-error/stderr"; then
     printf '%s\n' 'a rejected rerun was treated as success' >&2

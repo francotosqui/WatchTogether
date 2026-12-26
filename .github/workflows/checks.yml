@@ -1,0 +1,85 @@
+name: Checks
+
+# Every check of a change, and one answer at the end: the Verdict job says in
+# plain words whether the change works and, if not, what a person would notice.
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+    branches: [main, dev]
+
+permissions: {}
+
+jobs:
+  changes:
+    name: Changed Areas
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      base: ${{ steps.areas.outputs.base }}
+      app: ${{ steps.areas.outputs.app }}
+      dependencies: ${{ steps.areas.outputs.dependencies }}
+      image: ${{ steps.areas.outputs.image }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Compare with the previous code
+        id: areas
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: infra/scripts/changed-areas.sh | tee -a "$GITHUB_OUTPUT"
+
+  ci:
+    name: CI
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci.yml
+
+  e2e:
+    name: E2E
+    needs: [changes]
+    if: needs.changes.outputs.app == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/e2e.yml
+
+  security:
+    name: Security
+    needs: [changes]
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+    uses: ./.github/workflows/security.yml
+    with:
+      base: ${{ needs.changes.outputs.base }}
+      dependencies: ${{ needs.changes.outputs.dependencies == 'true' }}
+      image: ${{ needs.changes.outputs.image == 'true' }}
+
+  hardening:
+    name: Server Hardening
+    permissions:
+      contents: read
+    uses: ./.github/workflows/server-hardening.yml
+
+  verdict:
+    name: Verdict
+    needs: [changes, ci, e2e, security, hardening]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Say whether this change works
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          NEEDS: ${{ toJSON(needs) }}
+        run: node infra/scripts/verdict.mjs

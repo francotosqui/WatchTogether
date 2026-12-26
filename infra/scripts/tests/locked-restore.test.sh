@@ -22,7 +22,7 @@ if [ "$status" -eq 0 ]; then
     printf '%s\n' 'locked restore unexpectedly accepted package drift' >&2
     exit 1
 fi
-if ! printf '%s\n' "$output" | grep -q 'NU1004'; then
+if ! grep -q 'NU1004' <<< "$output"; then
     printf '%s\n' 'locked restore failed for an unexpected reason' >&2
     printf '%s\n' "$output" >&2
     exit 1

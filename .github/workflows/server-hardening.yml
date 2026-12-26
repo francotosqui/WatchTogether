@@ -1,10 +1,8 @@
 name: Server Hardening
 
+# Called by checks.yml on every change; the weekly run fuzzes for longer.
 on:
-  pull_request:
-    branches: [main, dev]
-  push:
-    branches: [main, dev]
+  workflow_call:
   schedule:
     - cron: '37 3 * * 1'
   workflow_dispatch:

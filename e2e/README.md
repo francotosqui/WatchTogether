@@ -84,11 +84,13 @@ of initial-sync/suppression, so control tests cannot click before events are bou
 
 ## CI
 
-`.github/workflows/e2e.yml` runs `just e2e` on pull requests that touch the
-client, server, plugin, stack or this directory. The job creates an ephemeral JWT
-key and starts both components in authenticated mode. When the job fails, it
-uploads the Playwright report and traces and prints the session server
-container's status and last 200 log lines.
+`.github/workflows/e2e.yml` runs this suite on every push to `dev` or `main` and
+on pull requests that touch the app, on the oldest supported Jellyfin and on the
+newest one, in three parts each (`just e2e --shard=1/3`). To use the newest one
+locally, start the stack with `JELLYFIN_CURRENT=true`. Each job creates an
+ephemeral JWT key and starts both components in authenticated mode with saved
+rooms enabled. When a job fails, it uploads the Playwright report and traces and
+prints the session server container's status and last 200 log lines.
 
 `persistent-rooms.spec.js` exercises private explicit checkpoints, lost save
 acknowledgement, an actual session-server restart, paused media/queue restore,

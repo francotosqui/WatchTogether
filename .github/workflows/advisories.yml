@@ -1,0 +1,41 @@
+name: Advisories
+
+# Flaws published for the dependencies and for the server image people run.
+# They go to one issue, which closes by itself, and block no change.
+on:
+  schedule:
+    - cron: '23 6 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  report:
+    name: Report Known Vulnerabilities
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Find the published image
+        id: published
+        run: echo "image=$(infra/scripts/published-image.sh)" >> "$GITHUB_OUTPUT"
+
+      - name: Scan the published image
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ steps.published.outputs.image }}
+          format: json
+          output: published.json
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+
+      - name: Audit the locked dependencies
+        run: node infra/scripts/advisories.mjs --report report.md --image published.json
+
+      - name: Update the issue
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node infra/scripts/github.mjs 'Known vulnerabilities' report.md 'The daily audit finds no known vulnerability.'

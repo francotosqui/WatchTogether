@@ -76,13 +76,11 @@ assert_literal 'docs/src/content/docs/operations/deployment.md' "ghcr.io/francot
 assert_literal 'docs/src/content/docs/operations/configuration.md' "ghcr.io/francotosqui/watchtogether-session-server:$new_version"
 assert_literal 'docs/src/content/docs/development/ci.md' "watchtogether-session-server:v$new_version"
 
-grep -A1 '^name = "session-server"' "$copy/src/server/Cargo.lock" \
-    | grep -Fq "version = \"$new_version\"" || {
+grep -Fq "version = \"$new_version\"" <<< "$(grep -A1 '^name = "session-server"' "$copy/src/server/Cargo.lock")" || {
     printf '%s\n' 'server Cargo.lock did not mirror the new version' >&2
     exit 1
 }
-grep -A1 '^name = "owpctl"' "$copy/src/owpctl/Cargo.lock" \
-    | grep -Fq "version = \"$new_version\"" || {
+grep -Fq "version = \"$new_version\"" <<< "$(grep -A1 '^name = "owpctl"' "$copy/src/owpctl/Cargo.lock")" || {
     printf '%s\n' 'owpctl Cargo.lock did not mirror the new version' >&2
     exit 1
 }

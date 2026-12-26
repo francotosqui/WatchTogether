@@ -6,9 +6,19 @@ title: "Continuous Integration and Delivery"
 
 GitHub Actions validates code, audits dependencies and builds release artifacts. The workflow definitions under `.github/workflows/` are authoritative for triggers, tool versions, and pinned actions.
 
-## CI (`ci.yml`)
+## One verdict per change (`checks.yml`)
 
-Runs on pushes and pull requests targeting `main` or `dev`.
+Runs on pushes and pull requests targeting `main` or `dev`. It calls the workflows below and ends with the **Verdict** job, which answers one question: does this change work?
+
+- ✅ **Works**: every check that applies to the change passed.
+- ❌ **Does not work**: something broke. The verdict says what a person would notice and names the failing tests.
+- ⚠️ **Could not be checked**: GitHub or the network failed before the check started. Run the failed jobs again.
+
+The answer is in the run's summary and, on a pull request, in one comment that is kept up to date. While `dev` or `main` does not work, an issue stays open with the reason; it closes by itself. Pull requests from forks get a read-only token, so they only have the summary. `infra/scripts/verdict.mjs` maps each check to its explanation: add an entry there when you add a job.
+
+Pull requests run the end-to-end and upgrade checks only when they touch the app (`infra/scripts/changed-areas.sh`); a push to `dev` or `main` always does.
+
+### CI (`ci.yml`)
 
 | Job | Checks |
 |---|---|
@@ -16,16 +26,26 @@ Runs on pushes and pull requests targeting `main` or `dev`.
 | .NET Tests | .NET SDK 10.0.401 locked restore, build, and tests; verifies locked restore rejects dependency drift |
 | JavaScript Lint & Tests | Node 20.20.2 install, recursive ESLint, syntax check, and client unit tests |
 | Release Script Tests | shellcheck, workflow lint and repository release/script/contract regression checks |
+| Build Server | Release server image: builds, starts, answers and stops cleanly |
+| Documentation Build | Site build and links |
 
-## Security (`security.yml`)
+### End-to-end and upgrade (`e2e.yml`)
 
-Runs on pushes and pull requests to `main` or `dev`, and weekly on Monday at 00:00 UTC. It runs Gitleaks, Cargo Audit for both Rust lockfiles, NuGet and npm audits, a separate npm audit for the Astro site dependencies (`infra/scripts/audit-site.mjs` lists the few accepted advisories and why; any other fails), Trivy on a release-mode server image, and JavaScript CodeQL analysis. Critical and high Trivy findings fail the scan when not ignored as unfixed.
+The Playwright suite runs with Chrome on the oldest supported Jellyfin (`version.json`) and on the newest release (`infra/docker/dev/docker-compose.current.yml`, which Dependabot updates), split in three parts each. Every part starts its own development stack in authenticated mode with a temporary JWT secret and saved rooms enabled, and restarts the session server to check that they survive. Failed parts upload the Playwright report and print the server's log.
 
-## End-to-end and server hardening
+The upgrade job (`infra/scripts/test-upgrade.sh`) installs the last published plugin from its catalog, updates to this code, goes back and updates again, and checks the settings and sign-in each time. It also saves a room with the published server image and resumes it with this one.
 
-`e2e.yml` runs on pushes to `dev` and pull requests that touch the client, server, plugin, dev stack, or end-to-end suite, and supports manual dispatch. It creates a temporary JWT secret, starts the development stack in authenticated mode, and runs Playwright with Chrome. Failed runs upload Playwright reports and print session-server diagnostics. These results describe the checked-out development source, not a deployed release.
+### Security (`security.yml`)
 
-`server-hardening.yml` runs on pushes and pull requests to `main` or `dev`, weekly, and manually. It fuzzes the real WebSocket ingress with a 30-second campaign on regular runs and a 300-second weekly campaign, replays the committed corpus, and runs a bounded 10-room load smoke against a disposable server. Campaigns have explicit time/resource bounds; they do not prove that defects, leaks, excessive RSS, or OOM conditions are absent or occur in production.
+Gitleaks and JavaScript CodeQL analysis run on every change. When a lock file changes, `infra/scripts/advisories.mjs` fails only for known vulnerabilities that the change adds; when the server Dockerfile changes, Trivy compares the new image with the published one the same way (critical and high, with a fix available).
+
+### Server hardening (`server-hardening.yml`)
+
+It fuzzes the real WebSocket ingress with a 30-second campaign on regular runs and a 300-second weekly campaign, replays the committed corpus, and runs a bounded 10-room load smoke against a disposable server. Campaigns have explicit time/resource bounds; they do not prove that defects, leaks, excessive RSS, or OOM conditions are absent or occur in production.
+
+## Known vulnerabilities (`advisories.yml`)
+
+A vulnerability published today in a dependency we already had is not the fault of the next change, so it does not block it. This workflow runs every day on `main`, audits every lock file and the published server image, and keeps one issue open while there is something to update. `ACCEPTED` in `infra/scripts/advisories.mjs` lists the few advisories that do not apply, and why.
 
 ## Publish (`publish.yml`)
 
@@ -37,7 +57,7 @@ After the release image has been published, the current maintainer must update t
 
 ## Restart failed pull request checks
 
-An allowlisted author can comment `/rerun` on a pull request they opened. The `rerun.yml` workflow restarts failed or timed out jobs for the current commit in CI, E2E, Security, and Server Hardening. `/rerun e2e` limits the restart to the workflow with that name. Checks that are still running, and the publish workflow, are left alone. The command does not grant repository write access.
+An allowlisted author can comment `/rerun` on a pull request they opened. The `rerun.yml` workflow restarts the failed or timed out jobs of Checks for the current commit, and the verdict with them. A run that has not finished, and the publish workflow, are left alone. The command does not grant repository write access.
 
 ## Run checks locally
 
@@ -59,6 +79,6 @@ just e2e
 - Docker image build failures: run `just build image`, then inspect the output from `just logs server` after recreating the service.
 - Workflow validation failures: install both `actionlint` and `shellcheck`, or use Docker as described in [Contributing](/development/contributing/).
 
-The security workflow fails on the configured critical/high vulnerability findings. Review the source and dependency path, then update the affected dependency or document why a finding is not applicable before merging.
+When a change adds a known vulnerability, update the affected dependency, or add the advisory to `ACCEPTED` with the reason it does not apply.
 
 The project-site build uses Node.js 24 and locked npm dependencies in `docs/`. `npm run build` runs Astro diagnostics, creates the static site and search index, and checks generated links, headings, existing public routes and required assets. The deployment workflow publishes `docs/dist/` to GitHub Pages.

@@ -61,6 +61,10 @@ Start the development environment with `just up`, then sign in as `testhost` and
 
 These are manual checks against the development stack. The automated E2E scenarios cover additional lifecycle orderings and report their limits in [`e2e/README.md`](https://github.com/francotosqui/WatchTogether/blob/main/e2e/README.md).
 
+## Upgrade test
+
+`infra/scripts/test-upgrade.sh` updates a disposable Jellyfin from the last published plugin to this code and back, and gives this code's server a room saved by the published one. It needs Docker, Python 3 and Node.js 22 or later, and takes about four minutes.
+
 ## Fuzz and load workflows
 
 The `Server Hardening` workflow runs a bounded inbound WebSocket fuzz campaign on pushes and pull requests, with a longer weekly campaign. It replays the committed corpus and runs a disposable load smoke scenario. These jobs exercise test builds under stated time and resource limits; they do not prove the absence of defects or establish production RSS, memory exhaustion, or OOM behavior. See the [fuzzing guide](https://github.com/francotosqui/WatchTogether/blob/main/src/server/fuzz/README.md) for local reproduction.

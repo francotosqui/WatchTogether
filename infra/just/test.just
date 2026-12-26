@@ -46,6 +46,8 @@ release:
     @python3 infra/scripts/verify-client-contract.py
     @python3 -m unittest discover -s infra/scripts/tests -p test_client_contract.py
     @infra/scripts/verify-workflow-permissions.py
+    @node --test infra/scripts/tests/verdict.test.mjs infra/scripts/tests/advisories.test.mjs
+    @infra/scripts/tests/changed-areas.test.sh
     @infra/scripts/verify-pins.sh
     @infra/scripts/tests/verify-pins.test.sh
     @infra/scripts/verify-toolchain.sh
