@@ -2,12 +2,12 @@ const { test, expect } = require('@playwright/test');
 const { execFileSync } = require('node:child_process');
 const helpers = require('./helpers');
 
-function restartIsolatedSessionServer() {
+function restartIsolatedSessionServer(baseURL) {
   // This hook is opt-in and addresses only the disposable development stack.
   // Never derive a container name or executable from browser content.
   const [server] = JSON.parse(execFileSync('docker', ['inspect', 'owp-session-server'], { encoding: 'utf8' }));
   const [jellyfin] = JSON.parse(execFileSync('docker', ['inspect', 'jellyfin-dev'], { encoding: 'utf8' }));
-  const web = new URL(process.env.OWP_WEB_URL);
+  const web = new URL(baseURL);
   expect(['localhost', '127.0.0.1']).toContain(web.hostname);
   expect(jellyfin.HostConfig.PortBindings['8096/tcp'][0].HostPort).toBe(web.port);
   expect(server.Config.Labels['com.docker.compose.service']).toBe('session-server');
@@ -17,7 +17,7 @@ function restartIsolatedSessionServer() {
   execFileSync('docker', ['restart', '--time', '15', 'owp-session-server'], { stdio: 'pipe', timeout: 30_000 });
 }
 
-test('private saved sessions survive a real server restart and resume paused', async ({ browser }) => {
+test('private saved sessions survive a real server restart and resume paused', async ({ browser, baseURL }) => {
   test.skip(process.env.OWP_E2E_PERSISTENCE_RESTART !== '1', 'Requires an isolated persistence-enabled lab and the explicit restart hook');
   test.setTimeout(240_000);
   const ownerContext = await browser.newContext();
@@ -67,7 +67,7 @@ test('private saved sessions survive a real server restart and resume paused', a
     await expect(owner.locator('#owp-saved-confirm')).toContainText('The session will end for everyone');
     await owner.locator('#owp-saved-confirm-accept').click();
     await helpers.waitInRoom(owner, false); await helpers.waitInRoom(guest, false);
-    restartIsolatedSessionServer();
+    restartIsolatedSessionServer(baseURL);
     await expect.poll(() => owner.evaluate(() => window.OpenWatchParty.state.savedSessionsReceived), { timeout: 40_000 }).toBe(true);
     await expect.poll(() => owner.evaluate(() => window.OpenWatchParty.state.savedSessions.length), { timeout: 40_000 }).toBe(1);
     const saved = await owner.evaluate(() => window.OpenWatchParty.state.savedSessions[0]);

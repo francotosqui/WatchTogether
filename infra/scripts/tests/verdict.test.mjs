@@ -19,7 +19,7 @@ test('a failing test breaks the change and is named', () => {
   verdict.problems[0].names = ['the `host` leaves'];
   const text = markdown(verdict, 'This change');
   assert.match(text, /❌ This change does not work/);
-  assert.match(text, /\*\*Watching together on the newest supported Jellyfin\.\*\*/);
+  assert.match(text, /\*\*Watching together on the newest Jellyfin\.\*\*/);
   assert.match(text, /- `the 'host' leaves`/);
 });
 test('a runner or network failure is not blamed on the change', () => {

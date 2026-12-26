@@ -86,7 +86,7 @@ of initial-sync/suppression, so control tests cannot click before events are bou
 
 `.github/workflows/e2e.yml` runs this suite on every push to `dev` or `main` and
 on pull requests that touch the app, on the oldest supported Jellyfin and on the
-newest one, in three parts each (`just e2e --shard=1/3`). To use the newest one
+newest one, in three parts each (`e2e/part.js` shares out the files). To use the newest one
 locally, start the stack with `JELLYFIN_CURRENT=true`. Each job creates an
 ephemeral JWT key and starts both components in authenticated mode with saved
 rooms enabled. When a job fails, it uploads the Playwright report and traces and

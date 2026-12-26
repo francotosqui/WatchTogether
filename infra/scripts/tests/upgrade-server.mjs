@@ -105,6 +105,10 @@ try {
   assert.ok(Math.abs(resumed.payload.state.position - saved[0].position) < 1, 'The room resumed at another position');
   console.log(`PASS candidate ${after} resumes it at ${resumed.payload.state.position} s`);
   client.close();
+} catch (error) {
+  console.log(`FAIL server upgrade: ${error.message.split('\n')[0]}`);
+  console.log(error.stack);
+  process.exitCode = 1;
 } finally {
   try { docker('rm', '-f', name); } finally { docker('volume', 'rm', '-f', name); }
 }

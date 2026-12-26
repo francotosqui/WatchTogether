@@ -59,7 +59,8 @@ jobs:
           # key is shared only by the dev plugin and session server in this job.
           JWT_SECRET="$(openssl rand -base64 32)"
           export JWT_SECRET
-          just e2e --shard="$PART/3"
+          read -ra files <<< "$(node e2e/part.js "$PART" 3)"
+          just e2e "${files[@]}"
 
       - name: Show session server diagnostics
         if: failure()

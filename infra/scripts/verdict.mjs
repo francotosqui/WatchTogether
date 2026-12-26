@@ -12,7 +12,7 @@ const MARKER = '<!-- owp-verdict -->';
 
 // What each check stands for, and what a person would notice if it fails.
 const AREAS = [
-  [/^End-to-End \((oldest|newest) Jellyfin/, version => [`Watching together on the ${version} supported Jellyfin`, 'Two people in a real browser could not use a room as they should.']],
+  [/^End-to-End \((oldest|newest) Jellyfin/, version => [`Watching together on the ${version === 'oldest' ? 'oldest supported' : 'newest'} Jellyfin`, 'Two people in a real browser could not use a room as they should.']],
   [/^Upgrade/, () => ['Updating from the published version', 'Someone who updates could lose settings, sign-in or saved rooms.']],
   [/^Rust Tests/, () => ['Session server', 'Rooms, chat or playback sync would misbehave, or the server does not build.']],
   [/^Build Server/, () => ['Server image', 'The Docker image does not build, start or stop cleanly.']],
@@ -22,9 +22,9 @@ const AREAS = [
   [/^Session Load Smoke/, () => ['Several rooms at once', 'The server loses messages or connections with 50 people in 10 rooms.']],
   [/^Release Script/, () => ['Release tools', 'The next version could not be built or published. Installed versions are not affected.']],
   [/^Documentation/, () => ['Website', 'The site does not build or has broken links.']],
-  [/^New Advisories/, () => ['New vulnerable dependency', 'This change adds a package with a known vulnerability.']],
-  [/^Server Image Scan/, () => ['New vulnerability in the server image', 'This change adds a system package with a known vulnerability.']],
-  [/Secret Scan/, () => ['Leaked secret', 'A password or key may have been committed. Replace it, even after removing it.']],
+  [/^New Advisories/, () => ['Dependencies', 'This change adds a package with a known vulnerability.']],
+  [/^Server Image Scan/, () => ['Server image packages', 'This change adds a system package with a known vulnerability.']],
+  [/Secret Scan/, () => ['Secrets', 'A password or key may have been committed. Replace it, even after removing it.']],
   [/^CodeQL/, () => ['Code analysis', 'The analysis of the web client failed.']],
 ];
 
@@ -154,7 +154,7 @@ export function markdown({ state, problems, checked }, subject) {
     lines.push('**Not checked.** GitHub could not prepare these checks, which says nothing about the change. Run the failed jobs again.',
       ...other.map(problem => `- ${problem.url ? `[${problem.job}](${problem.url})` : code(problem.job)}`), '');
   }
-  if (checked.length > 0) lines.push(`Passed: ${checked.map(title => title[0].toLowerCase() + title.slice(1)).join(', ')}.`);
+  if (checked.length > 0) lines.push(`Passed: ${checked.map(title => title.startsWith('Jellyfin') ? title : title[0].toLowerCase() + title.slice(1)).join(', ')}.`);
   return lines.join('\n').trimEnd();
 }
 
