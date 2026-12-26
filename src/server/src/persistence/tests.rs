@@ -149,7 +149,7 @@ async fn corrupt_snapshot_is_rejected() {
     let id = snapshot.id.clone();
     store.put(snapshot, 100).await.unwrap();
     let db = rusqlite::Connection::open(dir.0.join("saved-rooms.sqlite3")).unwrap();
-    db.execute("UPDATE saved_rooms SET data='{}' WHERE id=?1", [&id])
+    db.execute("UPDATE room_saves SET data='{}' WHERE id=?1", [&id])
         .unwrap();
     assert!(matches!(
         store.get("owner", &id, 101).await,
@@ -166,7 +166,7 @@ async fn failed_replace_preserves_previous_checkpoint() {
     let id = snapshot.id.clone();
     store.put(snapshot.clone(), 100).await.unwrap();
     let db = rusqlite::Connection::open(dir.0.join("saved-rooms.sqlite3")).unwrap();
-    db.execute_batch("CREATE TRIGGER reject_update BEFORE UPDATE ON saved_rooms BEGIN SELECT RAISE(ABORT,'injected'); END;").unwrap();
+    db.execute_batch("CREATE TRIGGER reject_update BEFORE UPDATE ON room_saves BEGIN SELECT RAISE(ABORT,'injected'); END;").unwrap();
     snapshot.position = 999.;
     assert!(matches!(
         store.put(snapshot, 101).await,

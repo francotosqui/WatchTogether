@@ -62,7 +62,7 @@ impl Database {
             let tx = connection
                 .transaction_with_behavior(TransactionBehavior::Immediate)
                 .map_err(unavailable)?;
-            tx.execute_batch("CREATE TABLE IF NOT EXISTS saved_rooms (id TEXT PRIMARY KEY, owner TEXT NOT NULL, saved_at INTEGER NOT NULL, expires_at INTEGER, data TEXT NOT NULL); CREATE INDEX IF NOT EXISTS saved_rooms_owner ON saved_rooms(owner); PRAGMA user_version=1;").map_err(unavailable)?;
+            tx.execute_batch("CREATE TABLE IF NOT EXISTS room_saves (id TEXT PRIMARY KEY, owner TEXT NOT NULL, saved_at INTEGER NOT NULL, expires_at INTEGER, data TEXT NOT NULL); CREATE INDEX IF NOT EXISTS room_saves_owner ON room_saves(owner); PRAGMA user_version=1;").map_err(unavailable)?;
             tx.commit().map_err(unavailable)?;
         }
         connection
@@ -70,7 +70,7 @@ impl Database {
             .map_err(unavailable)?;
         // A version marker alone does not prove the configured database is usable.
         connection
-            .prepare("SELECT id, owner, saved_at, expires_at, data FROM saved_rooms LIMIT 0")
+            .prepare("SELECT id, owner, saved_at, expires_at, data FROM room_saves LIMIT 0")
             .map_err(|_| StorageError::CorruptData)?;
         let integrity: String = connection
             .query_row("PRAGMA quick_check", [], |row| row.get(0))
@@ -96,7 +96,7 @@ impl Database {
         if !valid_identity(owner) {
             return Err(StorageError::CorruptData);
         }
-        let mut query=self.connection.prepare("SELECT id, CASE WHEN length(data)<=?3 THEN data ELSE '' END FROM saved_rooms WHERE owner=?1 AND (expires_at IS NULL OR expires_at>?2) ORDER BY saved_at DESC, id LIMIT ?4").map_err(unavailable)?;
+        let mut query=self.connection.prepare("SELECT id, CASE WHEN length(data)<=?3 THEN data ELSE '' END FROM room_saves WHERE owner=?1 AND (expires_at IS NULL OR expires_at>?2) ORDER BY saved_at DESC, id LIMIT ?4").map_err(unavailable)?;
         let rows = query
             .query_map(
                 params![owner, now_i64(now)?, MAX_SNAPSHOT_BYTES as i64, 1001_i64],
@@ -114,7 +114,7 @@ impl Database {
         Ok(result)
     }
     pub fn get(&mut self, owner: &str, id: &str, now: u64) -> Result<SavedRoom, StorageError> {
-        let raw:Option<String>=self.connection.query_row("SELECT CASE WHEN length(data)<=?4 THEN data ELSE '' END FROM saved_rooms WHERE owner=?1 AND id=?2 AND (expires_at IS NULL OR expires_at>?3)",params![owner,id,now_i64(now)?,MAX_SNAPSHOT_BYTES as i64],|row|row.get(0)).optional().map_err(unavailable)?;
+        let raw:Option<String>=self.connection.query_row("SELECT CASE WHEN length(data)<=?4 THEN data ELSE '' END FROM room_saves WHERE owner=?1 AND id=?2 AND (expires_at IS NULL OR expires_at>?3)",params![owner,id,now_i64(now)?,MAX_SNAPSHOT_BYTES as i64],|row|row.get(0)).optional().map_err(unavailable)?;
         Self::decode(raw.ok_or(StorageError::NotFound)?, owner, Some(id))
     }
     pub fn put(&mut self, mut snapshot: SavedRoom, now: u64) -> Result<(), StorageError> {
@@ -139,7 +139,7 @@ impl Database {
             .map_err(unavailable)?;
         let existing: Option<String> = tx
             .query_row(
-                "SELECT owner FROM saved_rooms WHERE id=?1",
+                "SELECT owner FROM room_saves WHERE id=?1",
                 [&snapshot.id],
                 |row| row.get(0),
             )
@@ -152,13 +152,13 @@ impl Database {
             return Err(StorageError::NotFound);
         }
         tx.execute(
-            "DELETE FROM saved_rooms WHERE expires_at IS NOT NULL AND expires_at<=?1",
+            "DELETE FROM room_saves WHERE expires_at IS NOT NULL AND expires_at<=?1",
             [now_i64(now)?],
         )
         .map_err(unavailable)?;
         let exists: bool = tx
             .query_row(
-                "SELECT EXISTS(SELECT 1 FROM saved_rooms WHERE id=?1)",
+                "SELECT EXISTS(SELECT 1 FROM room_saves WHERE id=?1)",
                 [&snapshot.id],
                 |r| r.get(0),
             )
@@ -166,7 +166,7 @@ impl Database {
         if !exists {
             let (total, own): (u32, u32) = tx
                 .query_row(
-                    "SELECT COUNT(*), COALESCE(SUM(owner=?1),0) FROM saved_rooms",
+                    "SELECT COUNT(*), COALESCE(SUM(owner=?1),0) FROM room_saves",
                     [&snapshot.owner_user_id],
                     |r| Ok((r.get(0)?, r.get(1)?)),
                 )
@@ -175,14 +175,14 @@ impl Database {
                 return Err(StorageError::Capacity);
             }
         }
-        tx.execute("INSERT INTO saved_rooms(id,owner,saved_at,expires_at,data) VALUES(?1,?2,?3,?4,?5) ON CONFLICT(id) DO UPDATE SET saved_at=excluded.saved_at,expires_at=excluded.expires_at,data=excluded.data WHERE owner=excluded.owner",params![snapshot.id,snapshot.owner_user_id,now_i64(now)?,snapshot.expires_at_ms.map(|v|v as i64),data]).map_err(unavailable)?;
+        tx.execute("INSERT INTO room_saves(id,owner,saved_at,expires_at,data) VALUES(?1,?2,?3,?4,?5) ON CONFLICT(id) DO UPDATE SET saved_at=excluded.saved_at,expires_at=excluded.expires_at,data=excluded.data WHERE owner=excluded.owner",params![snapshot.id,snapshot.owner_user_id,now_i64(now)?,snapshot.expires_at_ms.map(|v|v as i64),data]).map_err(unavailable)?;
         tx.commit().map_err(unavailable)
     }
     pub fn delete(&mut self, owner: &str, id: &str) -> Result<(), StorageError> {
         let changed = self
             .connection
             .execute(
-                "DELETE FROM saved_rooms WHERE owner=?1 AND id=?2",
+                "DELETE FROM room_saves WHERE owner=?1 AND id=?2",
                 params![owner, id],
             )
             .map_err(unavailable)?;

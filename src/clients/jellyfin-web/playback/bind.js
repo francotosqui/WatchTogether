@@ -264,7 +264,6 @@
       pause: () => {
         if (state.inRoom && !state.isHost && !state.isAdministrator && !state.sharedPlaybackControl && state.lastSyncPlayState === 'playing') state.guestPaused = true;
         onGuestEvent('pause', video);
-        onHostEvent('pause', video);
         if (OWP.queue?.onVideoTime) OWP.queue.onVideoTime(video);
       },
       seeked: () => {
