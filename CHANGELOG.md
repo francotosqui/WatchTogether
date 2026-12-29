@@ -1,12 +1,22 @@
 # Changelog
 
-## [Unreleased]
+## [0.9.2] - 2026-12-29
 
-### Fixed
+A security fix in the session server. The plugin, the web client and `owpctl`
+have no other changes than the version. Update the plugin and the session
+server together.
 
-- Room members and join requests always show the Jellyfin account's name.
-- An account has one place in a room's waiting list, whatever the number of
-  tabs.
+### Security
+
+- A signed-in Jellyfin user with a modified client could appear in a room, in
+  its chat or in a request to join under another person's name. The name is now
+  always the Jellyfin account's.
+- One account with many tabs could fill a room's waiting list. An account now
+  has one place in it, and its newest tab keeps it.
+
+### Changed
+
+- Updated dependencies.
 
 ## [0.9.1] - 2026-12-25
 
