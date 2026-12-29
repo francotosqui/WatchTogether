@@ -1290,9 +1290,12 @@ All four messages have the room id in the envelope's `room` field.
 `room_access` follows `room_state` on create/join, and is also sent on changes
 and host changes. Hosts receive `join_requests` on create, promotion, reclaim,
 and every request list change. Requests remain in arrival order, at most 20;
-repeat joins resend `join_pending` without duplicating. A request in another
-room is withdrawn first. Names use the sanitized join name or stored user name.
-Too many waiting requests return `ROOM_FULL`.
+repeat joins resend `join_pending` without duplicating. A Jellyfin account has
+one request per room: a newer connection takes it over, keeping its id and
+place, and the older one gets reason `unavailable`. A request in another room is
+withdrawn first. With authentication the name is always the token's;
+`user_name` in `join_room` and `create_room` only counts without it. Too many
+waiting requests return `ROOM_FULL`.
 
 Approval defers membership until admitted. The room remembers the non-empty
 Jellyfin user id of everyone who becomes a member for its lifetime. Returning

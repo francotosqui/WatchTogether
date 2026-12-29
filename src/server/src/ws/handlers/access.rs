@@ -32,14 +32,38 @@ pub(super) fn request_join(
     }
     let name = name.clone().unwrap_or_else(|| client.user_name.clone());
     let sender = client.sender.clone();
+    let account = (client.session_expires_at.is_some() && !client.user_id.is_empty())
+        .then(|| client.user_id.clone());
     let exists = state.rooms[room_id]
         .join_requests
         .iter()
         .any(|r| r.client_id == client_id);
     if !exists {
         cancel(client_id, &mut state.rooms, &state.clients);
-        let room = state.rooms.get_mut(room_id).expect("join target exists");
-        if room.join_requests.len() >= 20 {
+        let ServerState { clients, rooms, .. } = &mut *state;
+        let room = rooms.get_mut(room_id).expect("join target exists");
+        // One waiting place per account, so extra tabs can't fill the list.
+        let held = account.and_then(|user_id| {
+            room.join_requests.iter_mut().find(|r| {
+                clients
+                    .get(&r.client_id)
+                    .is_some_and(|c| c.session_expires_at.is_some() && c.user_id == user_id)
+            })
+        });
+        if let Some(request) = held {
+            let replaced = std::mem::replace(&mut request.client_id, client_id.to_string());
+            request.name = name;
+            let host_name = clients
+                .get(&room.host_id)
+                .map(|c| c.user_name.as_str())
+                .unwrap_or_default();
+            let msg = message(
+                room,
+                ServerMessageType::JoinRejected,
+                serde_json::json!({ "reason": "unavailable", "host_name": host_name }),
+            );
+            send_message(clients.get(&replaced).map(|c| c.sender.clone()), &msg, None);
+        } else if room.join_requests.len() >= 20 {
             send_message(
                 Some(sender),
                 &error_message(
@@ -51,12 +75,13 @@ pub(super) fn request_join(
                 None,
             );
             return;
+        } else {
+            room.join_requests.push(JoinRequest {
+                id: uuid::Uuid::new_v4().to_string(),
+                client_id: client_id.to_string(),
+                name,
+            });
         }
-        room.join_requests.push(JoinRequest {
-            id: uuid::Uuid::new_v4().to_string(),
-            client_id: client_id.to_string(),
-            name,
-        });
     }
     let room = &state.rooms[room_id];
     let host_name = state
@@ -272,6 +297,143 @@ mod tests {
         payload: serde_json::Value,
     ) {
         handle_access(id, &incoming(kind, None, payload), state, &config()).await;
+    }
+
+    async fn sign(state: &SharedState, id: &str) {
+        let mut locked = state.write().await;
+        let client = locked.clients.get_mut(id).unwrap();
+        client.session_expires_at = Some(crate::utils::now_ms() / 1000 + 3600);
+    }
+
+    async fn connect(state: &SharedState, id: &str, user_id: &str, signed: bool) -> Messages {
+        let (mut client, rx) = test_helpers::create_client_with_rx(user_id, user_id, true);
+        client.supports_room_access = true;
+        state.write().await.clients.insert(id.to_string(), client);
+        if signed {
+            sign(state, id).await;
+        }
+        rx
+    }
+
+    async fn join_as(state: &SharedState, id: &str, name: &str) {
+        let payload = serde_json::json!({ "user_name": name });
+        super::super::join::handle_join_room(
+            id,
+            &incoming(ClientMessageType::JoinRoom, Some("room"), payload),
+            state,
+            &config(),
+        )
+        .await;
+    }
+
+    #[tokio::test]
+    async fn signed_request_shows_the_token_name() {
+        let (state, _host_rx, _guest_rx) = setup().await;
+        sign(&state, "guest").await;
+        join_as(&state, "guest", "Mama").await;
+        let locked = state.read().await;
+        assert_eq!(locked.rooms["room"].join_requests[0].name, "Guest");
+        assert_eq!(locked.clients["guest"].user_name, "Guest");
+    }
+
+    #[tokio::test]
+    async fn signed_member_keeps_the_token_name() {
+        let (state, _host_rx, _guest_rx) = setup().await;
+        sign(&state, "guest").await;
+        state
+            .write()
+            .await
+            .rooms
+            .get_mut("room")
+            .unwrap()
+            .access
+            .approval = false;
+        join_as(&state, "guest", "Host").await;
+        let locked = state.read().await;
+        assert_eq!(locked.clients["guest"].room_id.as_deref(), Some("room"));
+        assert_eq!(locked.clients["guest"].user_name, "Guest");
+    }
+
+    #[tokio::test]
+    async fn unsigned_join_uses_the_payload_name() {
+        let (state, _host_rx, _guest_rx) = setup().await;
+        join_as(&state, "guest", "Custom").await;
+        let locked = state.read().await;
+        assert_eq!(locked.rooms["room"].join_requests[0].name, "Custom");
+    }
+
+    #[tokio::test]
+    async fn newer_connection_takes_over_the_account_request() {
+        let (state, mut host_rx, mut guest_rx) = setup().await;
+        sign(&state, "guest").await;
+        let _other_rx = connect(&state, "other", "other", true).await;
+        let mut second_rx = connect(&state, "second", "guest", true).await;
+        join(&state, "guest", "room").await;
+        join(&state, "other", "room").await;
+        let id = state.read().await.rooms["room"].join_requests[0].id.clone();
+        drain(&mut guest_rx);
+        drain(&mut host_rx);
+        join(&state, "second", "room").await;
+        {
+            let locked = state.read().await;
+            let requests = &locked.rooms["room"].join_requests;
+            assert_eq!(requests.len(), 2);
+            assert_eq!(requests[0].id, id);
+            assert_eq!(requests[0].client_id, "second");
+            assert_eq!(requests[1].client_id, "other");
+        }
+        let replaced = drain(&mut guest_rx);
+        assert_eq!(replaced[0].msg_type, ServerMessageType::JoinRejected);
+        assert_eq!(
+            replaced[0].payload.as_ref().unwrap(),
+            &serde_json::json!({"reason": "unavailable", "host_name": "Host"})
+        );
+        assert!(has(&drain(&mut second_rx), ServerMessageType::JoinPending));
+        assert!(has(&drain(&mut host_rx), ServerMessageType::JoinRequests));
+        access(
+            &state,
+            "host",
+            ClientMessageType::AnswerJoin,
+            serde_json::json!({"id": id, "admit": true}),
+        )
+        .await;
+        let locked = state.read().await;
+        assert_eq!(locked.clients["second"].room_id.as_deref(), Some("room"));
+        assert_eq!(locked.clients["guest"].room_id, None);
+    }
+
+    #[tokio::test]
+    async fn one_account_cannot_fill_the_waiting_list() {
+        let (state, _host_rx, _guest_rx) = setup().await;
+        for n in 0..25 {
+            let id = format!("tab-{n}");
+            let _rx = connect(&state, &id, "same", true).await;
+            join(&state, &id, "room").await;
+        }
+        assert_eq!(state.read().await.rooms["room"].join_requests.len(), 1);
+        for n in 0..19 {
+            let id = format!("user-{n}");
+            let _rx = connect(&state, &id, &id, true).await;
+            join(&state, &id, "room").await;
+        }
+        assert_eq!(state.read().await.rooms["room"].join_requests.len(), 20);
+        let mut last_rx = connect(&state, "last-tab", "same", true).await;
+        join(&state, "last-tab", "room").await;
+        assert!(has(&drain(&mut last_rx), ServerMessageType::JoinPending));
+        let locked = state.read().await;
+        assert_eq!(locked.rooms["room"].join_requests.len(), 20);
+        assert_eq!(locked.rooms["room"].join_requests[0].client_id, "last-tab");
+    }
+
+    #[tokio::test]
+    async fn unsigned_connections_keep_their_own_requests() {
+        let (state, _host_rx, mut guest_rx) = setup().await;
+        let _second_rx = connect(&state, "second", "guest", false).await;
+        join(&state, "guest", "room").await;
+        drain(&mut guest_rx);
+        join(&state, "second", "room").await;
+        assert_eq!(state.read().await.rooms["room"].join_requests.len(), 2);
+        assert!(drain(&mut guest_rx).is_empty());
     }
 
     #[tokio::test]

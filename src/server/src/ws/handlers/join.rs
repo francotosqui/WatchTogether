@@ -1,6 +1,6 @@
 use super::super::constants::MAX_CLIENTS_PER_ROOM;
 use super::super::dispatch::{error_message, is_authenticated, send_error, ErrorCode};
-use super::super::validation::sanitize_name;
+use super::super::validation::requested_name;
 use crate::auth::{InviteTicketError, JwtConfig};
 use crate::messaging::{
     broadcast_room_list, collect_room_senders, send_message, send_to_senders, ClientSender,
@@ -309,18 +309,12 @@ pub(super) async fn join_room(
         return;
     }
 
-    let payload_name = parsed
-        .payload
-        .as_ref()
-        .and_then(|p| p.get("user_name"))
-        .and_then(|v| v.as_str())
-        .and_then(sanitize_name);
-
     let joined = {
         let mut state = state.write().await;
         if crate::room::reject_saving(client_id, parsed.room.as_deref(), &state) {
             return;
         }
+        let payload_name = requested_name(state.clients.get(client_id), parsed.payload.as_ref());
         let (notifications, previous_leave, participants) = if !state.rooms.contains_key(room_id) {
             let sender = state.clients.get(client_id).map(|c| c.sender.clone());
             let error = error_message(

@@ -1,4 +1,5 @@
 use super::constants::{MAX_NAME_LENGTH, MAX_POSITION_SECONDS};
+use crate::types::Client;
 
 pub(super) fn is_valid_position(pos: f64) -> bool {
     pos.is_finite() && (0.0..=MAX_POSITION_SECONDS).contains(&pos)
@@ -25,6 +26,21 @@ pub(super) fn sanitize_name(name: &str) -> Option<String> {
     } else {
         Some(clean)
     }
+}
+
+/// The `user_name` a join or create payload may set. A signed client keeps its
+/// token's name, so nobody can appear as someone else.
+pub(super) fn requested_name(
+    client: Option<&Client>,
+    payload: Option<&serde_json::Value>,
+) -> Option<String> {
+    if client.is_some_and(|c| c.session_expires_at.is_some()) {
+        return None;
+    }
+    payload
+        .and_then(|p| p.get("user_name"))
+        .and_then(|v| v.as_str())
+        .and_then(sanitize_name)
 }
 
 #[cfg(test)]

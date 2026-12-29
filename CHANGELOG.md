@@ -1,5 +1,13 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- Room members and join requests always show the Jellyfin account's name.
+- An account has one place in a room's waiting list, whatever the number of
+  tabs.
+
 ## [0.9.1] - 2026-12-25
 
 A fix in the web client. The session server and `owpctl` have no other changes

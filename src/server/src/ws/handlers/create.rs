@@ -1,5 +1,5 @@
 use super::super::dispatch::{is_authenticated, send_error, ErrorCode};
-use super::super::validation::{is_valid_media_id, is_valid_position, sanitize_name};
+use super::super::validation::{is_valid_media_id, is_valid_position, requested_name};
 use crate::messaging::{broadcast_room_list, send_message, send_to_senders, ClientSender};
 use crate::room::close_room_in_state;
 use crate::room::{
@@ -17,10 +17,7 @@ fn resolve_host_name(
     clients: &std::collections::HashMap<String, crate::types::Client>,
     client_id: &str,
 ) -> (String, Option<String>) {
-    let payload_name = payload
-        .and_then(|p| p.get("user_name"))
-        .and_then(|v| v.as_str())
-        .and_then(sanitize_name);
+    let payload_name = requested_name(clients.get(client_id), payload);
     let host_name = match &payload_name {
         Some(name) => name.clone(),
         None => clients
@@ -531,5 +528,25 @@ mod access_tests {
                 assert_eq!(first.payload.unwrap()["code"], "INVALID_ACCESS_PAYLOAD");
             }
         }
+    }
+
+    #[tokio::test]
+    async fn signed_client_room_is_named_after_the_token() {
+        let state = test_helpers::create_state();
+        let (mut client, _rx) = test_helpers::create_client_with_rx("u", "Guest", true);
+        client.session_expires_at = Some(now_ms() / 1000 + 3600);
+        state.write().await.clients.insert("c".to_string(), client);
+        let message = IncomingMessage {
+            msg_type: crate::types::ClientMessageType::CreateRoom,
+            room: None,
+            client: None,
+            payload: Some(serde_json::json!({ "user_name": "Admin" })),
+            ts: 0,
+            server_ts: None,
+        };
+        handle_create_room("c", &message, &state).await;
+        let locked = state.read().await;
+        assert_eq!(locked.rooms.values().next().unwrap().name, "Guest's room");
+        assert_eq!(locked.clients["c"].user_name, "Guest");
     }
 }
