@@ -8,6 +8,14 @@
     "category": "General",
     "versions": [
       {
+        "version": "0.9.2",
+        "changelog": "A security fix in the session server. Updating is recommended for everyone.\n\n## Security\n\n- A signed-in Jellyfin user with a modified client could appear in a room, in its chat or in a request to join under another person's name. It gave no access to that person's account or permissions. The name is now always the Jellyfin account's.\n- One account with many tabs could fill a room's waiting list. An account now has one place in it, and its newest tab keeps it.\n\n## Update\n\nUpdate the plugin and the session server together, then reload any open Jellyfin page. The plugin, the web client and `owpctl` have no other changes than the version. Your settings and saved sessions are kept. [Installation steps](https://francotosqui.github.io/WatchTogether/#install)\n",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/francotosqui/WatchTogether/releases/download/v0.9.2/OpenWatchParty-v0.9.2.zip",
+        "checksum": "ac51dbbdd2cd7547271c8f53d558556b",
+        "timestamp": "2026-12-29T21:28:30Z"
+      },
+      {
         "version": "0.9.1",
         "changelog": "A small update to the web client.\n\n## Fixed\n\n- Seeking many times in a row could disconnect you from the room for about a second. Reconnecting after a while offline could do the same.\n\n## Update\n\nUpdate the plugin and the session server together, then reload any open Jellyfin page. The session server and `owpctl` have no other changes than the version. Your settings and saved sessions are kept. [Installation steps](https://francotosqui.github.io/WatchTogether/#install)\n",
         "targetAbi": "12.0.0.0",
