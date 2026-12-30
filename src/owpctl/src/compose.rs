@@ -113,6 +113,11 @@ pub fn render(
       MAX_CONNECTIONS: "{max_connections}"
       MAX_CONNECTIONS_PER_IP: "{max_connections_per_ip}"
       AUTH_TIMEOUT_SECONDS: "{auth_timeout}"
+      MAX_PARTICIPANTS_PER_ROOM: "{max_participants_per_room}"
+      MAX_QUEUE_ITEMS: "{max_queue_items}"
+      MAX_ROOMS: "{max_rooms}"
+      MAX_ROOMS_PER_USER: "{max_rooms_per_user}"
+      ROOM_IDLE_TIMEOUT_MINUTES: "{room_idle_timeout_minutes}"
     healthcheck:
       test: ["CMD-SHELL", "curl -sf http://localhost:3000/health"]
       interval: 30s
@@ -131,6 +136,11 @@ pub fn render(
         max_connections = config.session_server.max_connections,
         max_connections_per_ip = config.session_server.max_connections_per_ip,
         auth_timeout = config.session_server.auth_timeout_seconds,
+        max_participants_per_room = config.session_server.max_participants_per_room,
+        max_queue_items = config.session_server.max_queue_items,
+        max_rooms = config.session_server.max_rooms,
+        max_rooms_per_user = config.session_server.max_rooms_per_user,
+        room_idle_timeout_minutes = config.session_server.room_idle_timeout_minutes,
     ))
 }
 
@@ -177,6 +187,26 @@ mod tests {
         .unwrap();
         assert!(compose.contains("LOG_LEVEL: debug"));
         assert!(compose.contains("JWT_AUTH_MODE: asymmetric"));
+    }
+
+    #[test]
+    fn room_limits_are_rendered_for_the_server() {
+        let defaults = render_with(&base_config(), "ghcr.io/example/image:1").unwrap();
+        for line in [
+            "MAX_PARTICIPANTS_PER_ROOM: \"20\"",
+            "MAX_QUEUE_ITEMS: \"20\"",
+            "MAX_ROOMS: \"0\"",
+            "MAX_ROOMS_PER_USER: \"0\"",
+            "ROOM_IDLE_TIMEOUT_MINUTES: \"0\"",
+        ] {
+            assert!(defaults.contains(line), "{line}");
+        }
+        let mut config = base_config();
+        config.session_server.max_rooms = 30;
+        config.session_server.room_idle_timeout_minutes = 60;
+        let compose = render_with(&config, "ghcr.io/example/image:1").unwrap();
+        assert!(compose.contains("MAX_ROOMS: \"30\""));
+        assert!(compose.contains("ROOM_IDLE_TIMEOUT_MINUTES: \"60\""));
     }
 
     #[test]

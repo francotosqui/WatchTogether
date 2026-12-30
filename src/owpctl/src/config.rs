@@ -52,6 +52,27 @@ pub struct SessionServerConfig {
     pub max_connections_per_ip: u32,
     pub auth_timeout_seconds: u32,
     pub auth_mode: String,
+    // A config.toml written before the room limits has none of these.
+    #[serde(default = "default_room_size")]
+    pub max_participants_per_room: u32,
+    #[serde(default = "default_queue_items")]
+    pub max_queue_items: u32,
+    /// 0 is no limit, here and per user.
+    #[serde(default)]
+    pub max_rooms: u32,
+    #[serde(default)]
+    pub max_rooms_per_user: u32,
+    /// 0 never closes an unused room.
+    #[serde(default)]
+    pub room_idle_timeout_minutes: u32,
+}
+
+fn default_room_size() -> u32 {
+    20
+}
+
+fn default_queue_items() -> u32 {
+    20
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -93,6 +114,11 @@ impl DesiredConfig {
                 max_connections_per_ip: 32,
                 auth_timeout_seconds: 10,
                 auth_mode: "hybrid".to_string(),
+                max_participants_per_room: default_room_size(),
+                max_queue_items: default_queue_items(),
+                max_rooms: 0,
+                max_rooms_per_user: 0,
+                room_idle_timeout_minutes: 0,
             },
             plugin: PluginConfig {
                 token_ttl_seconds: 3600,
@@ -101,5 +127,55 @@ impl DesiredConfig {
                 jwt_issuer: "Jellyfin".to_string(),
             },
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// `config.toml` as owpctl 0.9.2 wrote it.
+    const FROM_0_9_2: &str = r#"schema_version = 1
+channel = "stable"
+
+[jellyfin]
+base_url = "http://localhost:8096/"
+public_origin = "http://localhost:8096/"
+
+[jellyfin.runtime]
+type = "external"
+
+[session_server]
+bind_address = "127.0.0.1"
+published_port = 3000
+public_websocket_url = "ws://localhost:3000/ws"
+allowed_origins = []
+log_level = "info"
+max_connections = 256
+max_connections_per_ip = 32
+auth_timeout_seconds = 10
+auth_mode = "hybrid"
+
+[plugin]
+token_ttl_seconds = 3600
+invite_ttl_seconds = 3600
+jwt_audience = "OpenWatchParty"
+jwt_issuer = "Jellyfin"
+"#;
+
+    #[test]
+    fn a_config_without_room_limits_opens_with_the_values_it_had() {
+        let config: DesiredConfig = toml::from_str(FROM_0_9_2).unwrap();
+        let server = &config.session_server;
+        assert_eq!(
+            (
+                server.max_participants_per_room,
+                server.max_queue_items,
+                server.max_rooms,
+                server.max_rooms_per_user,
+                server.room_idle_timeout_minutes,
+            ),
+            (20, 20, 0, 0, 0)
+        );
     }
 }

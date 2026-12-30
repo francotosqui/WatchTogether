@@ -11,6 +11,15 @@ use crate::{
     state::InstallationState,
 };
 
+/// A number in the range the session server starts with.
+fn in_range(key: &str, value: &str, low: u32, high: u32) -> anyhow::Result<u32> {
+    value
+        .parse()
+        .ok()
+        .filter(|number| (low..=high).contains(number))
+        .with_context(|| format!("{key} must be an integer from {low} to {high}"))
+}
+
 pub fn apply_values(config: &mut DesiredConfig, values: &[String]) -> anyhow::Result<()> {
     for value in values {
         let (key, value) = value
@@ -44,6 +53,23 @@ pub fn apply_values(config: &mut DesiredConfig, values: &[String]) -> anyhow::Re
             "session.max-connections" => config.session_server.max_connections = value.parse()?,
             "session.max-connections-per-ip" => {
                 config.session_server.max_connections_per_ip = value.parse()?
+            }
+            "session.max-participants-per-room" => {
+                config.session_server.max_participants_per_room = in_range(key, value, 2, 100)?
+            }
+            "session.max-queue-items" => {
+                config.session_server.max_queue_items = in_range(key, value, 1, 100)?
+            }
+            "session.max-rooms" => config.session_server.max_rooms = in_range(key, value, 0, 1000)?,
+            "session.max-rooms-per-user" => {
+                config.session_server.max_rooms_per_user = in_range(key, value, 0, 100)?
+            }
+            "session.room-idle-timeout-minutes" => {
+                config.session_server.room_idle_timeout_minutes = value
+                    .parse()
+                    .ok()
+                    .filter(|minutes| *minutes == 0 || (5..=1440).contains(minutes))
+                    .with_context(|| format!("{key} must be 0 or an integer from 5 to 1440"))?
             }
             "session.auth-mode" if matches!(value, "hs256" | "hybrid" | "asymmetric") => {
                 config.session_server.auth_mode = value.to_string()
@@ -303,5 +329,67 @@ mod tests {
             Some(39010)
         );
         assert!(apply_values(&mut config, &["jwt.secret=leak".to_string()]).is_err());
+    }
+
+    #[test]
+    fn room_limits_are_set_within_the_server_ranges() {
+        let mut config =
+            DesiredConfig::local(url::Url::parse("http://localhost:8096").unwrap()).unwrap();
+        for (key, accepted, refused, message) in [
+            (
+                "session.max-participants-per-room",
+                [2, 100],
+                vec!["1", "101"],
+                "must be an integer from 2 to 100",
+            ),
+            (
+                "session.max-queue-items",
+                [1, 100],
+                vec!["0", "101"],
+                "must be an integer from 1 to 100",
+            ),
+            (
+                "session.max-rooms",
+                [0, 1000],
+                vec!["1001", "-1"],
+                "must be an integer from 0 to 1000",
+            ),
+            (
+                "session.max-rooms-per-user",
+                [0, 100],
+                vec!["101", "many"],
+                "must be an integer from 0 to 100",
+            ),
+            (
+                "session.room-idle-timeout-minutes",
+                [5, 1440],
+                vec!["4", "1441", ""],
+                "must be 0 or an integer from 5 to 1440",
+            ),
+        ] {
+            for value in accepted {
+                apply_values(&mut config, &[format!("{key}={value}")]).unwrap();
+            }
+            for value in refused {
+                let error = apply_values(&mut config, &[format!("{key}={value}")]).unwrap_err();
+                assert_eq!(error.to_string(), format!("{key} {message}"), "{value:?}");
+            }
+        }
+        apply_values(
+            &mut config,
+            &["session.room-idle-timeout-minutes=0".to_string()],
+        )
+        .unwrap();
+        let server = &config.session_server;
+        assert_eq!(
+            (
+                server.max_participants_per_room,
+                server.max_queue_items,
+                server.max_rooms,
+                server.max_rooms_per_user,
+                server.room_idle_timeout_minutes,
+            ),
+            (100, 100, 1000, 100, 0)
+        );
     }
 }
