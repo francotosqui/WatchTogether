@@ -177,6 +177,20 @@ impl JellyfinClient {
         checked_json(response).map(Some)
     }
 
+    /// Whether `version` is already downloaded and only waits for a restart.
+    pub fn plugin_awaiting_restart(&self, version: &str) -> anyhow::Result<bool> {
+        let plugins: Vec<serde_json::Value> = self.get("Plugins")?;
+        let id = PLUGIN_ID.replace('-', "");
+        Ok(plugins.iter().any(|plugin| {
+            let field = |name: &str| plugin[name].as_str().unwrap_or_default();
+            field("Id").replace('-', "").eq_ignore_ascii_case(&id)
+                && field("Status") == "Restart"
+                // Jellyfin writes 1.2.3 as 1.2.3.0.
+                && (field("Version") == version
+                    || field("Version") == format!("{version}.0"))
+        }))
+    }
+
     pub fn openwatchparty_token(&self) -> anyhow::Result<OpenWatchPartyToken> {
         self.get("OpenWatchParty/Token")
     }

@@ -128,7 +128,13 @@ async fn setup(
                 .as_deref()
                 .ok_or_else(|| anyhow::anyhow!("admin token is required"))?;
             crate::storage::write_toml(&state.paths.config_file, &config)?;
-            crate::installer::install(&state.paths, &config, crate::VERSION, token)?;
+            crate::installer::install(
+                &state.paths,
+                &config,
+                crate::VERSION,
+                token,
+                &mut |_, _| {},
+            )?;
             if let Some(sender) = state.shutdown.lock().unwrap().take() {
                 let _ = sender.send(());
             }

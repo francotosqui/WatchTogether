@@ -80,10 +80,27 @@ enum WebSocketFailure {
     Exchange(String),
 }
 
+/// The administrator token the deep checks use: a file for the command line,
+/// or the one the guided setup holds in memory. Not `Debug`: it is a secret.
+#[derive(Clone, Copy)]
+pub enum TokenSource<'a> {
+    File(&'a Path),
+    Value(&'a str),
+}
+
+impl TokenSource<'_> {
+    fn read(self) -> anyhow::Result<String> {
+        match self {
+            Self::File(path) => JellyfinClient::token_from_file(path),
+            Self::Value(token) => Ok(token.to_string()),
+        }
+    }
+}
+
 pub fn run(
     config: Option<&DesiredConfig>,
     state: Option<&InstallationState>,
-    api_token_file: Option<&Path>,
+    token: Option<TokenSource<'_>>,
 ) -> DiagnosticReport {
     let mut checks = vec![
         command_check("docker", &["version", "--format", "{{.Server.Version}}"]),
@@ -149,8 +166,9 @@ pub fn run(
             Err(error) => checks.push(fail("session_ready", error.to_string())),
         }
 
-        let deep = api_token_file.map(|path| {
-            JellyfinClient::token_from_file(path)
+        let deep = token.map(|token| {
+            token
+                .read()
                 .and_then(|token| {
                     JellyfinClient::new(config.jellyfin.base_url.clone())
                         .map(|client| client.with_token(token))

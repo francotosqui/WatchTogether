@@ -1,9 +1,16 @@
-use std::{fs, path::Path, process::Command, thread, time::Duration};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    process::Command,
+    thread,
+    time::Duration,
+};
 
 use anyhow::{bail, Context};
 use serde::Serialize;
 
 use crate::{
+    command::CommandRunner,
     config::{DesiredConfig, JellyfinRuntime},
     jellyfin::JellyfinClient,
     paths::Paths,
@@ -77,14 +84,133 @@ pub fn plan(version: &str) -> anyhow::Result<InstallationPlan> {
     })
 }
 
+/// The steps of an installation, in the order they run.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Operation {
+    Docker,
+    Plugin,
+    Secret,
+    SessionServer,
+    Verify,
+}
+
+impl Operation {
+    pub const ALL: [Self; 5] = [
+        Self::Docker,
+        Self::Plugin,
+        Self::Secret,
+        Self::SessionServer,
+        Self::Verify,
+    ];
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Progress {
+    Running,
+    Done(String),
+    Failed(String),
+}
+
+/// What an installation runs on, apart from Jellyfin and the files: tests
+/// replace the commands and the waits.
+pub(crate) struct Host<'a> {
+    pub runner: &'a dyn CommandRunner,
+    /// How many times to look for the restarted plugin and the new server.
+    pub attempts: u32,
+    pub delay: Duration,
+    /// Write `config` to owpctl.toml, once what was there is backed up.
+    pub save_config: bool,
+    /// Where the previous installation was backed up, when there was one.
+    pub backup: Option<PathBuf>,
+}
+
+impl Host<'static> {
+    pub fn system() -> Self {
+        Self {
+            runner: &crate::command::System,
+            attempts: 180,
+            delay: Duration::from_secs(1),
+            save_config: false,
+            backup: None,
+        }
+    }
+}
+
+/// Reports each step as it starts and ends, and remembers which one is running
+/// so a failure is pinned on it.
+struct Steps<'a> {
+    report: &'a mut dyn FnMut(Operation, Progress),
+    current: Operation,
+}
+
+impl Steps<'_> {
+    fn start(&mut self, operation: Operation) {
+        self.current = operation;
+        (self.report)(operation, Progress::Running);
+    }
+
+    fn done(&mut self, detail: impl Into<String>) {
+        (self.report)(self.current, Progress::Done(detail.into()));
+    }
+}
+
 pub fn install(
     paths: &Paths,
     config: &DesiredConfig,
     version: &str,
     token: &str,
+    progress: &mut dyn FnMut(Operation, Progress),
 ) -> anyhow::Result<InstallationState> {
+    install_with(paths, config, version, token, &mut Host::system(), progress)
+}
+
+pub(crate) fn install_with(
+    paths: &Paths,
+    config: &DesiredConfig,
+    version: &str,
+    token: &str,
+    host: &mut Host<'_>,
+    progress: &mut dyn FnMut(Operation, Progress),
+) -> anyhow::Result<InstallationState> {
+    let mut steps = Steps {
+        report: progress,
+        current: Operation::Docker,
+    };
+    let mut state = None;
+    let result = run_steps(paths, config, version, token, host, &mut steps, &mut state);
+    let error = match (result, state) {
+        (Ok(()), Some(mut state)) => {
+            state.phase = "ready".to_string();
+            crate::storage::write_json(&paths.state_file, &state)?;
+            return Ok(state);
+        }
+        (Ok(()), None) => anyhow::anyhow!("nothing was installed"),
+        // Nothing was written yet, so there is no state to mark.
+        (Err(error), None) => error,
+        (Err(error), Some(mut state)) => {
+            state.phase = "failed".to_string();
+            let _ = crate::storage::write_json(&paths.state_file, &state);
+            error.context("installation did not complete")
+        }
+    };
+    (steps.report)(steps.current, Progress::Failed(format!("{error:#}")));
+    Err(error)
+}
+
+/// The installation itself. `written` is set once the state file exists.
+fn run_steps(
+    paths: &Paths,
+    config: &DesiredConfig,
+    version: &str,
+    token: &str,
+    host: &mut Host<'_>,
+    steps: &mut Steps<'_>,
+    written: &mut Option<InstallationState>,
+) -> anyhow::Result<()> {
+    steps.start(Operation::Docker);
     validate_version(version)?;
-    require_command("docker", &["compose", "version"])?;
+    require_command(host.runner, "docker", &["compose", "version"])?;
     let jellyfin = JellyfinClient::new(config.jellyfin.base_url.clone())?.with_token(token);
     let system = jellyfin.public_info()?;
 
@@ -104,6 +230,40 @@ pub fn install(
     let plugin_needs_install = installed_plugin
         .as_ref()
         .is_none_or(|plugin| plugin.version != version);
+    // Jellyfin replaces the whole plugin configuration on update, so keep the
+    // settings owpctl does not manage. Snapshot a detected plugin's
+    // configuration before any upgrade can touch it.
+    let previous_plugin_config: Option<serde_json::Value> = if plugin_was_absent {
+        None
+    } else {
+        let previous = jellyfin.plugin_configuration()?;
+        configuration_object(&previous)?;
+        Some(previous)
+    };
+
+    let existing = previous_state.is_some()
+        || !plugin_was_absent
+        || paths.secrets_file.exists()
+        || (host.save_config && paths.config_file.exists());
+    if existing {
+        let directory = crate::maintenance::backup(paths, None)?;
+        if let Some(plugin) = &previous_plugin_config {
+            // It holds the secret.
+            crate::storage::atomic_write(
+                &directory.join("plugin-configuration.json"),
+                &serde_json::to_vec_pretty(plugin)?,
+                true,
+            )?;
+        }
+        eprintln!(
+            "the previous installation is backed up in {}",
+            directory.display()
+        );
+        host.backup = Some(directory);
+    }
+    if host.save_config {
+        crate::storage::write_toml(&paths.config_file, config)?;
+    }
     let mut state = previous_state
         .clone()
         .unwrap_or_else(|| InstallationState::new(version));
@@ -113,85 +273,95 @@ pub fn install(
     state.jellyfin_server_id = Some(system.id.clone());
     state.ownership.plugin = plugin_is_owned(plugin_was_absent, previous_state.as_ref());
     crate::storage::write_json(&paths.state_file, &state)?;
+    let state = written.insert(state);
+    steps.done(format!("Jellyfin {}, Docker Compose", system.version));
 
-    let result = (|| -> anyhow::Result<()> {
-        // Jellyfin replaces the whole plugin configuration on update, so keep the
-        // settings owpctl does not manage. Snapshot a detected plugin's
-        // configuration before any upgrade can touch it.
-        let previous_plugin_config: Option<serde_json::Value> = if plugin_was_absent {
-            None
-        } else {
-            let previous = jellyfin.plugin_configuration()?;
-            configuration_object(&previous)?;
-            Some(previous)
-        };
-        let repository_changed = jellyfin.ensure_repository()?;
-        if plugin_needs_install {
+    steps.start(Operation::Plugin);
+    jellyfin.ensure_repository()?;
+    if plugin_needs_install {
+        // A retry after a restart that failed only has to restart.
+        if !jellyfin.plugin_awaiting_restart(version).unwrap_or(false) {
             jellyfin.install_plugin(version)?;
-            restart_jellyfin(&config.jellyfin.runtime, &jellyfin)?;
-            wait_for_plugin(&jellyfin, version, 180, Duration::from_secs(1))?;
-        } else if repository_changed {
-            // Repository was added for future upgrades; no restart is needed.
         }
-
-        let secret = if paths.secrets_file.exists() {
-            secrets::parse_env_secret(&fs::read_to_string(&paths.secrets_file)?)?
-        } else {
-            secrets::generate_jwt_secret()
-        };
-        crate::storage::atomic_write(
-            &paths.secrets_file,
-            secrets::env_file(&secret).as_bytes(),
-            true,
-        )?;
-        state.ownership.configuration = true;
-        state.secret_fingerprint = secrets::fingerprint(&secret);
-        crate::storage::write_json(&paths.state_file, &state)?;
-        if !paths.trust_store.exists() {
-            crate::storage::write_json(&paths.trust_store, &crate::trust::TrustStore::empty())?;
-        }
-
-        let image = format!("ghcr.io/francotosqui/watchtogether-session-server:{version}");
-        require_command("docker", &["pull", &image])?;
-        let digest = image_digest(&image)?;
-        let pinned_image = digest.clone().unwrap_or(image);
-        crate::storage::atomic_write(
-            &paths.compose_file,
-            crate::compose::render(
-                config,
-                &pinned_image,
-                &paths.secrets_file,
-                &paths.trust_store,
-            )?
-            .as_bytes(),
-            false,
-        )?;
-        compose(paths, &["up", "-d", "--remove-orphans"])?;
-        state.ownership.session_server = true;
-        state.image_reference = pinned_image.clone();
-        state.image_digest = digest.clone();
-        crate::storage::write_json(&paths.state_file, &state)?;
-
-        write_installed_plugin_configuration(
-            config,
-            &secret,
-            previous_plugin_config.as_ref(),
-            || jellyfin.plugin_configuration(),
-            |plugin_config| jellyfin.update_plugin_configuration(plugin_config),
-        )?;
-        wait_for_health(config, version, 30, Duration::from_secs(1))?;
-        Ok(())
-    })();
-
-    if let Err(error) = result {
-        state.phase = "failed".to_string();
-        let _ = crate::storage::write_json(&paths.state_file, &state);
-        return Err(error.context("installation did not complete"));
+        restart_jellyfin(&config.jellyfin.runtime, &jellyfin, host.runner)?;
+        wait_for_plugin(&jellyfin, version, host.attempts, host.delay)?;
+        steps.done(format!(
+            "WatchTogether {version} installed; Jellyfin restarted"
+        ));
+    } else {
+        steps.done(format!("WatchTogether {version} was already installed"));
     }
 
-    state.phase = "ready".to_string();
-    crate::storage::write_json(&paths.state_file, &state)?;
-    Ok(state)
+    steps.start(Operation::Secret);
+    let secret = if paths.secrets_file.exists() {
+        secrets::parse_env_secret(&fs::read_to_string(&paths.secrets_file)?)?
+    } else {
+        secrets::generate_jwt_secret()
+    };
+    crate::storage::atomic_write(
+        &paths.secrets_file,
+        secrets::env_file(&secret).as_bytes(),
+        true,
+    )?;
+    state.ownership.configuration = true;
+    state.secret_fingerprint = secrets::fingerprint(&secret);
+    crate::storage::write_json(&paths.state_file, state)?;
+    if !paths.trust_store.exists() {
+        crate::storage::write_json(&paths.trust_store, &crate::trust::TrustStore::empty())?;
+    }
+    write_installed_plugin_configuration(
+        config,
+        &secret,
+        previous_plugin_config.as_ref(),
+        || jellyfin.plugin_configuration(),
+        |plugin_config| jellyfin.update_plugin_configuration(plugin_config),
+    )?;
+    steps.done("The plugin and the session server share the secret");
+
+    steps.start(Operation::SessionServer);
+    let image = format!("ghcr.io/francotosqui/watchtogether-session-server:{version}");
+    require_command(host.runner, "docker", &["pull", &image])?;
+    let digest = image_digest(host.runner, &image)?;
+    let pinned_image = digest.clone().unwrap_or(image);
+    crate::storage::atomic_write(
+        &paths.compose_file,
+        crate::compose::render(
+            config,
+            &pinned_image,
+            &paths.secrets_file,
+            &paths.trust_store,
+        )?
+        .as_bytes(),
+        false,
+    )?;
+    let compose_file = paths
+        .compose_file
+        .to_str()
+        .context("the compose file path is not valid UTF-8")?;
+    require_command(
+        host.runner,
+        "docker",
+        &[
+            "compose",
+            "--project-name",
+            "openwatchparty",
+            "-f",
+            compose_file,
+            "up",
+            "-d",
+            "--remove-orphans",
+        ],
+    )?;
+    state.ownership.session_server = true;
+    state.image_reference = pinned_image.clone();
+    state.image_digest = digest;
+    crate::storage::write_json(&paths.state_file, state)?;
+    steps.done(format!("Started {pinned_image}"));
+
+    steps.start(Operation::Verify);
+    wait_for_health(config, version, host.attempts.min(30), host.delay)?;
+    steps.done(format!("Session server {version} is healthy"));
+    Ok(())
 }
 
 pub fn install_from_token_file(
@@ -201,7 +371,7 @@ pub fn install_from_token_file(
     api_token_file: &Path,
 ) -> anyhow::Result<InstallationState> {
     let token = JellyfinClient::token_from_file(api_token_file)?;
-    install(paths, config, version, &token)
+    install(paths, config, version, &token, &mut |_, _| {})
 }
 
 /// Writes the plugin configuration once the plugin is installed. The installed
@@ -313,27 +483,34 @@ pub fn compose(paths: &Paths, arguments: &[&str]) -> anyhow::Result<()> {
     Ok(())
 }
 
-fn image_digest(image: &str) -> anyhow::Result<Option<String>> {
-    let output = Command::new("docker")
-        .args([
+fn image_digest(runner: &dyn CommandRunner, image: &str) -> anyhow::Result<Option<String>> {
+    let output = runner.read(
+        "docker",
+        &[
             "image",
             "inspect",
             "--format",
             "{{index .RepoDigests 0}}",
             image,
-        ])
-        .output()?;
-    if !output.status.success() {
-        return Ok(None);
-    }
-    let digest = String::from_utf8_lossy(&output.stdout).trim().to_string();
-    Ok((!digest.is_empty() && digest != "<no value>").then_some(digest))
+        ],
+    )?;
+    Ok(output
+        .map(|digest| digest.trim().to_string())
+        .filter(|digest| !digest.is_empty() && digest != "<no value>"))
 }
 
-fn restart_jellyfin(runtime: &JellyfinRuntime, jellyfin: &JellyfinClient) -> anyhow::Result<()> {
+fn restart_jellyfin(
+    runtime: &JellyfinRuntime,
+    jellyfin: &JellyfinClient,
+    runner: &dyn CommandRunner,
+) -> anyhow::Result<()> {
     match runtime {
-        JellyfinRuntime::Docker { container } => require_command("docker", &["restart", container]),
-        JellyfinRuntime::Systemd { unit, .. } => require_command("systemctl", &["restart", unit]),
+        JellyfinRuntime::Docker { container } => {
+            require_command(runner, "docker", &["restart", container])
+        }
+        JellyfinRuntime::Systemd { unit, .. } => {
+            require_command(runner, "systemctl", &["restart", unit])
+        }
         JellyfinRuntime::External => jellyfin.restart(),
     }
 }
@@ -390,12 +567,15 @@ fn wait_for_health(
     bail!("session server {version} did not become healthy at {url}")
 }
 
-fn require_command(command: &str, arguments: &[&str]) -> anyhow::Result<()> {
-    let status = Command::new(command)
-        .args(arguments)
-        .status()
+fn require_command(
+    runner: &dyn CommandRunner,
+    command: &str,
+    arguments: &[&str],
+) -> anyhow::Result<()> {
+    let succeeded = runner
+        .run(command, arguments)
         .with_context(|| format!("cannot execute {command}"))?;
-    if !status.success() {
+    if !succeeded {
         bail!("{command} {} failed", arguments.join(" "));
     }
     Ok(())
@@ -777,3 +957,6 @@ mod tests {
         assert!(plan("0.3.3\n  privileged: true").is_err());
     }
 }
+
+#[cfg(test)]
+mod install_tests;

@@ -176,13 +176,20 @@ pub fn configure(
     Ok(config)
 }
 
+/// Copies owpctl's files. The copies hold the secret, so only their owner can
+/// read them, whatever the originals allow.
 pub fn backup(paths: &Paths, output: Option<&Path>) -> anyhow::Result<PathBuf> {
-    let directory = output.map(Path::to_path_buf).unwrap_or_else(|| {
-        paths
-            .backup_dir
-            .join(Utc::now().format("%Y%m%dT%H%M%SZ").to_string())
-    });
-    fs::create_dir_all(&directory)?;
+    let directory = match output {
+        Some(directory) => {
+            // A folder the person already has keeps its permissions.
+            if !directory.exists() {
+                fs::create_dir_all(directory)?;
+                restrict(directory, 0o700)?;
+            }
+            directory.to_path_buf()
+        }
+        None => new_backup_directory(&paths.backup_dir)?,
+    };
     for source in [
         &paths.config_file,
         &paths.secrets_file,
@@ -191,10 +198,48 @@ pub fn backup(paths: &Paths, output: Option<&Path>) -> anyhow::Result<PathBuf> {
         &paths.trust_store,
     ] {
         if source.exists() {
-            fs::copy(source, directory.join(source.file_name().unwrap()))?;
+            let contents =
+                fs::read(source).with_context(|| format!("cannot read {}", source.display()))?;
+            crate::storage::atomic_write(
+                &directory.join(source.file_name().unwrap()),
+                &contents,
+                true,
+            )?;
         }
     }
     Ok(directory)
+}
+
+/// A folder named after the time, never one that already holds a backup.
+fn new_backup_directory(parent: &Path) -> anyhow::Result<PathBuf> {
+    fs::create_dir_all(parent)?;
+    let stamp = Utc::now().format("%Y%m%dT%H%M%SZ").to_string();
+    for number in 1.. {
+        let directory = parent.join(match number {
+            1 => stamp.clone(),
+            _ => format!("{stamp}-{number}"),
+        });
+        match fs::create_dir(&directory) {
+            Ok(()) => {
+                restrict(&directory, 0o700)?;
+                return Ok(directory);
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(error) => return Err(error.into()),
+        }
+    }
+    unreachable!("the numbers do not run out")
+}
+
+fn restrict(path: &Path, mode: u32) -> anyhow::Result<()> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(path, fs::Permissions::from_mode(mode))?;
+    }
+    #[cfg(not(unix))]
+    let _ = (path, mode);
+    Ok(())
 }
 
 pub fn uninstall(

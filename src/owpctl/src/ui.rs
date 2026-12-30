@@ -66,7 +66,9 @@ impl Checks for LiveChecks {
         let report = crate::diagnostics::run(
             config.as_ref(),
             state.as_ref(),
-            self.api_token_file.as_deref(),
+            self.api_token_file
+                .as_deref()
+                .map(crate::diagnostics::TokenSource::File),
         );
         Ok(Snapshot {
             owpctl_version: crate::VERSION,

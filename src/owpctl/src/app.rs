@@ -195,7 +195,10 @@ fn diagnostics(
     let report = crate::diagnostics::run(
         config.as_ref(),
         state.as_ref(),
-        arguments.api_token_file.as_deref(),
+        arguments
+            .api_token_file
+            .as_deref()
+            .map(crate::diagnostics::TokenSource::File),
     );
     Ok((report, config, state))
 }

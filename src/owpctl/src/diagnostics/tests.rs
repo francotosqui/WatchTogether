@@ -366,3 +366,18 @@ fn a_managed_server_is_checked_where_it_listens() {
         .unwrap();
     assert_eq!(check.summary, "unexpected /health response");
 }
+
+#[test]
+fn a_token_held_in_memory_runs_the_plugin_checks() {
+    let (jellyfin, data) = crate::testing::jellyfin();
+    data.lock().unwrap().plugin = Some("0.9.2".into());
+    let config = DesiredConfig::local(jellyfin.url()).unwrap();
+    run(
+        Some(&config),
+        None,
+        Some(TokenSource::Value("memory-token")),
+    );
+    assert!(jellyfin.requests().iter().any(|request| {
+        request.path == "/OpenWatchParty/Info" && request.authorization.contains("memory-token")
+    }));
+}
