@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-30
+
+A guided installation, configurable room limits and minutes in the chat that
+take the room there. Tested on Jellyfin 12.1 and 12.4, with target ABI
+`12.0.0.0`; the WebSocket protocol remains version 1. Update the plugin and the
+session server together. From this version on, 0.9 gets no more fixes.
+
 ### Added
 
 - A guided setup in `owpctl setup --web`: it signs in to Jellyfin with an

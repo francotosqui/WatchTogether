@@ -1,6 +1,6 @@
 [package]
 name = "owpctl"
-version = "0.9.2"
+version = "1.0.0"
 edition = "2021"
 rust-version = "1.100.1"
 description = "WatchTogether installer, configuration and diagnostics tool"

@@ -48,7 +48,7 @@ services:
       - internal
 
   session-server:
-    image: ghcr.io/francotosqui/watchtogether-session-server:0.9.2
+    image: ghcr.io/francotosqui/watchtogether-session-server:1.0.0
     container_name: owp-session
     environment:
       - ALLOWED_ORIGINS=https://jellyfin.example.com
@@ -448,8 +448,8 @@ Before pulling, update the session-server image to the intended fixed release an
 
 ```bash
 # Download the canonical plugin package
-archive=/tmp/OpenWatchParty-v0.9.2.zip
-release=https://github.com/francotosqui/WatchTogether/releases/download/v0.9.2/OpenWatchParty-v0.9.2.zip
+archive=/tmp/OpenWatchParty-v1.0.0.zip
+release=https://github.com/francotosqui/WatchTogether/releases/download/v1.0.0/OpenWatchParty-v1.0.0.zip
 curl -fL "$release" -o "$archive"
 curl -fL "$release.sha256" -o "$archive.sha256"
 (cd /tmp && sha256sum -c "$(basename "$archive").sha256")

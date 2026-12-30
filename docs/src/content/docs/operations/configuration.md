@@ -71,7 +71,7 @@ In `hs256` mode, configure the same strong secret in the plugin and session serv
 ```yaml
 services:
   session-server:
-    image: ghcr.io/francotosqui/watchtogether-session-server:0.9.2
+    image: ghcr.io/francotosqui/watchtogether-session-server:1.0.0
     ports:
       - "127.0.0.1:3000:3000"
     environment:
@@ -213,7 +213,7 @@ After upgrading, an empty plugin secret requires a prepared and paired asymmetri
 # docker-compose.yml
 services:
   session-server:
-    image: ghcr.io/francotosqui/watchtogether-session-server:0.9.2
+    image: ghcr.io/francotosqui/watchtogether-session-server:1.0.0
     ports:
       - "127.0.0.1:3000:3000"  # Only localhost
     environment:
@@ -236,7 +236,7 @@ One session-server can accept connections from multiple Jellyfin origins:
 ```yaml
 services:
   session-server:
-    image: ghcr.io/francotosqui/watchtogether-session-server:0.9.2
+    image: ghcr.io/francotosqui/watchtogether-session-server:1.0.0
     environment:
       - ALLOWED_ORIGINS=https://jellyfin1.example.com,https://jellyfin2.example.com
 ```
