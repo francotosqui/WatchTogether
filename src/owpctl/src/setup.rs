@@ -257,11 +257,30 @@ impl Network {
 
 /// The address this machine would use towards another network. Connecting a
 /// UDP socket only picks a route: nothing is sent.
-fn lan_ip() -> Option<IpAddr> {
+pub(crate) fn lan_ip() -> Option<IpAddr> {
     let socket = UdpSocket::bind("0.0.0.0:0").ok()?;
     socket.connect("192.0.2.1:9").ok()?;
     let address = socket.local_addr().ok()?.ip();
     (!address.is_loopback() && !address.is_unspecified()).then_some(address)
+}
+
+fn is_loopback(url: &Url) -> bool {
+    match url.host() {
+        Some(url::Host::Domain(domain)) => domain.eq_ignore_ascii_case("localhost"),
+        Some(url::Host::Ipv4(address)) => address.is_loopback(),
+        Some(url::Host::Ipv6(address)) => address.is_loopback(),
+        None => false,
+    }
+}
+
+/// `url` as other people can open it: a loopback host means this machine only
+/// to this machine, so it gives way to its network address.
+pub(crate) fn reachable(url: &Url, lan_ip: Option<IpAddr>) -> Url {
+    let mut reachable = url.clone();
+    match lan_ip {
+        Some(address) if is_loopback(url) && reachable.set_ip_host(address).is_ok() => reachable,
+        _ => url.clone(),
+    }
 }
 
 /// The configuration the choices lead to, before anything is written.

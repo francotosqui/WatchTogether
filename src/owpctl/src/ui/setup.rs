@@ -503,8 +503,17 @@ impl SetupCoordinator {
                 .as_ref()
                 .map(|session| session.url().as_str().trim_end_matches('/').to_string())
                 .unwrap_or_else(|| "http://localhost:8096".to_string());
+            let public = url::Url::parse(&url).map_or_else(
+                |_| url.clone(),
+                |url| {
+                    crate::setup::reachable(&url, crate::setup::lan_ip())
+                        .as_str()
+                        .trim_end_matches('/')
+                        .to_string()
+                },
+            );
             return json!({
-                "jellyfin_url": url, "public_url": url, "session": "proxy",
+                "jellyfin_url": url, "public_url": public, "session": "proxy",
                 "proxy_location": "host", "runtime": "docker", "name": "jellyfin",
                 "port": 3000, "log_level": "info",
             });

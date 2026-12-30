@@ -79,6 +79,25 @@ fn refusal(changes: serde_json::Value) -> String {
 }
 
 #[test]
+fn a_suggested_public_address_can_be_opened_by_others() {
+    let lan = Some("192.168.1.10".parse().unwrap());
+    let suggest = |url: &str, lan| reachable(&Url::parse(url).unwrap(), lan).to_string();
+    for (url, expected) in [
+        ("http://localhost:8096", "http://192.168.1.10:8096/"),
+        ("http://127.0.1.1:8096/jf", "http://192.168.1.10:8096/jf"),
+        ("https://[::1]:8920", "https://192.168.1.10:8920/"),
+        ("http://nas.local:8096", "http://nas.local:8096/"),
+        ("http://192.168.1.20:8096", "http://192.168.1.20:8096/"),
+    ] {
+        assert_eq!(suggest(url, lan), expected, "{url}");
+    }
+    assert_eq!(
+        suggest("http://localhost:8096", None),
+        "http://localhost:8096/"
+    );
+}
+
+#[test]
 fn the_websocket_address_follows_the_choice() {
     let websocket = |changes| {
         draft(changes)
