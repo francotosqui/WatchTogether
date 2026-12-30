@@ -237,6 +237,12 @@
     return nullable(countdownUntil, timestamp) ? null : 'countdown_until is invalid';
   };
 
+  const validateQueueStop = (message) => {
+    if (!payloadObject(message)) return 'payload must be an object';
+    if (!onlyKeys(message.payload, ['stop'])) return 'queue_stop has unknown fields';
+    return typeof message.payload.stop === 'boolean' ? null : 'stop is invalid';
+  };
+
   const jellyfinId = value => typeof value === 'string' && /^[0-9a-f]{32}$/i.test(value);
   const validateQueueDetails = (message) => {
     if (!payloadObject(message)) return 'payload must be an object';
@@ -362,6 +368,7 @@
     chat_typing: validateChatTyping,
     queue_state: validateQueueState,
     queue_details: validateQueueDetails,
+    queue_stop: validateQueueStop,
     start_state: validateStartState,
     chat_history: validateChatHistory,
     error: validateError
@@ -386,6 +393,7 @@
     'chat_typing',
     'queue_state',
     'queue_details',
+    'queue_stop',
     'start_state',
     'chat_history'
   ]);

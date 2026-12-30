@@ -10,6 +10,9 @@
   const SECTION_ID = 'owp-queue-section';
   const BUTTON_ID = 'owp-btn-queue';
   const STRIP_ID = 'owp-queue-next';
+  const END_STRIP_ID = 'owp-queue-end';
+  const STOP_ID = 'owp-queue-stop';
+  const END_WINDOW_S = 5; // Paused this close to the end, with "finish after this one", the room is done
 
   const queue = () => OWP.queue || {};
   const hasQueue = () => state.inRoom && state.serverFeatures.includes('media_queue')
@@ -152,6 +155,35 @@
     input.focus?.();
   };
 
+  // "Finish after this one": a switch for the host and the Administrator,
+  // whose state changes when the server answers; the others are only told
+  // while it is on.
+  const createStopRow = () => {
+    const controls = state.isHost || state.isAdministrator;
+    const offered = state.serverFeatures.includes('queue_stop') && state.queueItems.length > 0;
+    if (!offered || (!controls && !state.queueStop)) return null;
+    const section = createElement('div', 'owp-perm');
+    const row = createElement('div', 'owp-perm-row');
+    const text = createElement('div', 'owp-perm-text');
+    const label = t('queueStop');
+    text.append(createElement('span', 'owp-perm-label', label), createElement('span', 'owp-perm-hint', t('queueStopHint')));
+    row.appendChild(text);
+    if (controls) {
+      const button = createElement('button', 'owp-perm-switch');
+      button.id = STOP_ID;
+      button.type = 'button';
+      button.setAttribute('role', 'switch');
+      button.setAttribute('aria-checked', String(state.queueStop));
+      button.setAttribute('aria-label', label);
+      button.onclick = () => queue().setStop?.(!state.queueStop);
+      row.appendChild(button);
+    } else {
+      row.appendChild(createElement('span', 'owp-perm-value on', t('permYes')));
+    }
+    section.appendChild(row);
+    return section;
+  };
+
   // Watched items, the room's item and the upcoming ones. The host can play,
   // move and remove the upcoming ones; the server keeps the watched ones and
   // the room's item where they are.
@@ -185,7 +217,8 @@
     const list = createElement('ol', 'owp-queue-list');
     items.forEach((item, index) => {
       const watched = index < current;
-      const row = createElement('li', `owp-queue-item${watched ? ' done' : ''}${index === current ? ' current' : ''}`);
+      const later = state.queueStop && current >= 0 && index > current;
+      const row = createElement('li', `owp-queue-item${watched ? ' done' : ''}${index === current ? ' current' : ''}${later ? ' later' : ''}`);
       const mark = createElement('span', 'owp-queue-mark');
       if (watched) mark.appendChild(createIcon('check'));
       else if (index === current) mark.appendChild(createIcon('play'));
@@ -197,7 +230,7 @@
       const unavailable = warning(item.id);
       if (unavailable) text.appendChild(unavailable);
       row.append(mark, text);
-      if (index === current) row.appendChild(createElement('span', 'owp-queue-now', t('queueWatching')));
+      if (index === current) row.appendChild(createElement('span', 'owp-queue-now', t(state.queueStop ? 'queueLast' : 'queueWatching')));
       if (index > current && ((state.isHost || state.isAdministrator) || state.roomPermissions.change_media || state.roomPermissions.edit_queue)) {
         const actions = createElement('span', 'owp-queue-actions');
         if ((state.isHost || state.isAdministrator) || state.roomPermissions.change_media) {
@@ -252,7 +285,8 @@
       : state.serverFeatures.includes('queue_suggestions') ? 'queueGuestNote'
         : !state.roomPermissions.change_media && !state.roomPermissions.edit_queue ? 'queueReadOnly' : '';
     const notes = noteKey ? [createElement('div', 'owp-queue-note', t(noteKey))] : [];
-    section.replaceChildren(head, list, suggestions, ...notes);
+    const stop = createStopRow();
+    section.replaceChildren(head, list, suggestions, ...(stop ? [stop] : []), ...notes);
   };
 
   // The bar's queue button and its drop-down section, while the room has a
@@ -305,11 +339,14 @@
     // and the button that has the focus, as they are.
     const key = JSON.stringify([
       state.queueItems, state.queueSuggestions, state.queueUnavailable, state.roomMediaId,
-      (state.isHost || state.isAdministrator), state.roomPermissions, searchOpen, searchTerm, searchResults, searchPending, searchDone
+      (state.isHost || state.isAdministrator), state.roomPermissions, searchOpen, searchTerm, searchResults, searchPending, searchDone,
+      state.queueStop
     ]);
     if (section.dataset.key !== key) {
       section.dataset.key = key;
+      const stopFocused = document.activeElement?.id === STOP_ID;
       fillSection(section);
+      if (stopFocused) document.getElementById(STOP_ID)?.focus?.();
     }
   };
 
@@ -342,10 +379,22 @@
     return strip;
   };
 
+  // Under the bar while the panel is open, on its own over the video while it
+  // is closed. Says whether the strip moved.
+  const mountStrip = (strip) => {
+    const panel = document.getElementById(PANEL_ID);
+    const bar = panel && !panel.classList.contains('hide') ? panel.querySelector('.owp-room-bar') : null;
+    strip.classList.toggle('owp-queue-float', !bar);
+    if (bar && strip.previousSibling !== bar) bar.parentNode.insertBefore(strip, bar.nextSibling);
+    else if (!bar && strip.parentNode !== document.body) document.body.appendChild(strip);
+    else return false;
+    return true;
+  };
+
   const placeStrip = () => {
     const next = queue().nextItem?.();
     const remaining = state.queueCountdownUntil - OWP.utils.getServerNow();
-    if (!hasQueue() || !state.queueCountdownUntil || !next || remaining <= 0) {
+    if (!hasQueue() || state.queueStop || !state.queueCountdownUntil || !next || remaining <= 0) {
       removeStrip();
       return;
     }
@@ -359,11 +408,7 @@
     }
     strip.querySelector('.owp-queue-next-time').textContent = t('queueSeconds', { seconds: Math.ceil(remaining / 1000) });
     strip.querySelector('.owp-queue-next-bar').style.width = `${Math.min(100, (remaining / QUEUE_COUNTDOWN_MS) * 100)}%`;
-    const panel = document.getElementById(PANEL_ID);
-    const bar = panel && !panel.classList.contains('hide') ? panel.querySelector('.owp-room-bar') : null;
-    strip.classList.toggle('owp-queue-float', !bar);
-    if (bar && strip.previousSibling !== bar) bar.parentNode.insertBefore(strip, bar.nextSibling);
-    else if (!bar && strip.parentNode !== document.body) document.body.appendChild(strip);
+    mountStrip(strip);
     if (tickTimer) OWP.timers.clear(tickTimer);
     tickTimer = OWP.timers.setTimeout(updateStrip, remaining % 1000 || 1000, 'room');
   };
@@ -374,10 +419,61 @@
     if (ui.applyPlayerControls) ui.applyPlayerControls();
   };
 
+  // "That's it for today": with "finish after this one", once this member's
+  // video of the room's item is paused at its end.
+  const roomEnded = () => {
+    if (!hasQueue() || !state.queueStop) return false;
+    const video = OWP.utils.getVideo?.();
+    return Boolean(video && video.paused && Number.isFinite(video.duration)
+      && video.currentTime >= video.duration - END_WINDOW_S
+      && OWP.utils.getPlayingItemId?.() === state.roomMediaId);
+  };
+
+  const createEndStrip = (next, canAdvance) => {
+    const strip = createElement('div', 'owp-queue-next owp-queue-end');
+    strip.id = END_STRIP_ID;
+    strip.setAttribute('role', 'status');
+    const text = createElement('span', 'owp-queue-next-text');
+    text.appendChild(createElement('b', '', t('queueEnd')));
+    if (next && !canAdvance) text.appendChild(createElement('span', 'owp-queue-sub', t('queueEndGuest')));
+    strip.append(createIcon('check'), text);
+    if (canAdvance) {
+      const actions = createElement('div', 'owp-queue-next-actions');
+      actions.appendChild(pillButton('primary', t('queueOneMore'), () => queue().advance(next.id), 'next'));
+      strip.appendChild(actions);
+    }
+    return strip;
+  };
+
+  // Also from the video's events and the sync tick, so the DOM is only touched
+  // when the strip comes, goes, changes or moves.
+  const updateQueueEnd = () => {
+    let strip = document.getElementById(END_STRIP_ID);
+    if (!roomEnded()) {
+      if (strip) {
+        strip.remove();
+        ui.applyPlayerControls?.();
+      }
+      return;
+    }
+    const next = queue().nextItem?.() || null;
+    const canAdvance = Boolean(next) && (state.isHost || state.isAdministrator || Boolean(state.roomPermissions.change_media));
+    const key = `${next?.id || ''}|${canAdvance}`;
+    let changed = false;
+    if (!strip || strip.dataset.key !== key) {
+      strip?.remove();
+      strip = createEndStrip(next, canAdvance);
+      strip.dataset.key = key;
+      changed = true;
+    }
+    if (mountStrip(strip) || changed) ui.applyPlayerControls?.();
+  };
+
   const updateQueue = () => {
     updateQueueSection();
     updateStrip();
+    updateQueueEnd();
   };
 
-  Object.assign(ui, { updateQueue });
+  Object.assign(ui, { updateQueue, updateQueueEnd });
 })();

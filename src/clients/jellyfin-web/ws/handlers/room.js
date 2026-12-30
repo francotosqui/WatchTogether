@@ -148,6 +148,13 @@
     if (ui.updateQueue) ui.updateQueue();
   };
 
+  h.handleQueueStop = (msg) => {
+    if (!state.inRoom || msg.room !== state.roomId) return;
+    state.queueStop = msg.payload.stop;
+    if (ui.updateQueue) ui.updateQueue();
+    if (OWP.queue?.onQueueStop) OWP.queue.onQueueStop();
+  };
+
   h.handleStartState = (msg) => {
     if (!state.inRoom || msg.room !== state.roomId) return;
     if (OWP.start?.onStartState) OWP.start.onStartState(msg.payload);

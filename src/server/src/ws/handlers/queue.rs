@@ -7,6 +7,10 @@
 //! host's tab timers, which browsers slow down in the background. A pause the
 //! server accepts ends it (see `handle_playback`); the host's client also
 //! cancels it when its video pauses or seeks back out of the credits.
+//!
+//! `set_queue_stop` keeps the room on the current item: no countdown starts
+//! until the room moves on. Members that negotiated `queue_stop` get the mark
+//! in `queue_stop`, apart from `queue_state`, whose fields older clients check.
 
 use super::super::constants::QUEUE_COUNTDOWN_MS;
 use super::super::dispatch::{is_authenticated, send_error, ErrorCode};
@@ -66,6 +70,12 @@ struct CountdownPayload {
     start: bool,
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct StopPayload {
+    stop: bool,
+}
+
 #[derive(Debug, PartialEq)]
 enum QueueCommand {
     Add(Vec<QueueItem>),
@@ -73,6 +83,7 @@ enum QueueCommand {
     Move(String, usize),
     Advance(String),
     Countdown(bool),
+    Stop(bool),
 }
 
 #[derive(Debug, PartialEq)]
@@ -84,6 +95,10 @@ enum Outcome {
     Advanced(u64),
     /// A countdown with this generation started.
     CountdownStarted(u64),
+    /// The stop mark changed, which may have ended a running countdown.
+    StopChanged {
+        countdown_ended: bool,
+    },
 }
 
 /// What to start once the state lock is released.
@@ -146,6 +161,10 @@ impl QueueCommand {
                 let CountdownPayload { start } = serde_json::from_value(payload).ok()?;
                 Self::Countdown(start)
             }
+            ClientMessageType::SetQueueStop => {
+                let StopPayload { stop } = serde_json::from_value(payload).ok()?;
+                Self::Stop(stop)
+            }
             _ => return None,
         };
         Some(command)
@@ -155,7 +174,7 @@ impl QueueCommand {
         match self {
             Self::Advance(_) => permissions.change_media,
             Self::Remove(_) | Self::Move(_, _) => permissions.edit_queue,
-            Self::Add(_) | Self::Countdown(_) => false,
+            Self::Add(_) | Self::Countdown(_) | Self::Stop(_) => false,
         }
     }
 }
@@ -214,6 +233,7 @@ fn advance(
         shows_start: shows_start(clients, &room.host_id),
     });
     room.queue.countdown = None;
+    room.queue.stop_after_current = false;
     room.queue.advance_generation = Some(generation);
     generation
 }
@@ -238,7 +258,10 @@ fn apply(
             return Outcome::Advanced(advance(room, clients, id, current_ts, now));
         }
         QueueCommand::Countdown(true) => {
-            if room.queue.countdown.is_some() || room.queue.next(media_id).is_none() {
+            if room.queue.stop_after_current
+                || room.queue.countdown.is_some()
+                || room.queue.next(media_id).is_none()
+            {
                 return Outcome::Unchanged;
             }
             let generation = NEXT_COUNTDOWN.fetch_add(1, Ordering::Relaxed);
@@ -249,6 +272,14 @@ fn apply(
             return Outcome::CountdownStarted(generation);
         }
         QueueCommand::Countdown(false) => room.queue.countdown.take().is_some(),
+        QueueCommand::Stop(stop) => {
+            if room.queue.stop_after_current == stop {
+                return Outcome::Unchanged;
+            }
+            room.queue.stop_after_current = stop;
+            let countdown_ended = stop && room.queue.countdown.take().is_some();
+            return Outcome::StopChanged { countdown_ended };
+        }
     };
     // A countdown runs toward the next item, so it ends with it.
     if room.queue.next(room.media_id.as_deref()).is_none() {
@@ -284,6 +315,30 @@ pub(super) fn send_queue_state(room: &Room, clients: &HashMap<String, Client>, o
         send_to_senders(&senders, &message, "queue state");
     }
     super::queue_suggestions::send_queue_details(room, clients, only);
+}
+
+/// Sends `queue_stop` to the members that negotiated it, or only to `only`
+/// when given.
+pub(super) fn send_queue_stop(room: &Room, clients: &HashMap<String, Client>, only: Option<&str>) {
+    let senders: Vec<_> = room
+        .clients
+        .iter()
+        .filter(|id| only.is_none_or(|only| only == id.as_str()))
+        .filter_map(|id| clients.get(id))
+        .filter(|client| client.supports_queue_stop)
+        .map(|client| client.sender.clone())
+        .collect();
+    if !senders.is_empty() {
+        let message = WsMessage {
+            msg_type: ServerMessageType::QueueStop,
+            room: Some(room.room_id.clone()),
+            client: None,
+            payload: Some(serde_json::json!({ "stop": room.queue.stop_after_current })),
+            ts: now_ms(),
+            server_ts: Some(now_ms()),
+        };
+        send_to_senders(&senders, &message, "queue stop");
+    }
 }
 
 /// Tells every member the room moved: `room_state` to all of them, then
@@ -376,10 +431,10 @@ pub(super) fn schedule_countdown(
     })
 }
 
-/// `queue_add`, `queue_remove`, `queue_move`, `queue_advance` and
-/// `queue_countdown`. A command that changes nothing (a queued item, an
-/// unknown id, the current item, a countdown already running) is ignored
-/// without an error.
+/// `queue_add`, `queue_remove`, `queue_move`, `queue_advance`,
+/// `queue_countdown` and `set_queue_stop`. A command that changes nothing (a
+/// queued item, an unknown id, the current item, a countdown already running,
+/// the stop mark already as asked) is ignored without an error.
 pub(in crate::ws) async fn handle_queue(
     client_id: &str,
     parsed: &IncomingMessage,
@@ -431,6 +486,7 @@ pub(in crate::ws) async fn handle_queue(
                 ))
             }
             Some(room) => {
+                let was_stopping = room.queue.stop_after_current;
                 let outcome = apply(room, clients, command, now_ms(), Instant::now(), max_items);
                 if outcome != Outcome::Unchanged {
                     room.touch();
@@ -443,6 +499,9 @@ pub(in crate::ws) async fn handle_queue(
                     }
                     Outcome::Advanced(generation) => {
                         announce_advance(room, clients);
+                        if was_stopping {
+                            send_queue_stop(room, clients, None);
+                        }
                         Ok(Some(FollowUp::PendingPlay(
                             room.room_id.clone(),
                             generation,
@@ -452,6 +511,13 @@ pub(in crate::ws) async fn handle_queue(
                     Outcome::CountdownStarted(generation) => {
                         send_queue_state(room, clients, None);
                         Ok(Some(FollowUp::Countdown(room.room_id.clone(), generation)))
+                    }
+                    Outcome::StopChanged { countdown_ended } => {
+                        if countdown_ended {
+                            send_queue_state(room, clients, None);
+                        }
+                        send_queue_stop(room, clients, None);
+                        Ok(None)
                     }
                 }
             }
@@ -1246,6 +1312,233 @@ mod tests {
             messages[1].payload.as_ref().unwrap()["countdown_until"],
             serde_json::Value::Null
         );
+    }
+
+    fn set_stop(stop: bool) -> IncomingMessage {
+        message(
+            ClientMessageType::SetQueueStop,
+            serde_json::json!({ "stop": stop }),
+        )
+    }
+
+    /// The room plays `A`, with `B` queued, and only the host and the guest
+    /// negotiated `queue_stop`.
+    async fn stop_room() -> (
+        SharedState,
+        Vec<Receiver<crate::messaging::OutboundMessage>>,
+        AppTasks,
+    ) {
+        let (state, mut receivers) = room_with_members().await;
+        let tasks = AppTasks::new();
+        for id in ["host", "guest"] {
+            state
+                .write()
+                .await
+                .clients
+                .get_mut(id)
+                .unwrap()
+                .supports_queue_stop = true;
+        }
+        handle_queue("host", &add(&[A, B]), &state, &tasks).await;
+        receivers.iter_mut().for_each(|rx| {
+            drain(rx);
+        });
+        (state, receivers, tasks)
+    }
+
+    async fn stops(state: &SharedState) -> bool {
+        state.read().await.rooms["room"].queue.stop_after_current
+    }
+
+    fn stop_of(message: &WsMessage) -> bool {
+        assert_eq!(message.msg_type, ServerMessageType::QueueStop);
+        assert_eq!(message.room.as_deref(), Some("room"));
+        message.payload.as_ref().unwrap()["stop"].as_bool().unwrap()
+    }
+
+    #[test]
+    fn parse_reads_the_stop_command() {
+        assert_eq!(
+            QueueCommand::parse(&set_stop(true), 20),
+            Some(QueueCommand::Stop(true))
+        );
+        for payload in [
+            serde_json::json!({}),
+            serde_json::json!({ "stop": "yes" }),
+            serde_json::json!({ "stop": true, "extra": 1 }),
+        ] {
+            assert_eq!(
+                QueueCommand::parse(
+                    &message(ClientMessageType::SetQueueStop, payload.clone()),
+                    20
+                ),
+                None,
+                "{payload}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn the_stop_mark_reaches_the_members_that_negotiated_it_once_per_change() {
+        let (state, mut receivers, tasks) = stop_room().await;
+
+        for stop in [true, false] {
+            handle_queue("host", &set_stop(stop), &state, &tasks).await;
+            assert_eq!(stops(&state).await, stop);
+            for rx in &mut receivers[..2] {
+                let messages = drain(rx);
+                assert_eq!(messages.len(), 1);
+                assert_eq!(stop_of(&messages[0]), stop);
+            }
+            assert!(drain(&mut receivers[2]).is_empty());
+
+            handle_queue("host", &set_stop(stop), &state, &tasks).await;
+            assert!(receivers.iter_mut().all(|rx| drain(rx).is_empty()));
+        }
+    }
+
+    #[tokio::test]
+    async fn only_the_host_or_the_administrator_sets_the_stop_mark() {
+        let (state, mut receivers, tasks) = stop_room().await;
+        state
+            .write()
+            .await
+            .rooms
+            .get_mut("room")
+            .unwrap()
+            .permissions = crate::types::RoomPermissions {
+            seek: true,
+            change_media: true,
+            edit_queue: true,
+        };
+        handle_queue("guest", &set_stop(true), &state, &tasks).await;
+        assert_eq!(
+            drain(&mut receivers[1])[0].payload.as_ref().unwrap()["code"],
+            "HOST_PERMISSION_REQUIRED"
+        );
+        assert!(!stops(&state).await);
+
+        {
+            let mut locked = state.write().await;
+            locked
+                .clients
+                .get_mut("guest")
+                .unwrap()
+                .supports_room_administrator = true;
+            let user = locked.clients["guest"].user_id.clone();
+            locked.rooms.get_mut("room").unwrap().administrator_user_id = Some(user);
+        }
+        handle_queue("guest", &set_stop(true), &state, &tasks).await;
+        assert!(stops(&state).await);
+
+        let (outsider, mut outsider_rx) =
+            test_helpers::create_client_with_rx("outsider", "Outsider", true);
+        state
+            .write()
+            .await
+            .clients
+            .insert("outsider".to_string(), outsider);
+        handle_queue("outsider", &set_stop(false), &state, &tasks).await;
+        assert_eq!(
+            drain(&mut outsider_rx)[0].payload.as_ref().unwrap()["code"],
+            "NOT_IN_ROOM"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_host_change_keeps_the_stop_mark() {
+        let (state, mut receivers, tasks) = stop_room().await;
+        handle_queue("host", &set_stop(true), &state, &tasks).await;
+        state.write().await.rooms.get_mut("room").unwrap().host_id = "guest".to_string();
+        receivers.iter_mut().for_each(|rx| {
+            drain(rx);
+        });
+
+        assert!(stops(&state).await);
+        handle_queue("guest", &set_stop(false), &state, &tasks).await;
+        assert!(!stops(&state).await);
+    }
+
+    #[tokio::test]
+    async fn the_stop_mark_blocks_the_countdown_and_unsetting_it_starts_none() {
+        let (state, mut receivers, tasks) = stop_room().await;
+        handle_queue("host", &set_stop(true), &state, &tasks).await;
+        receivers.iter_mut().for_each(|rx| {
+            drain(rx);
+        });
+
+        handle_queue("host", &countdown(true), &state, &tasks).await;
+        assert_eq!(countdown_until(&state).await, None);
+        assert!(receivers.iter_mut().all(|rx| drain(rx).is_empty()));
+
+        handle_queue("host", &set_stop(false), &state, &tasks).await;
+        assert_eq!(countdown_until(&state).await, None);
+        handle_queue("host", &countdown(true), &state, &tasks).await;
+        assert!(countdown_until(&state).await.is_some());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn setting_the_stop_mark_ends_a_running_countdown() {
+        let (state, mut receivers, tasks) = stop_room().await;
+        handle_queue("host", &countdown(true), &state, &tasks).await;
+        receivers.iter_mut().for_each(|rx| {
+            drain(rx);
+        });
+
+        handle_queue("host", &set_stop(true), &state, &tasks).await;
+        assert_eq!(countdown_until(&state).await, None);
+        let messages = drain(&mut receivers[1]);
+        assert_eq!(
+            types(&messages),
+            [ServerMessageType::QueueState, ServerMessageType::QueueStop]
+        );
+        assert_eq!(
+            messages[0].payload.as_ref().unwrap()["countdown_until"],
+            serde_json::Value::Null
+        );
+        assert_eq!(
+            types(&drain(&mut receivers[2])),
+            Vec::<ServerMessageType>::new()
+        );
+
+        sleep(Duration::from_millis(QUEUE_COUNTDOWN_MS + 1)).await;
+        run_due_timers(&state, B).await;
+        assert_eq!(
+            state.read().await.rooms["room"].media_id.as_deref(),
+            Some(A)
+        );
+    }
+
+    #[tokio::test]
+    async fn advancing_by_hand_clears_the_stop_mark() {
+        let (state, mut receivers, tasks) = stop_room().await;
+        handle_queue("host", &set_stop(true), &state, &tasks).await;
+        receivers.iter_mut().for_each(|rx| {
+            drain(rx);
+        });
+
+        let advance = message(
+            ClientMessageType::QueueAdvance,
+            serde_json::json!({ "id": B }),
+        );
+        handle_queue("host", &advance, &state, &tasks).await;
+        assert_eq!(
+            state.read().await.rooms["room"].media_id.as_deref(),
+            Some(B)
+        );
+        assert!(!stops(&state).await);
+        let messages = drain(&mut receivers[1]);
+        assert_eq!(
+            types(&messages),
+            [
+                ServerMessageType::RoomState,
+                ServerMessageType::QueueState,
+                ServerMessageType::QueueStop,
+                ServerMessageType::RoomList,
+            ]
+        );
+        assert!(!stop_of(&messages[2]));
+        assert!(!types(&drain(&mut receivers[2])).contains(&ServerMessageType::QueueStop));
     }
 
     fn player_event(action: &str) -> IncomingMessage {

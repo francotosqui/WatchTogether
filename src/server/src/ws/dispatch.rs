@@ -374,7 +374,8 @@ pub(super) async fn client_msg(
         | ClientMessageType::QueueRemove
         | ClientMessageType::QueueMove
         | ClientMessageType::QueueAdvance
-        | ClientMessageType::QueueCountdown => handle_queue(client_id, &parsed, state, tasks).await,
+        | ClientMessageType::QueueCountdown
+        | ClientMessageType::SetQueueStop => handle_queue(client_id, &parsed, state, tasks).await,
         ClientMessageType::SetRoomPermissions => {
             handle_set_room_permissions(client_id, &parsed, state).await
         }

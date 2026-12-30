@@ -114,7 +114,7 @@
     },
     HOME_SECTION_ID: 'owp-home-section',
     PROTOCOL_VERSION: 1,          // WebSocket protocol version declared in the auth message
-    CLIENT_FEATURES: ['host_transfer', 'participant_status', 'participant_tracks', 'shared_playback_control', 'room_moderation', 'media_queue', 'queue_suggestions', 'start_when_ready', 'room_permissions', 'chat_history', 'room_access', 'room_administrator', 'persistent_rooms', 'chat_typing', 'user_avatars', 'app_heartbeat'],
+    CLIENT_FEATURES: ['host_transfer', 'participant_status', 'participant_tracks', 'shared_playback_control', 'room_moderation', 'media_queue', 'queue_suggestions', 'queue_stop', 'start_when_ready', 'room_permissions', 'chat_history', 'room_access', 'room_administrator', 'persistent_rooms', 'chat_typing', 'user_avatars', 'app_heartbeat'],
     protocol,
     host,
     DEFAULT_WS_URL: `${protocol}//${host}:3000/ws`,
@@ -122,6 +122,11 @@
     PAUSED_SEEK_THRESHOLD: 0.04,  // A pause aligns everyone to its exact position: a still video hides the jump
     SEEK_THRESHOLD: 1.0,          // Minimum position change for broadcasting a seek or correcting received playback
     QUEUE_COUNTDOWN_MS: 10000,    // How long the server shows "up next" before the room moves to the next queue item
+    // With the room set to stop after its item, the host pauses this long before the end:
+    // Jellyfin closes the player when a video ends, which takes everyone out of
+    // the room. 2 s because a hidden tab gets one time event a second and the
+    // others pause a moment later.
+    QUEUE_STOP_MARGIN_S: 2,
     OWN_COMMAND_HOLD_MS: 1500,    // A guest's own play or pause holds against room updates already on their way
     STATE_UPDATE_MS: 1000,        // Playback status cadence; the sender also throttles updates to this interval
     SYNC_LEAD_MS: 300,            // Compensates processing + initial HLS buffer
@@ -193,6 +198,7 @@
     queueReceived: false,   // Whether queue_state came since entering the room or reconnecting
     queueSuggestions: [],   // Suggestions visible to this member, from queue_details
     queueUnavailable: [],   // Per-item availability visible to this member, from queue_details
+    queueStop: false,       // From queue_stop: the room stays on its item when it ends
   });
 
   // A play the room holds until its members are ready, from start_state when

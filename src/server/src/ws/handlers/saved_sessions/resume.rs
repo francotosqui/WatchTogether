@@ -136,6 +136,7 @@ pub(super) async fn handle_resume(
                 Some(client_id),
             );
             super::super::queue::send_queue_state(room, clients, Some(client_id));
+            super::super::queue::send_queue_stop(room, clients, Some(client_id));
             Ok(())
         };
         finish(&mut locked)
@@ -168,6 +169,13 @@ mod tests {
         snapshot.permissions.seek = true;
         let id = snapshot.id.clone();
         store.put(snapshot, 100).await.unwrap();
+        state
+            .write()
+            .await
+            .clients
+            .get_mut("owner")
+            .unwrap()
+            .supports_queue_stop = true;
         let tasks = crate::tasks::AppTasks::new();
         handle_saved_sessions(
             "owner",
@@ -195,11 +203,18 @@ mod tests {
                     && room.statuses.is_empty()
                     && room.pending_play.is_none()
                     && room.queue.countdown.is_none()
+                    && !room.queue.stop_after_current
             );
         }
         assert!(store.get("owner", &id, 101).await.is_ok());
-        assert!(std::iter::from_fn(|| test_helpers::recv_msg(&mut rx))
+        let messages: Vec<_> = std::iter::from_fn(|| test_helpers::recv_msg(&mut rx)).collect();
+        assert!(messages
+            .iter()
             .any(|m| m.msg_type == ServerMessageType::RoomState));
+        assert!(messages.iter().any(|m| {
+            m.msg_type == ServerMessageType::QueueStop
+                && m.payload.as_ref().unwrap()["stop"] == false
+        }));
         tasks.cancel();
         tasks.wait().await;
         store.shutdown().await.unwrap();

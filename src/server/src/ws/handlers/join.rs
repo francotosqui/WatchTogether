@@ -460,6 +460,7 @@ pub(super) async fn join_room(
                 crate::room::send_room_administrator(room, &state.clients, Some(client_id));
             }
             super::queue::send_queue_state(room, &state.clients, Some(client_id));
+            super::queue::send_queue_stop(room, &state.clients, Some(client_id));
             if joined {
                 super::chat::send_chat_history(room, &state.clients, client_id);
             }
@@ -1249,6 +1250,34 @@ mod tests {
                 .position(|msg| msg.msg_type == ServerMessageType::QueueDetails)
                 .unwrap();
             assert!(queue.is_none_or(|queue| queue < details));
+        }
+    }
+
+    #[tokio::test]
+    async fn a_late_joiner_gets_the_stop_mark_after_the_queue() {
+        for (supports_stop, stop) in [(true, true), (true, false), (false, true)] {
+            let (state, jwt_config, mut guest_rx) = state_with_joinable_room().await;
+            {
+                let mut locked = state.write().await;
+                let guest = locked.clients.get_mut("guest").unwrap();
+                guest.supports_media_queue = true;
+                guest.supports_queue_stop = supports_stop;
+                let room = locked.rooms.get_mut("room").unwrap();
+                room.queue.stop_after_current = stop;
+            }
+
+            handle_join_room("guest", &join_message("room"), &state, &jwt_config).await;
+
+            let messages: Vec<_> =
+                std::iter::from_fn(|| test_helpers::recv_msg(&mut guest_rx)).collect();
+            let position = |kind| messages.iter().position(|msg| msg.msg_type == kind);
+            let queue = position(ServerMessageType::QueueState).expect("queue state");
+            let mark = position(ServerMessageType::QueueStop);
+            assert_eq!(mark.is_some(), supports_stop);
+            if let Some(mark) = mark {
+                assert!(queue < mark);
+                assert_eq!(messages[mark].payload.as_ref().unwrap()["stop"], stop);
+            }
         }
     }
 

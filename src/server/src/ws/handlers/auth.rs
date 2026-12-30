@@ -19,6 +19,7 @@ const ROOM_PERMISSIONS_FEATURE: &str = "room_permissions";
 const MEDIA_QUEUE_FEATURE: &str = "media_queue";
 const ROOM_ACCESS_FEATURE: &str = "room_access";
 const QUEUE_SUGGESTIONS_FEATURE: &str = "queue_suggestions";
+const QUEUE_STOP_FEATURE: &str = "queue_stop";
 const START_WHEN_READY_FEATURE: &str = "start_when_ready";
 const CHAT_HISTORY_FEATURE: &str = "chat_history";
 const CHAT_TYPING_FEATURE: &str = "chat_typing";
@@ -90,6 +91,9 @@ fn declared_features(payload: Option<&serde_json::Value>) -> Option<Vec<String>>
     }
     if declared.contains(&QUEUE_SUGGESTIONS_FEATURE) {
         supported.push(QUEUE_SUGGESTIONS_FEATURE.to_string());
+    }
+    if declared.contains(&QUEUE_STOP_FEATURE) {
+        supported.push(QUEUE_STOP_FEATURE.to_string());
     }
     if declared.contains(&START_WHEN_READY_FEATURE) {
         supported.push(START_WHEN_READY_FEATURE.to_string());
@@ -225,6 +229,8 @@ async fn handle_jwt_auth(
                     client.supports_queue_suggestions = features.is_some_and(|features| {
                         features.iter().any(|f| f == QUEUE_SUGGESTIONS_FEATURE)
                     });
+                    client.supports_queue_stop = features
+                        .is_some_and(|features| features.iter().any(|f| f == QUEUE_STOP_FEATURE));
                     client.supports_start_when_ready = features.is_some_and(|features| {
                         features.iter().any(|f| f == START_WHEN_READY_FEATURE)
                     });
@@ -345,6 +351,8 @@ async fn handle_identity(
                 features.is_some_and(|features| features.iter().any(|f| f == MEDIA_QUEUE_FEATURE));
             client.supports_queue_suggestions = features
                 .is_some_and(|features| features.iter().any(|f| f == QUEUE_SUGGESTIONS_FEATURE));
+            client.supports_queue_stop =
+                features.is_some_and(|features| features.iter().any(|f| f == QUEUE_STOP_FEATURE));
             client.supports_start_when_ready = features
                 .is_some_and(|features| features.iter().any(|f| f == START_WHEN_READY_FEATURE));
             client.supports_chat_history =
@@ -1251,7 +1259,7 @@ mod tests {
             "client",
             &auth_message(serde_json::json!({
                 "token": token,
-                "features": ["host_transfer", "shared_playback_control", "room_moderation", "room_permissions", "media_queue", "queue_suggestions", "start_when_ready", "chat_history", "chat_typing", "user_avatars", "app_heartbeat", "future"]
+                "features": ["host_transfer", "shared_playback_control", "room_moderation", "room_permissions", "media_queue", "queue_suggestions", "queue_stop", "start_when_ready", "chat_history", "chat_typing", "user_avatars", "app_heartbeat", "future"]
             })),
             &state,
             &jwt_config,
@@ -1264,6 +1272,7 @@ mod tests {
         assert!(state.read().await.clients["client"].supports_room_permissions);
         assert!(state.read().await.clients["client"].supports_media_queue);
         assert!(state.read().await.clients["client"].supports_queue_suggestions);
+        assert!(state.read().await.clients["client"].supports_queue_stop);
         assert!(state.read().await.clients["client"].supports_start_when_ready);
         assert!(state.read().await.clients["client"].supports_chat_history);
         assert!(state.read().await.clients["client"].supports_chat_typing);
@@ -1278,6 +1287,7 @@ mod tests {
                 "room_permissions",
                 "media_queue",
                 "queue_suggestions",
+                "queue_stop",
                 "start_when_ready",
                 "chat_history",
                 "chat_typing",
@@ -1537,6 +1547,33 @@ mod tests {
             .await;
             assert_eq!(
                 state.read().await.clients["client"].supports_media_queue,
+                expected
+            );
+            assert_eq!(
+                test_helpers::recv_msg(&mut rx).unwrap().payload.unwrap()["features"],
+                declared
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn queue_stop_capability_is_negotiated_and_cleared_on_identity() {
+        let state = test_helpers::create_state();
+        let (client, mut rx) = test_helpers::create_client_with_rx("user", "Guest", true);
+        state.write().await.clients.insert("client".into(), client);
+        for (declared, expected) in [
+            (serde_json::json!(["queue_stop"]), true),
+            (serde_json::json!([]), false),
+        ] {
+            handle_auth(
+                "client",
+                &auth_message(serde_json::json!({ "user_name": "Guest", "features": declared })),
+                &state,
+                &insecure_jwt_config(),
+            )
+            .await;
+            assert_eq!(
+                state.read().await.clients["client"].supports_queue_stop,
                 expected
             );
             assert_eq!(

@@ -103,6 +103,7 @@ Represents a connected WebSocket client.
 | `supports_host_transfer` | `bool` | Negotiated host-transfer capability |
 | `supports_shared_playback_control` | `bool` | Negotiated shared-control capability |
 | `supports_media_queue` | `bool` | Negotiated room-queue capability: the client gets `queue_state` |
+| `supports_queue_stop` | `bool` | Negotiated `queue_stop`: the client gets the room's stop mark |
 | `supports_app_heartbeat` | `bool` | Negotiated `app_heartbeat`: only application messages refresh `last_seen` |
 | `message_count` | `u32` | Messages sent in current rate-limit window |
 | `last_reset` | `Instant` | Monotonic time of last rate-limit window reset |
@@ -131,7 +132,7 @@ Represents a watch party room.
 | `statuses` | `HashMap<String, &'static str>` | No | Last participant status by client ID |
 | `status_broadcast` | `StatusBroadcast` | No | Participant-status broadcast scheduling |
 | `guest_command_until` | `Option<Instant>` | No | Deadline protecting a guest command from stale host state |
-| `queue` | `MediaQueue` | No | Queued items, the up-next countdown and the generation of the pending play the last advance armed; the current item is `media_id` |
+| `queue` | `MediaQueue` | No | Queued items, the up-next countdown, the stop mark (`stop_after_current`) and the generation of the pending play the last advance armed; the current item is `media_id` |
 
 ### Struct `PlaybackState`
 
@@ -275,8 +276,8 @@ The server timestamp is carried in the pong envelope.
 The answer to the server's `heartbeat` message. Receiving it refreshes
 `last_seen`; it has no other effect and no response.
 
-#### `queue_add`, `queue_remove`, `queue_move`, `queue_advance`, `queue_countdown`
-Host only. Change the server-authoritative room queue and send `queue_state`
+#### `queue_add`, `queue_remove`, `queue_move`, `queue_advance`, `queue_countdown`, `set_queue_stop`
+Host or room Administrator; room permissions open some of them to guests. Change the server-authoritative room queue and send `queue_state`
 only to members that negotiated `media_queue`. Protocol version stays 1 because
 the capability and queue message are additive. The queue holds at most `MAX_QUEUE_ITEMS` items (20 by default)
 by count; this is not a byte-size or process-memory bound. An advance, including
@@ -286,7 +287,9 @@ with `room_state`. `last_added` persists after its item is removed so episode
 filling does not restore an item removed by the host. The pending-play generation
 keeps old host events from changing the new item's initial state while members
 load it. Countdown generations prevent a canceled or replaced timer from
-advancing the room. See [Room queue](/technical/protocol/#room-queue).
+advancing the room. `set_queue_stop` sets the stop mark: it cancels a running
+countdown, blocks new ones and is cleared by the next advance. Members that
+negotiated `queue_stop` get it as `queue_stop`; saved sessions don't keep it. See [Room queue](/technical/protocol/#room-queue).
 
 ## Room limits
 

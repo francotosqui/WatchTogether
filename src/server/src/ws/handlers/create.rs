@@ -271,6 +271,7 @@ pub(in crate::ws) async fn handle_create_room(
         // The host's client fills the queue only once it has the room's.
         if let Some(room) = room {
             super::queue::send_queue_state(room, clients, Some(client_id));
+            super::queue::send_queue_stop(room, clients, Some(client_id));
         }
     }
 
@@ -424,6 +425,7 @@ mod tests {
             let state = test_helpers::create_state();
             let (mut host, mut host_rx) = test_helpers::create_client_with_rx("u1", "Franco", true);
             host.supports_media_queue = supports_queue;
+            host.supports_queue_stop = supports_queue;
             state.write().await.clients.insert("host".to_string(), host);
             let parsed = IncomingMessage {
                 msg_type: crate::types::ClientMessageType::CreateRoom,
@@ -451,6 +453,14 @@ mod tests {
                     .iter()
                     .position(|msg| msg.msg_type == ServerMessageType::ParticipantStatuses);
                 assert!(statuses.unwrap() < queue);
+            }
+            let mark = messages
+                .iter()
+                .position(|msg| msg.msg_type == ServerMessageType::QueueStop);
+            assert_eq!(mark.is_some(), supports_queue);
+            if let Some(mark) = mark {
+                assert!(queue.unwrap() < mark);
+                assert_eq!(messages[mark].payload.as_ref().unwrap()["stop"], false);
             }
         }
     }

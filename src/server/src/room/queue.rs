@@ -46,6 +46,9 @@ pub(crate) struct MediaQueue {
     /// removed doesn't come back, after a reload or a host change too.
     pub last_added: Option<String>,
     pub countdown: Option<Countdown>,
+    /// The room stays on the current item: no up-next countdown. Cleared when
+    /// the room moves on, and not saved with the session.
+    pub stop_after_current: bool,
     /// The generation of the pending play the last advance armed. While that
     /// play is pending, the host may still report its previous item, which
     /// mustn't move the new item's start.

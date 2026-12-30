@@ -246,6 +246,8 @@
         }
       },
       play: () => {
+        if (OWP.queue?.holdAtEnd?.(video)) return;
+        OWP.ui?.updateQueueEnd?.();
         if (playback.markPlaybackResumed) playback.markPlaybackResumed();
         onGuestEvent('play', video);
         if (!state.isHost && state.guestPaused) {
@@ -266,12 +268,14 @@
         onGuestEvent('pause', video);
         onHostEvent('pause', video);
         if (OWP.queue?.onVideoTime) OWP.queue.onVideoTime(video);
+        OWP.ui?.updateQueueEnd?.();
       },
       seeked: () => {
         utils.log('VIDEO', { event: 'seeked', pos: video.currentTime });
         returnFromOwnSkip(video);
         onGuestSeek(video);
         onHostEvent('seek', video);
+        OWP.ui?.updateQueueEnd?.();
       },
       // The room waits for the host's reload as it does while the host buffers,
       // from where the host was playing, instead of being told to play from
@@ -293,6 +297,7 @@
         state.lastPlayedPosition = video.currentTime;
         state.lastPlayedPlaying = !video.paused;
         if (OWP.queue?.onVideoTime) OWP.queue.onVideoTime(video);
+        OWP.ui?.updateQueueEnd?.();
       }
     };
   };

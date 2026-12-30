@@ -21,6 +21,8 @@ When the room is watching a TV episode, the host's client can fill a shared queu
 
 Near an episode's outro, or near its end when no outro segment is available, the room shows a 10-second **Up next** countdown. The host can cancel it or advance immediately. Pausing or seeking back before the outro cancels the countdown. This feature requires a session server and clients that support the queue; older clients can still follow a room when it advances.
 
+The host or the room Administrator can turn on **Finish after this one**. The room then stays on the current item: there is no countdown, it pauses just before the end without closing anyone's player, and **Play one more** goes on to the next item. It needs an updated session server and clients.
+
 ## Interface and accessibility
 
 - Watch Party is available in the Jellyfin app bar beside SyncPlay and Cast, and in the video player's controls beside Cast. The player control is available while media is playing.

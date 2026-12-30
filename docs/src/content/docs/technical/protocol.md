@@ -24,7 +24,7 @@ The WebSocket protocol has its own version, independent of the product release. 
 
 **Compatibility rules:**
 
-- Protocol version 1 supports additive, feature-negotiated message extensions. Clients advertise supported features in `auth`; `auth_success.features` acknowledges the server-supported subset. Current extensions include `host_transfer`, `participant_status`, `participant_tracks`, `shared_playback_control`, `room_moderation`, `room_permissions`, `media_queue`, `queue_suggestions`, `start_when_ready`, `chat_history`, `chat_typing`, `user_avatars`, `app_heartbeat` and `room_access`.
+- Protocol version 1 supports additive, feature-negotiated message extensions. Clients advertise supported features in `auth`; `auth_success.features` acknowledges the server-supported subset. Current extensions include `host_transfer`, `participant_status`, `participant_tracks`, `shared_playback_control`, `room_moderation`, `room_permissions`, `media_queue`, `queue_suggestions`, `queue_stop`, `start_when_ready`, `chat_history`, `chat_typing`, `user_avatars`, `app_heartbeat` and `room_access`.
 - The web client validates known message and payload schemas strictly. An unknown server message type or unknown field is warned about and dropped by the client; the session continues. An unknown client request type receives `UNKNOWN_MESSAGE_TYPE`. Do not assume new fields on an existing payload are ignored by every client.
 - A server may send an optional extension only to clients that advertised the corresponding feature, or use a new message whose absence leaves legacy behavior intact. Version 1 remains unchanged for these additive extensions; changing an existing field's meaning or removing/retyping it requires a compatibility review and protocol version change.
 
@@ -66,7 +66,7 @@ Authenticate with a JWT token (if authentication is enabled), declare the client
   "payload": {
     "token": "eyJhbGciOiJIUzI1NiIs...",
     "protocol_version": 1,
-    "features": ["host_transfer", "participant_status", "participant_tracks", "shared_playback_control", "room_moderation", "room_permissions", "media_queue", "queue_suggestions", "start_when_ready", "chat_history", "chat_typing", "user_avatars", "app_heartbeat", "room_access"]
+    "features": ["host_transfer", "participant_status", "participant_tracks", "shared_playback_control", "room_moderation", "room_permissions", "media_queue", "queue_suggestions", "queue_stop", "start_when_ready", "chat_history", "chat_typing", "user_avatars", "app_heartbeat", "room_access"]
   },
   "ts": 1678900000000
 }
@@ -76,10 +76,10 @@ Authenticate with a JWT token (if authentication is enabled), declare the client
 |---------------|------|----------|-------------|
 | `token` | string | No | JWT issued by the `/OpenWatchParty/Token` endpoint |
 | `protocol_version` | number | No | Client protocol version; defaults to `1` when omitted |
-| `features` | array of strings | No | Optional client capabilities. The server currently recognizes `host_transfer`, `participant_status`, `participant_tracks`, `shared_playback_control`, `room_moderation`, `room_permissions`, `media_queue`, `queue_suggestions`, `start_when_ready`, `chat_history`, `chat_typing`, `user_avatars`, `app_heartbeat` and `room_access` |
+| `features` | array of strings | No | Optional client capabilities. The server currently recognizes `host_transfer`, `participant_status`, `participant_tracks`, `shared_playback_control`, `room_moderation`, `room_permissions`, `media_queue`, `queue_suggestions`, `queue_stop`, `start_when_ready`, `chat_history`, `chat_typing`, `user_avatars`, `app_heartbeat` and `room_access` |
 
 On a protocol version mismatch the server answers with `error` (`PROTOCOL_VERSION_UNSUPPORTED`) and closes the connection.
-Unknown feature names, non-string array entries, and a non-array `features` value are ignored. A client is eligible to become host only when it declared `host_transfer`, gets participant ids only when it declared `room_moderation`, and gets `queue_state` only when it declared `media_queue`, and gets `queue_details` only when it declared `queue_suggestions`; the web client sends the [room queue](#room-queue) messages only to a server that acknowledged the corresponding feature. The web client sends `participant_status` to a server that declared `participant_status`, or one that already sent `participant_statuses` for its room. A client gets `start_state` only when it declared `start_when_ready`, and the web client sends `readiness` and `start_now` (see [Start when ready](#start-when-ready)) only to a server that acknowledged it.
+Unknown feature names, non-string array entries, and a non-array `features` value are ignored. A client is eligible to become host only when it declared `host_transfer`, gets participant ids only when it declared `room_moderation`, and gets `queue_state` only when it declared `media_queue`, gets `queue_details` only when it declared `queue_suggestions`, and `queue_stop` only when it declared `queue_stop`; the web client sends the [room queue](#room-queue) messages only to a server that acknowledged the corresponding feature. The web client sends `participant_status` to a server that declared `participant_status`, or one that already sent `participant_statuses` for its room. A client gets `start_state` only when it declared `start_when_ready`, and the web client sends `readiness` and `start_now` (see [Start when ready](#start-when-ready)) only to a server that acknowledged it.
 A joining client gets the last 50 chat messages only when it declared `chat_history`; history is sent before `start_state` so loading it does not replace the new SERVER lines.
 
 ### `list_rooms`
@@ -125,6 +125,7 @@ A server with [room limits](/operations/configuration/#room-limits) may answer `
 - Client becomes host
 - After `room_state`, the host receives `room_capabilities` and `room_permissions` for the features it negotiated, then its `participant_list`, `participant_statuses` and `participant_tracks`
 - Members that negotiated `media_queue` receive the initial `queue_state`; members that negotiated `queue_suggestions` then receive their `queue_details`
+- A host that negotiated `queue_stop` then receives `queue_stop`; so does one resuming a saved session
 - Broadcast `room_list` to all clients
 
 ### `join_room`
@@ -151,6 +152,7 @@ A client that lost its connection adds `payload.previous_client_ids`, up to 8 id
 - Send `room_capabilities` to negotiated members; this reports whether the current host also supports shared guest playback
 - Send `room_permissions` to the new client if it negotiated the feature
 - Send the new client `queue_state` if it negotiated `media_queue`, then its `queue_details` if it negotiated `queue_suggestions`
+- Send the new client `queue_stop` if it negotiated the feature, whether the mark is set or not
 - Send the new client `chat_history` if it negotiated `chat_history` and the room has messages
 - Broadcast `room_list` to all clients, with the room's new count (and the previous room's, when the client moved)
 
@@ -338,7 +340,7 @@ members that negotiated the feature.
 
 New rooms start with every permission `false`. The host can always seek, change
 media and edit the queue. These settings do not affect `queue_add`,
-`queue_countdown`, `close_room`, `start_now`, invites, or host transfer; their
+`queue_countdown`, `set_queue_stop`, `close_room`, `start_now`, invites, or host transfer; their
 existing host and readiness rules remain in force.
 
 ### `state_update`
@@ -493,7 +495,7 @@ Report the audio and subtitle tracks this client plays, for the others to see in
 
 ### Room queue
 
-`queue_add`, `queue_remove`, `queue_move`, `queue_advance` and `queue_countdown` change the server-authoritative room queue, bounded by count to `MAX_QUEUE_ITEMS` items (20 by default, at most 100), watched ones included. This count limit is not a byte-size or process-memory bound. The host may send every command. A guest may send `queue_advance` when `change_media` is enabled, and `queue_remove` or `queue_move` when `edit_queue` is enabled. Guest `queue_add` and `queue_countdown` remain host-only. Other members get `HOST_PERMISSION_REQUIRED`, a client outside a room `NOT_IN_ROOM`, and a malformed payload `INVALID_QUEUE_PAYLOAD`. A command that changes nothing (an item already queued, an unknown id, the room's own item, a countdown already running) is ignored without an error. Members that declared `media_queue` get the result as `queue_state` (see below).
+`queue_add`, `queue_remove`, `queue_move`, `queue_advance` and `queue_countdown` change the server-authoritative room queue, bounded by count to `MAX_QUEUE_ITEMS` items (20 by default, at most 100), watched ones included. This count limit is not a byte-size or process-memory bound. The host may send every command. A guest may send `queue_advance` when `change_media` is enabled, and `queue_remove` or `queue_move` when `edit_queue` is enabled. Guest `queue_add` and `queue_countdown` remain host-only, as does `set_queue_stop` (below), which the room's Administrator may also send. Other members get `HOST_PERMISSION_REQUIRED`, a client outside a room `NOT_IN_ROOM`, and a malformed payload `INVALID_QUEUE_PAYLOAD`. A command that changes nothing (an item already queued, an unknown id, the room's own item, a countdown already running) is ignored without an error. Members that declared `media_queue` get the result as `queue_state` (see below).
 
 `queue_suggest`, `queue_dismiss` and `queue_availability` may be sent by any authenticated room member, without a feature check. Malformed payloads receive `INVALID_QUEUE_PAYLOAD`, and a member outside a room receives `NOT_IN_ROOM`.
 
@@ -514,6 +516,7 @@ Report the audio and subtitle tracks this client plays, for the others to see in
 | `queue_move` | `id`, `to` (the item's new index) | Moves an upcoming item to another upcoming place; the room's item and the watched ones keep theirs |
 | `queue_advance` | `id` | Moves the room to that queued item |
 | `queue_countdown` | `start` (boolean) | Starts a 10-second countdown toward the next item, or cancels it |
+| `set_queue_stop` | `stop` (boolean), no other fields | Sets or clears the room's [stop mark](#queue_stop), which keeps the room on its current item |
 | `queue_suggest` | `{ id, title, series? }`, validated like one `queue_add` item | Appends a suggestion with the sender's current display name, unless the id is queued or suggested already or there are already 10 suggestions |
 | `queue_dismiss` | `id` | Removes a suggestion when sent by the host or by the member who suggested it; otherwise it is ignored |
 | `queue_availability` | `missing`: 0 to 110 item ids | Replaces this member's report of queued or suggested items their Jellyfin user cannot open; the report is forgotten when they leave |
@@ -522,9 +525,10 @@ Report the audio and subtitle tracks this client plays, for the others to see in
 - The room's `media_id` becomes the item's; the position goes back to 0, paused, and the ready set is cleared
 - A pending play at 0, started by the host, plays the room once every member sent `ready` for the new item, or when the usual wait for them ends (see [Start when ready](#start-when-ready)); it counts down unless the previous and the new item have the same `series`
 - Every member gets `room_state` with the new `media_id`, so clients without `media_queue` follow it as on joining; members with `media_queue` then get `queue_state`, and every client gets `room_list`
+- The stop mark is cleared; if it was set, members with `queue_stop` get `queue_stop` with `stop: false` after `room_state` and `queue_state`
 - Until that pending play starts, the host's position updates and play events don't move it, because they may still describe the previous item; a pause still cancels it
 
-**Countdown:** the deadline and its timer live on the server, so a host tab that the browser slows down in the background doesn't delay the move. A generation identifies each scheduled countdown; canceling, replacing or ending it invalidates its task, so an older timer cannot move the room later. It starts only toward a next item and ends when the host cancels it, on any move to another item, when the next item is removed, or when the server accepts a `pause` from the host or a guest (members with `media_queue` then get `queue_state` right after that `player_event`). The host's web client starts it when its video reaches the credits (Jellyfin's `Outro` media segment) or, at the latest, 15 seconds before the end: Jellyfin closes the player when a video ends, which takes the member out of the room, so the room moves on while the video still plays. It cancels it when its video pauses or the host seeks back before the credits, and doesn't start it while a room play or pause is on its way to its player.
+**Countdown:** the deadline and its timer live on the server, so a host tab that the browser slows down in the background doesn't delay the move. A generation identifies each scheduled countdown; canceling, replacing or ending it invalidates its task, so an older timer cannot move the room later. It starts only toward a next item and never while the stop mark is set. It ends when the host cancels it, when the stop mark is set (`queue_state` and then `queue_stop` are sent), on any move to another item, when the next item is removed, or when the server accepts a `pause` from the host or a guest (members with `media_queue` then get `queue_state` right after that `player_event`). The host's web client starts it when its video reaches the credits (Jellyfin's `Outro` media segment) or, at the latest, 15 seconds before the end: Jellyfin closes the player when a video ends, which takes the member out of the room, so the room moves on while the video still plays. It cancels it when its video pauses or the host seeks back before the credits, and doesn't start it while a room play or pause is on its way to its player. Clearing the stop mark starts no countdown: the host asks for it.
 
 ### Start when ready
 
@@ -585,7 +589,7 @@ Sent after a successful `auth` with a JWT, and for feature-aware clients in inse
   "payload": {
     "user_name": "Alice",
     "protocol_version": 1,
-    "features": ["host_transfer", "participant_status", "participant_tracks", "shared_playback_control", "room_moderation", "room_permissions", "media_queue", "queue_suggestions", "start_when_ready", "chat_history", "chat_typing", "user_avatars", "app_heartbeat", "room_access"]
+    "features": ["host_transfer", "participant_status", "participant_tracks", "shared_playback_control", "room_moderation", "room_permissions", "media_queue", "queue_suggestions", "queue_stop", "start_when_ready", "chat_history", "chat_typing", "user_avatars", "app_heartbeat", "room_access"]
   },
   "ts": 1678900000000,
   "server_ts": 1678900000000
@@ -855,6 +859,22 @@ The room's authoritative [queue](#room-queue), sent only to members that declare
 | `current` | number or null | Index of the room's `media_id` in `items`, or `null` when it isn't queued |
 | `last_added` | string or null | The last item `queue_add` appended, or `null` before the first. It stays after that item is removed: the host's web client fills the queue on from it, so an episode the host removed doesn't come back after a reload or a host change |
 | `countdown_until` | number or null | Server time (ms) at which the room moves to the next item, or `null` |
+
+### `queue_stop`
+
+The room's stop mark ("finish after this one"), sent only to members that declared `queue_stop`: when it changes, and always, set or not, to a member creating, joining or resuming the room (after `queue_state`). It is a message of its own because older clients reject unknown fields in `queue_state`.
+
+```json
+{
+  "type": "queue_stop",
+  "room": "uuid-room-id",
+  "payload": { "stop": true },
+  "ts": 1678900000000,
+  "server_ts": 1678900000000
+}
+```
+
+The host or the room's Administrator sets it with `set_queue_stop` (see [Room queue](#room-queue)); a guest receives `HOST_PERMISSION_REQUIRED` whatever its permissions. Setting the value it already has is ignored. The mark survives a host change, is cleared when the room moves to another item (by `queue_advance` too), and is not part of a saved session.
 
 ### `queue_details`
 

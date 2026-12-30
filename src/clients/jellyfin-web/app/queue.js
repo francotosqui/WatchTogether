@@ -258,6 +258,7 @@
     availabilitySent = null;
     noticeRoom = '';
     noticedSuggestions = new Set();
+    state.queueStop = false;
   };
 
   // The host fills an empty queue, then tops it up only when the room moves on
@@ -392,6 +393,14 @@
     if (video) queue.onVideoTime(video);
   };
 
+  // Like a queue_state, a queue_stop answers any countdown request: the server
+  // ignores one while the mark is on, so it may be asked again once it is off.
+  queue.onQueueStop = () => {
+    countdownRequest = '';
+    const video = utils.getVideo?.();
+    if (video) queue.onVideoTime(video);
+  };
+
   const requestCountdown = (start) => {
     const key = `${state.roomMediaId}|${start}`;
     if (countdownRequest === key) return;
@@ -403,6 +412,8 @@
   // the room, so the countdown starts this long before the end at the latest
   // and the room moves on while the video still plays.
   const END_MARGIN_S = OWP.constants.QUEUE_COUNTDOWN_MS / 1000 + 5;
+
+  const HOLD_SLACK_S = 0.5; // A member can be paused slightly before the host's position
 
   const countdownStart = (video) => {
     const outro = credits.mediaId === state.roomMediaId ? credits.start : null;
@@ -416,11 +427,29 @@
   // until the pause applies.
   const roomCommandPending = () => Boolean(state.pendingPlayUntil) && utils.getServerNow() < state.pendingPlayUntil;
 
+  // With "finish after this one" the room is over just before its item ends. A
+  // play there, from anyone, would let the video end little by little: it is
+  // paused again at once, and the room isn't told.
+  queue.holdAtEnd = (video) => {
+    if (!state.inRoom || !state.queueStop || !Number.isFinite(video.duration)
+        || video.currentTime < video.duration - OWP.constants.QUEUE_STOP_MARGIN_S - HOLD_SLACK_S
+        || utils.getPlayingItemId?.() !== state.roomMediaId) return false;
+    video.pause();
+    return true;
+  };
+
   // From the host's video events: the countdown starts at the credits, and
   // stops when the room pauses, at the end too, or the host goes back before
-  // them. The server also ends it when it accepts a pause.
+  // them. The server also ends it when it accepts a pause. With "finish after
+  // this one" there is no countdown: the host pauses just before the end, and
+  // its pause event tells the room.
   queue.onVideoTime = (video) => {
     if (!isQueueHost() || !state.roomMediaId || utils.getPlayingItemId?.() !== state.roomMediaId) return;
+    if (state.queueStop) {
+      if (!video.paused && !roomCommandPending() && Number.isFinite(video.duration)
+          && video.currentTime >= video.duration - OWP.constants.QUEUE_STOP_MARGIN_S) video.pause();
+      return;
+    }
     const start = countdownStart(video);
     const inCredits = start !== null && video.currentTime >= start;
     if (state.queueCountdownUntil) {
@@ -442,6 +471,7 @@
     onQueueDetails,
     resetRoom,
     advance: id => send('queue_advance', { id }),
+    setStop: stop => send('set_queue_stop', { stop }),
     remove: id => send('queue_remove', { id }),
     move: (id, to) => send('queue_move', { id, to }),
     cancelCountdown: () => {

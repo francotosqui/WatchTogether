@@ -4,6 +4,9 @@
 
 ### Added
 
+- **Finish after this one:** the host or the room Administrator can set the room
+  to stop when the current item ends. Everyone stays in the room, paused, with
+  the option to play one more.
 - Saved sessions are on in new installations: `owpctl`, the production Compose
   file and the documented commands keep them in a Docker volume. `owpctl
   uninstall` leaves that volume in place.

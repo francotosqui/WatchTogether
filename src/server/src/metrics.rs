@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use crate::types::ServerState;
 
 /// Message types a client can send, as named on the wire.
-pub const CLIENT_MESSAGE_TYPES: [&str; 38] = [
+pub const CLIENT_MESSAGE_TYPES: [&str; 39] = [
     "set_room_access",
     "cancel_join",
     "answer_join",
@@ -42,6 +42,7 @@ pub const CLIENT_MESSAGE_TYPES: [&str; 38] = [
     "queue_move",
     "queue_advance",
     "queue_countdown",
+    "set_queue_stop",
     "set_room_permissions",
     "queue_suggest",
     "queue_dismiss",

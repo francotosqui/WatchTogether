@@ -221,6 +221,7 @@
       case 'join_pending': h.handleJoinPending(msg); break;
       case 'join_rejected': h.handleJoinRejected(msg); break;
       case 'queue_details': h.handleQueueDetails(msg); break;
+      case 'queue_stop': h.handleQueueStop(msg); break;
       case 'start_state': h.handleStartState(msg); break;
       case 'chat_history': h.handleChatHistory(msg); break;
       case 'error': h.handleError(msg); break;

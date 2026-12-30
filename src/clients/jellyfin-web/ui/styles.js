@@ -254,6 +254,7 @@
     }
     .owp-queue-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .owp-queue-item.done { color: var(--owp-faint); }
+    .owp-queue-item.later .owp-queue-mark, .owp-queue-item.later .owp-queue-two { opacity: 0.45; }
     .owp-queue-item.current { background: var(--owp-accent-fill); color: var(--owp-on-accent); }
     .owp-queue-item.current .owp-queue-mark, .owp-queue-now { color: var(--owp-accent); }
     .owp-queue-now { font-size: ${px(11)}; flex-shrink: 0; }
@@ -297,6 +298,9 @@
     .owp-queue-next-time { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--owp-accent); flex-shrink: 0; }
     .owp-queue-next-actions { width: 100%; display: flex; justify-content: flex-end; gap: ${px(6)}; }
     .owp-queue-next-bar { position: absolute; left: 0; bottom: 0; height: ${px(2)}; background: var(--owp-accent); }
+    /* "That's it for today": the same strip, its text wrapping and the button beside it */
+    .owp-queue-end .owp-queue-next-text, .owp-queue-end .owp-queue-sub { white-space: normal; }
+    .owp-queue-end .owp-queue-next-actions { width: auto; }
     /* A play waiting for the members, or counting down: in place of the room's name */
     .owp-start-label {
       flex: 1; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: ${px(4)};

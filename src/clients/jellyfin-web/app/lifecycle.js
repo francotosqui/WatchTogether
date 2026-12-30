@@ -177,6 +177,8 @@
       if (state.inRoom && OWP.tracks?.report) OWP.tracks.report();
       if (state.inRoom && OWP.start?.report) OWP.start.report();
       if (OWP.queue?.retryFill) OWP.queue.retryFill();
+      // The paused video has no events when the panel opens or closes.
+      if (ui.updateQueueEnd) ui.updateQueueEnd();
       // Also outside a room and for the host, so that leaving, hosting or
       // rejoining ends the guest's out-of-sync count right away.
       if (state.showSyncNudge) {

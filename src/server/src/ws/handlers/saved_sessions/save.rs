@@ -338,6 +338,12 @@ mod tests {
         store.shutdown().await.unwrap();
         {
             let mut locked = state.write().await;
+            locked
+                .rooms
+                .get_mut("room")
+                .unwrap()
+                .queue
+                .stop_after_current = true;
             locked.rooms.get_mut("room").unwrap().state.play_state = PlayState::Playing;
             locked.rooms.get_mut("room").unwrap().state_server_ts = now_ms();
         }
@@ -354,6 +360,7 @@ mod tests {
             let room = &locked.rooms["room"];
             assert_eq!(room.state.play_state, PlayState::Playing);
             assert_eq!(room.queue.items.len(), 1);
+            assert!(room.queue.stop_after_current);
             assert!(room.saving.is_none());
             assert_eq!(locked.clients["owner"].room_id.as_deref(), Some("room"));
         }
