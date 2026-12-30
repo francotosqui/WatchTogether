@@ -96,7 +96,10 @@ pub fn install(
     if let Some(phase) = interrupted_phase(previous_state.as_ref()) {
         eprintln!("resuming interrupted installation (previous phase: \"{phase}\")");
     }
-    let installed_plugin = jellyfin.plugin_info().ok();
+    // Before anything is written: an unreachable plugin is not a missing one.
+    let installed_plugin = jellyfin
+        .installed_plugin()
+        .context("cannot tell whether the plugin is installed")?;
     let plugin_was_absent = installed_plugin.is_none();
     let plugin_needs_install = installed_plugin
         .as_ref()

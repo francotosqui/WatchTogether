@@ -143,6 +143,20 @@ impl JellyfinClient {
         self.get("OpenWatchParty/Info")
     }
 
+    /// `None` only when Jellyfin says there is no such plugin (404). Any
+    /// other failure leaves that unknown, so it is an error.
+    pub fn installed_plugin(&self) -> anyhow::Result<Option<PluginInfo>> {
+        let mut request = self.client.get(self.url("OpenWatchParty/Info")?);
+        if let Some(token) = &self.token {
+            request = request.header("Authorization", authorization_header(Some(token)));
+        }
+        let response = request.send()?;
+        if response.status() == reqwest::StatusCode::NOT_FOUND {
+            return Ok(None);
+        }
+        checked_json(response).map(Some)
+    }
+
     pub fn openwatchparty_token(&self) -> anyhow::Result<OpenWatchPartyToken> {
         self.get("OpenWatchParty/Token")
     }
@@ -300,6 +314,7 @@ fn checked_json<T: DeserializeOwned>(response: reqwest::blocking::Response) -> a
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testing::FakeServer;
     use std::io::{Read, Write};
 
     // Records one request and answers 204, as Jellyfin does for an installation.
@@ -343,6 +358,34 @@ mod tests {
             "{line}"
         );
     }
+    #[test]
+    fn only_a_404_means_the_plugin_is_not_installed() {
+        let info = r#"{"id":"id","name":"WatchTogether","version":"0.9.2"}"#;
+        for (status, body, expected) in [
+            (200, info, Some(Some("0.9.2"))),
+            (404, "", Some(None)),
+            (401, "", None),
+            (500, "", None),
+            (503, "", None),
+            (200, "Healthy", None),
+        ] {
+            let server = FakeServer::start(move |_| (status, body.to_string()));
+            let found = JellyfinClient::new(server.url())
+                .unwrap()
+                .installed_plugin()
+                .ok()
+                .map(|plugin| plugin.map(|plugin| plugin.version));
+            assert_eq!(
+                found,
+                expected.map(|version| version.map(str::to_string)),
+                "{status} {body}"
+            );
+        }
+        // Nothing listening: an error, not an absent plugin.
+        let client = JellyfinClient::new(Url::parse("http://127.0.0.1:1/").unwrap()).unwrap();
+        assert!(client.installed_plugin().is_err());
+    }
+
     #[test]
     fn base_path_is_preserved_when_building_api_urls() {
         let client =
