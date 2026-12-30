@@ -571,6 +571,37 @@ fn websocket_measurement(
     Err(WebSocketFailure::Timeout)
 }
 
+/// A socket that carries on when a signal interrupts it. With a timeout set,
+/// Linux does not resume the wait by itself, and any command that ends on
+/// another thread sends one.
+#[derive(Debug)]
+struct Steady(TcpStream);
+
+fn uninterrupted<T>(mut attempt: impl FnMut() -> std::io::Result<T>) -> std::io::Result<T> {
+    loop {
+        match attempt() {
+            Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {}
+            result => return result,
+        }
+    }
+}
+
+impl std::io::Read for Steady {
+    fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+        uninterrupted(|| self.0.read(buffer))
+    }
+}
+
+impl std::io::Write for Steady {
+    fn write(&mut self, buffer: &[u8]) -> std::io::Result<usize> {
+        uninterrupted(|| self.0.write(buffer))
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.0.flush()
+    }
+}
+
 /// `tungstenite::connect` waits as long as the system does: minutes, when the
 /// packets to an address are dropped. `limit` covers connecting, over all the
 /// host's addresses, and each read and write of the handshake.
@@ -578,7 +609,7 @@ fn open_websocket(
     url: &url::Url,
     request: tungstenite::handshake::client::Request,
     limit: Duration,
-) -> Result<WebSocket<MaybeTlsStream<TcpStream>>, WebSocketFailure> {
+) -> Result<WebSocket<MaybeTlsStream<Steady>>, WebSocketFailure> {
     let failure = |error: tungstenite::Error| match error {
         tungstenite::Error::Http(response) => WebSocketFailure::Http(response.status().as_u16()),
         other => WebSocketFailure::Connection(other.to_string()),
@@ -629,7 +660,7 @@ fn open_websocket(
         .set_read_timeout(Some(limit))
         .and_then(|()| stream.set_write_timeout(Some(limit)))
         .map_err(|error| failure(error.into()))?;
-    match tungstenite::client_tls(request, stream) {
+    match tungstenite::client_tls(request, Steady(stream)) {
         Ok((socket, _)) => Ok(socket),
         // A read that times out leaves the handshake unfinished.
         Err(tungstenite::HandshakeError::Interrupted(_)) => Err(silent()),
@@ -766,16 +797,12 @@ fn clock_check(rtt_ms: u64, offset_ms: i64) -> DiagnosticCheck {
 }
 
 fn set_socket_timeout(
-    stream: &mut tungstenite::stream::MaybeTlsStream<std::net::TcpStream>,
+    stream: &mut MaybeTlsStream<Steady>,
     timeout: Duration,
 ) -> std::io::Result<()> {
     match stream {
-        tungstenite::stream::MaybeTlsStream::Plain(stream) => {
-            stream.set_read_timeout(Some(timeout))
-        }
-        tungstenite::stream::MaybeTlsStream::Rustls(stream) => {
-            stream.get_mut().set_read_timeout(Some(timeout))
-        }
+        MaybeTlsStream::Plain(stream) => stream.0.set_read_timeout(Some(timeout)),
+        MaybeTlsStream::Rustls(stream) => stream.get_mut().0.set_read_timeout(Some(timeout)),
         _ => Ok(()),
     }
 }

@@ -25,15 +25,6 @@ fn network() -> Network {
     }
 }
 
-/// A port nothing listens on, so `plan` never finds it busy.
-fn free_port() -> u16 {
-    std::net::TcpListener::bind("0.0.0.0:0")
-        .unwrap()
-        .local_addr()
-        .unwrap()
-        .port()
-}
-
 /// The addresses of the recommended setup, on a free port, with `changes`.
 fn addresses(changes: serde_json::Value) -> anyhow::Result<Addresses> {
     let mut value = serde_json::json!({
@@ -42,7 +33,7 @@ fn addresses(changes: serde_json::Value) -> anyhow::Result<Addresses> {
         "proxy_location": "host",
         "runtime": "docker",
         "name": "jellyfin",
-        "port": free_port(),
+        "port": crate::testing::free_port(),
         "log_level": "info",
     });
     value
@@ -116,7 +107,7 @@ fn the_websocket_address_follows_the_choice() {
         websocket(serde_json::json!({"public_url": "http://media.example.com"})),
         "ws://media.example.com/ws"
     );
-    let port = free_port();
+    let port = crate::testing::free_port();
     assert_eq!(
         websocket(serde_json::json!({
             "public_url": "http://192.168.1.10:8096", "session": "direct", "port": port
@@ -242,7 +233,7 @@ fn the_listening_address_follows_where_the_proxy_runs() {
 
 #[test]
 fn an_explicit_listening_address_has_to_work_with_the_choice() {
-    let port = free_port();
+    let port = crate::testing::free_port();
     let explicit = draft(serde_json::json!({"listen": "0.0.0.0", "port": port})).unwrap();
     assert_eq!(
         explicit.config.session_server.bind_address.to_string(),
@@ -387,7 +378,7 @@ fn a_busy_port_is_refused_unless_it_is_owpctl_s_server() {
 
 #[test]
 fn snippets_route_only_ws_and_invite() {
-    let port = free_port();
+    let port = crate::testing::free_port();
     let up = format!("127.0.0.1:{port}");
     let snippets = draft(serde_json::json!({"port": port}))
         .unwrap()
