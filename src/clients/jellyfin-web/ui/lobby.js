@@ -199,6 +199,6 @@
     updateServerLabel();
   };
 
-  Object.assign(views, { renderLobby, updateServerLabel });
+  Object.assign(views, { renderLobby, updateServerLabel, announce });
   Object.assign(ui, { updateCreateRoomButton, setLobbyHelpOpen, announceLobbyHelp });
 })();

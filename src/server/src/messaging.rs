@@ -138,6 +138,9 @@ pub async fn send_room_list(client_id: &str, state: &SharedState) {
 }
 
 pub async fn broadcast_room_list(state: &SharedState) {
+    // Every change of rooms or members ends here, so it is also where the
+    // invitations that no longer apply are closed.
+    crate::direct_invites::close_stale(state).await;
     let state = state.read().await;
     // Only authenticated clients may learn about rooms, matching the gate on
     // `list_rooms` and on the initial room list. In insecure mode every client

@@ -254,6 +254,32 @@
     return nullable(returned, name => string(name, MAX_NAME_LENGTH, true)) ? null : 'returned is invalid';
   };
 
+  // Direct invitations: who can be invited, an invitation and its end.
+  const INVITE_STATUSES = new Set([null, 'invited', 'declined']);
+  const MAX_INVITE_MS = 600000;
+  const validateInvitable = (message) => {
+    if (!payloadObject(message)) return 'payload must be an object';
+    if (!onlyKeys(message.payload, ['users'])) return 'invitable has unknown fields';
+    const { users } = message.payload;
+    return Array.isArray(users) && users.length <= MAX_PARTICIPANTS && users.every(user => object(user)
+      && onlyKeys(user, ['user_id', 'name', 'status', 'can_invite'])
+      && string(user.user_id, MAX_ID_LENGTH) && string(user.name, MAX_NAME_LENGTH, true)
+      && INVITE_STATUSES.has(user.status) && typeof user.can_invite === 'boolean') ? null : 'users is invalid';
+  };
+  const validateRoomInvite = (message) => {
+    if (!payloadObject(message)) return 'payload must be an object';
+    const payload = message.payload;
+    if (!onlyKeys(payload, ['id', 'room_name', 'from', 'from_user_id', 'media_id', 'expires_in_ms'])) return 'room_invite has unknown fields';
+    if (!string(payload.id, MAX_ID_LENGTH)) return 'id is invalid';
+    if (!string(payload.room_name, MAX_ROOM_NAME_LENGTH)) return 'room_name is invalid';
+    if (!string(payload.from, MAX_NAME_LENGTH, true)) return 'from is invalid';
+    if (!string(payload.from_user_id, MAX_ID_LENGTH)) return 'from_user_id is invalid';
+    if (!nullable(payload.media_id, id => string(id, MAX_ID_LENGTH))) return 'media_id is invalid';
+    return timestamp(payload.expires_in_ms) && payload.expires_in_ms <= MAX_INVITE_MS ? null : 'expires_in_ms is invalid';
+  };
+  const validateInviteClosed = message => payloadObject(message) && onlyKeys(message.payload, ['id', 'join'])
+    && string(message.payload.id, MAX_ID_LENGTH) && typeof message.payload.join === 'boolean' ? null : 'invite_closed is invalid';
+
   const jellyfinId = value => typeof value === 'string' && /^[0-9a-f]{32}$/i.test(value);
   const validateQueueDetails = (message) => {
     if (!payloadObject(message)) return 'payload must be an object';
@@ -381,6 +407,9 @@
     queue_details: validateQueueDetails,
     queue_stop: validateQueueStop,
     away: validateAway,
+    invitable: validateInvitable,
+    room_invite: validateRoomInvite,
+    invite_closed: validateInviteClosed,
     start_state: validateStartState,
     chat_history: validateChatHistory,
     error: validateError
@@ -407,6 +436,9 @@
     'queue_details',
     'queue_stop',
     'away',
+    'invitable',
+    'room_invite',
+    'invite_closed',
     'start_state',
     'chat_history'
   ]);

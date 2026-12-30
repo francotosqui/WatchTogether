@@ -194,7 +194,13 @@
     // too, loads it as on joining and reports ready again.
     const advanced = msg.room === state.roomId && Boolean(state.roomMediaId)
       && Boolean(msg.payload?.media_id) && msg.payload.media_id !== state.roomMediaId;
+    // Accepted an invitation from another room: nothing of it comes along.
+    if (msg.room === state.invitedRoomId) {
+      state.invitedRoomId = '';
+      if (state.inRoom) OWP.actions.resetRoomState();
+    }
     applyRoomState(msg);
+    OWP.directInvites?.onRoomEntered(msg.room);
     if (advanced) state.readyRoomId = '';
     const resumed = state.savedResumeRoomId === msg.room;
     const acceptedAsGuest = !state.isHost || advanced || resumed;

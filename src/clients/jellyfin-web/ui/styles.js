@@ -306,6 +306,14 @@
     /* "Be right back": the same strip, its text wrapping and a wide "I'm back" */
     .owp-away .owp-queue-next-text, .owp-away .owp-queue-sub { white-space: normal; }
     .owp-away .owp-pill-btn { flex: 1; height: auto; padding: ${px(10)}; font-size: 1.15em; }
+    /* Share with direct invitations: the link, then who can be invited */
+    #owp-invite-section > .owp-perm:first-child { margin-top: 0; padding-top: 0; border-top: none; }
+    /* An invitation: the same floating strip, who invites on top and two wide buttons */
+    .owp-invite-card { padding: ${px(10)}; }
+    .owp-invite-card .owp-participant-avatar { width: ${px(33)}; height: ${px(33)}; border-radius: 50%; font-size: ${px(15)}; }
+    .owp-invite-card .owp-queue-next-text, .owp-invite-card .owp-queue-sub { white-space: normal; overflow-wrap: anywhere; }
+    .owp-invite-card .owp-queue-next-text b { display: block; font-size: 1.25em; }
+    .owp-invite-card .owp-pill-btn { flex: 1; height: auto; padding: ${px(8)}; font-size: 1.05em; }
     /* A play waiting for the members, or counting down: in place of the room's name */
     .owp-start-label {
       flex: 1; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: ${px(4)};
@@ -351,6 +359,9 @@
     .owp-ws-status::before { content: ''; width: ${px(7)}; height: ${px(7)}; border-radius: 50%; background: var(--owp-good); }
     .owp-ws-status.offline::before { background: var(--owp-bad); }
     .owp-close-btn { margin-left: 0; padding: 0 ${px(6)}; }
+    /* The rooms scroll in a full panel; what is above and below them stays */
+    .owp-lobby-container { min-height: 0; overflow-y: auto; }
+    #owp-dnd, .owp-header { flex-shrink: 0; }
     .owp-section { margin-bottom: ${px(10)}; overflow-y: auto; }
     .owp-create-section { margin-bottom: 0; padding-top: ${px(10)}; border-top: 1px solid rgba(var(--owp-ink), 0.1); }
     .owp-label { font-size: ${px(11)}; color: var(--owp-muted); margin-bottom: ${px(6)}; }

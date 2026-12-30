@@ -114,7 +114,7 @@
     },
     HOME_SECTION_ID: 'owp-home-section',
     PROTOCOL_VERSION: 1,          // WebSocket protocol version declared in the auth message
-    CLIENT_FEATURES: ['host_transfer', 'participant_status', 'participant_tracks', 'shared_playback_control', 'room_moderation', 'media_queue', 'queue_suggestions', 'queue_stop', 'away', 'start_when_ready', 'room_permissions', 'chat_history', 'room_access', 'room_administrator', 'persistent_rooms', 'chat_typing', 'user_avatars', 'app_heartbeat'],
+    CLIENT_FEATURES: ['host_transfer', 'participant_status', 'participant_tracks', 'shared_playback_control', 'room_moderation', 'media_queue', 'queue_suggestions', 'queue_stop', 'away', 'start_when_ready', 'room_permissions', 'chat_history', 'room_access', 'room_administrator', 'persistent_rooms', 'chat_typing', 'user_avatars', 'app_heartbeat', 'direct_invites'],
     protocol,
     host,
     DEFAULT_WS_URL: `${protocol}//${host}:3000/ws`,
@@ -249,6 +249,8 @@
     away: [],              // [{ client, name }] members who will be right back, from away
     awayChangedAt: -Infinity, // When someone last left or returned, for the server's pause or play that follows
     awayReceived: false,   // The first away on entering says who was already away
+    invitable: null,       // Who can be invited here, from invitable; null until the server says
+    inviteListTimer: null, // Asks for that list again while its drop-down is open
     ...createQueueState(),
     ...createStartState(),
   });
@@ -303,6 +305,8 @@
     successfulPings: 0,
     timeSyncSamples: [],         // Circular buffer of { rtt, offset, ts } for hybrid time sync
     lastRttMs: null,             // Latest ping round trip, shown in the room bar; null until the first pong
+    invitations: [],             // Invitations from room_invite, one per room; the first one is shown
+    acceptingInviteId: '',       // The invitation this connection accepted and waits to join
   });
 
   const createConnectionState = () => ({
@@ -318,6 +322,7 @@
     rejoinPending: false,
     memberIds: [],               // The ids this client may still be in its room under, for a rejoin to replace them
     rejectedRejoinRoomIds: [],
+    invitedRoomId: '',           // The room being joined by invitation while still in another
     roomRejoinTimer: null,
     lastMessageAt: 0,            // When the current socket opened or last received a message
     probeTimer: null,            // Waiting for any message after a probe ping
@@ -359,7 +364,7 @@
   });
 
   const createRoomUIState = () => ({
-    roomBarSection: '',    // Drop-down open under the room bar: 'people', 'chat', 'leave' or ''
+    roomBarSection: '',    // Drop-down open under the room bar: 'people', 'chat', 'leave', 'invite', ... or ''
     moderationOpenParticipantId: '', // Participant whose remove/block choices are open
   });
 

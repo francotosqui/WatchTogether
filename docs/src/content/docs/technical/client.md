@@ -21,7 +21,7 @@ plugin.js                    # Loader - loads modules in parallel waves
     ├── ui/                  # User interface
     │   ├── cards.js, guest-controls.js, header.js, home.js, indicators.js
     │   ├── panel-elements.js, lobby.js, participants.js, leave-confirm.js, room.js
-    │   ├── queue.js, away.js, render.js, styles.js, toasts.js
+    │   ├── queue.js, away.js, direct-invites.js, render.js, styles.js, toasts.js
     ├── playback/            # Video playback management
     │   ├── bind.js, play.js, sync.js
     ├── chat/                # Text chat
@@ -32,7 +32,7 @@ plugin.js                    # Loader - loads modules in parallel waves
     │   └── handlers/
     │       ├── clock.js, playback.js, room.js, sync.js
     └── app/                 # Initialization and cleanup
-        ├── cleanup.js, invite.js, lifecycle.js, queue.js, tracks.js, segments.js
+        ├── cleanup.js, direct-invites.js, invite.js, lifecycle.js, queue.js, tracks.js, segments.js
 ```
 
 The modules are loaded in dependency waves, parallelizing where possible:
@@ -378,7 +378,7 @@ previous drift-correction status.
 ### Description
 Manages WebSocket communication with the session server.
 
-Every new connection resets `serverFeatures`, shared-control availability and room permissions, and advertises `features: ["host_transfer", "participant_status", "participant_tracks", "shared_playback_control", "media_queue", "queue_suggestions", "queue_stop", "away", "start_when_ready", "room_permissions", "room_moderation", "room_access", "chat_history"]` in `auth`, for both JWT and insecure identity modes. An optional `auth_success.features` array records the supported subset. If an older server omits it, room permissions remain all false and their People-section UI stays hidden; the host's Close room action also falls back to `leave_room` because that server closes a room when its host leaves.
+Every new connection resets `serverFeatures`, shared-control availability and room permissions, and advertises `features: ["host_transfer", "participant_status", "participant_tracks", "shared_playback_control", "media_queue", "queue_suggestions", "queue_stop", "away", "start_when_ready", "room_permissions", "room_moderation", "room_access", "chat_history", "direct_invites"]` in `auth`, for both JWT and insecure identity modes. An optional `auth_success.features` array records the supported subset. If an older server omits it, room permissions remain all false and their People-section UI stays hidden; the host's Close room action also falls back to `leave_room` because that server closes a room when its host leaves.
 
 `room_capabilities` enables shared play/pause only while the current host supports it. Otherwise guests retain their private pause and cannot play a paused room. Canonical playback acknowledgements clear the optimistic command hold and apply in server order, with event suppression to prevent echoes. The host keeps the play and pause it sent (`hostControlAcks`) until their canonical events return, and retires them without applying them again; a newer opposite control supersedes a pending command, and a guest command that changes neither the play state nor the position does not start the syncing lock. Host-side commands retry a temporarily missing video until `VIDEO_ACTION_MAX_WAIT_MS`, preserving the room, role and playback-attempt guards. Pending retries gate authoritative heartbeats; a stream reload still defers the latest command until it completes.
 
@@ -422,7 +422,7 @@ Sends a message to the WebSocket server.
 Creates a new room for the item that is playing (`getPlayingItemId()`); refuses, with a toast, when nothing plays.
 
 #### `joinRoom(id: string) -> void`
-Joins an existing room.
+Joins an existing room. With `invited`, after accepting a direct invitation, it asks for no approval; a member of another room keeps it until the new one answers, then drops everything of the old one.
 
 #### `leaveRoom() -> void`
 Leaves the current room. With negotiated host transfer, the host's room-bar confirmation offers this separately from closing the room and names the first non-host participant in join order who will take over.
@@ -500,6 +500,9 @@ With `queue_stop` ("Finish after this one"), the queue section has a switch for 
 
 #### `away`
 With the `away` feature, the room bar has a button after the chat (`#owp-btn-away`, `ui/away.js`) for every member; it sends `set_away` and changes only with the server's `away`. `handleAway` keeps `state.away` (the members who will be right back, in the order they left), writes a SERVER chat line when someone joins the list or returns (none for the first `away` after entering) and redraws. While the list isn't empty, the `#owp-away` strip is under the room bar, or floats over the video with the panel closed; it has no close button or timer, keeps the panel in sight while the player's controls are hidden, and takes the place of the up-next strip, the end strip and the floating start label. The member who is away gets an **I'm back** button. `ui.updateAway()` also runs from the sync tick, to follow the panel, and touches the DOM only when the strip comes, goes, changes or moves. People shows away members as "Be right back". The room's pause and play come as ordinary `player_event`s without a `client`.
+
+#### Direct invitations
+With the `direct_invites` feature (`app/direct-invites.js`, `ui/direct-invites.js`), the client sends `set_do_not_disturb` after every `auth_success` and when it changes; the choice is kept per Jellyfin user in `localStorage`, and other tabs follow it through the `storage` event. For the host and the room Administrator, `#owp-btn-invite` opens `#owp-invite-section` (the host's link, and who is online) instead of copying at once. While it is open and in sight the client sends `list_invitable` every 5 seconds; `invitable` also comes on its own, and the section is drawn again only when it changes. `room_invite` shows `#owp-invite-card` at the top right, below the panel or a floating strip that is there: one at a time, a new one from the same room replacing it, with the item's title as this member sees it (or the room's name). It takes no focus, is announced to screen readers, and goes when it expires, is answered, is closed by `invite_closed`, the connection is lost or the member enters that room. **Join** sends `answer_invite`; `invite_closed` with `join: true` then joins. The lobby has the **Do not disturb** switch above its footer.
 
 #### `start_state` and readiness
 With a server that acknowledges `start_when_ready`, `app/start.js` sends `readiness` when this client's reason changes, from `start.ownReason()`: `loading` until the room's media shows (`transcoding` when it comes through the server's HLS, a `blob:` or `.m3u8` source), `autoplay_blocked` after the browser stopped a play, and `buffering` while the video stalls (`waiting`) or seeks. A paused video that has its frame (`readyState` 2) is ready: browsers stop loading a paused video. It runs on every sync tick and on the video's own events. While the room waits (`start_state` `waiting`) or counts down (`starting` with `countdown`), the client pauses its video at the play's position as OWP's own action (nothing is sent) and holds its room work (`pendingPlayUntil`). A play pressed meanwhile sends `start_now` while the room waits and only keeps waiting during the countdown; OWP's own play at the start time goes through. `ui.updateStartLabel()` puts "Waiting for Ana" (two names, or a count) or "Starting in 3" in place of the room's name, centred in the name's place with as much space after it as the fixed-width latency leaves before it, and as wide as the name at least so the bar keeps its size; with the panel closed it shows on its own where the bar would be (`#owp-start-float`). Selecting it sends `start_now` for the host, or a guest sharing the controls; its tooltip names each member's reason. SERVER lines in the chat (`chat.system()`) say who the room waits for and why, who got ready (a moment later, and not for a member whose `client_left` came meanwhile), who it started without, and a cancelled start. Only the last kind, an error, counts as unread and shows a toast.

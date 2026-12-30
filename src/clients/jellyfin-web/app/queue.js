@@ -460,6 +460,7 @@
   };
 
   Object.assign(queue, {
+    itemTitle,
     nextItem,
     previousItem,
     search,

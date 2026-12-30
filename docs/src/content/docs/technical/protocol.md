@@ -24,7 +24,7 @@ The WebSocket protocol has its own version, independent of the product release. 
 
 **Compatibility rules:**
 
-- Protocol version 1 supports additive, feature-negotiated message extensions. Clients advertise supported features in `auth`; `auth_success.features` acknowledges the server-supported subset. Current extensions include `host_transfer`, `participant_status`, `participant_tracks`, `shared_playback_control`, `room_moderation`, `room_permissions`, `media_queue`, `queue_suggestions`, `queue_stop`, `away`, `start_when_ready`, `chat_history`, `chat_typing`, `user_avatars`, `app_heartbeat` and `room_access`.
+- Protocol version 1 supports additive, feature-negotiated message extensions. Clients advertise supported features in `auth`; `auth_success.features` acknowledges the server-supported subset. Current extensions include `host_transfer`, `participant_status`, `participant_tracks`, `shared_playback_control`, `room_moderation`, `room_permissions`, `media_queue`, `queue_suggestions`, `queue_stop`, `away`, `start_when_ready`, `chat_history`, `chat_typing`, `user_avatars`, `app_heartbeat`, `room_access` and `direct_invites`.
 - The web client validates known message and payload schemas strictly. An unknown server message type or unknown field is warned about and dropped by the client; the session continues. An unknown client request type receives `UNKNOWN_MESSAGE_TYPE`. Do not assume new fields on an existing payload are ignored by every client.
 - A server may send an optional extension only to clients that advertised the corresponding feature, or use a new message whose absence leaves legacy behavior intact. Version 1 remains unchanged for these additive extensions; changing an existing field's meaning or removing/retyping it requires a compatibility review and protocol version change.
 
@@ -66,7 +66,7 @@ Authenticate with a JWT token (if authentication is enabled), declare the client
   "payload": {
     "token": "eyJhbGciOiJIUzI1NiIs...",
     "protocol_version": 1,
-    "features": ["host_transfer", "participant_status", "participant_tracks", "shared_playback_control", "room_moderation", "room_permissions", "media_queue", "queue_suggestions", "queue_stop", "away", "start_when_ready", "chat_history", "chat_typing", "user_avatars", "app_heartbeat", "room_access"]
+    "features": ["host_transfer", "participant_status", "participant_tracks", "shared_playback_control", "room_moderation", "room_permissions", "media_queue", "queue_suggestions", "queue_stop", "away", "start_when_ready", "chat_history", "chat_typing", "user_avatars", "app_heartbeat", "room_access", "direct_invites"]
   },
   "ts": 1678900000000
 }
@@ -76,10 +76,10 @@ Authenticate with a JWT token (if authentication is enabled), declare the client
 |---------------|------|----------|-------------|
 | `token` | string | No | JWT issued by the `/OpenWatchParty/Token` endpoint |
 | `protocol_version` | number | No | Client protocol version; defaults to `1` when omitted |
-| `features` | array of strings | No | Optional client capabilities. The server currently recognizes `host_transfer`, `participant_status`, `participant_tracks`, `shared_playback_control`, `room_moderation`, `room_permissions`, `media_queue`, `queue_suggestions`, `queue_stop`, `away`, `start_when_ready`, `chat_history`, `chat_typing`, `user_avatars`, `app_heartbeat` and `room_access` |
+| `features` | array of strings | No | Optional client capabilities. The server currently recognizes `host_transfer`, `participant_status`, `participant_tracks`, `shared_playback_control`, `room_moderation`, `room_permissions`, `media_queue`, `queue_suggestions`, `queue_stop`, `away`, `start_when_ready`, `chat_history`, `chat_typing`, `user_avatars`, `app_heartbeat`, `room_access` and `direct_invites` |
 
 On a protocol version mismatch the server answers with `error` (`PROTOCOL_VERSION_UNSUPPORTED`) and closes the connection.
-Unknown feature names, non-string array entries, and a non-array `features` value are ignored. A client is eligible to become host only when it declared `host_transfer`, gets participant ids only when it declared `room_moderation`, and gets `queue_state` only when it declared `media_queue`, gets `queue_details` only when it declared `queue_suggestions`, `queue_stop` only when it declared `queue_stop`, and [`away`](#away) only when it declared `away`; the web client sends the [room queue](#room-queue) messages only to a server that acknowledged the corresponding feature. The web client sends `participant_status` to a server that declared `participant_status`, or one that already sent `participant_statuses` for its room. A client gets `start_state` only when it declared `start_when_ready`, and the web client sends `readiness` and `start_now` (see [Start when ready](#start-when-ready)) only to a server that acknowledged it.
+Unknown feature names, non-string array entries, and a non-array `features` value are ignored. A client is eligible to become host only when it declared `host_transfer`, gets participant ids only when it declared `room_moderation`, and gets `queue_state` only when it declared `media_queue`, gets `queue_details` only when it declared `queue_suggestions`, `queue_stop` only when it declared `queue_stop`, and [`away`](#away) only when it declared `away`; the web client sends the [room queue](#room-queue) messages only to a server that acknowledged the corresponding feature. The web client sends `participant_status` to a server that declared `participant_status`, or one that already sent `participant_statuses` for its room. A client gets `start_state` only when it declared `start_when_ready`, and the web client sends `readiness` and `start_now` (see [Start when ready](#start-when-ready)) only to a server that acknowledged it. `direct_invites` is acknowledged only to a signed session whose token allows it (see [Direct invitations](#direct-invitations)).
 A joining client gets the last 50 chat messages only when it declared `chat_history`; history is sent before `start_state` so loading it does not replace the new SERVER lines.
 
 ### `list_rooms`
@@ -553,6 +553,28 @@ The host, the room's Administrator, and a guest that shares playback control wit
 - **Any play** (an accepted `player_event` `play`, the host's `state_update` turning to `playing`, `start_now` on a pending play, or a move to another item) ends the wait: nobody is away any more.
 - **Leaving**, being removed or blocked forgets the member, and the room stays paused. A member whose **connection drops** (the host too) is taken off the list the same way, but if that user joins again before anyone plays, it is away again.
 
+### Direct invitations
+
+The host, or the room's Administrator, sees who has Jellyfin Web open and invites them to the room. It is the only message a person can send to another outside a room.
+
+The `direct_invites` feature is acknowledged only when the client asked for it, the server requires authentication, and the session token carries the boolean claim `direct_invites: true` (the plugin's setting; absent or `false` is off, and administrator tokens don't carry it). It is decided again on every `auth`. A client without it is never listed or invited, and any of these four messages from it gets `INVALID_INVITE_PAYLOAD`. So does a payload that isn't an object with exactly the fields shown.
+
+```json
+{ "type": "set_do_not_disturb", "payload": { "on": false }, "ts": 1678900000000 }
+{ "type": "list_invitable", "payload": {}, "ts": 1678900000000 }
+{ "type": "invite_user", "payload": { "user_id": "jellyfin-user-id" }, "ts": 1678900000000 }
+{ "type": "answer_invite", "payload": { "id": "uuid-invite-id", "accept": true }, "ts": 1678900000000 }
+```
+
+- **`set_do_not_disturb`:** each connection sends it after every `auth_success`, and when it changes. Until then the connection is neither listed nor invited (a "do not disturb" already on stays on when the same account authenticates again). Turning it on closes the account's unanswered invitations with `invite_closed`.
+- **Who is listed:** an account with at least one connection that has the feature, a valid session and "do not disturb" off; with no connection in "do not disturb"; with no connection in the room, and not the host whose return the room waits for; not blocked from the room; and not the one asking. Administrator connections of the plugin page don't count. Members of another room are listed.
+- **`list_invitable` and `invite_user`:** only the host or the Administrator; a guest gets `HOST_PERMISSION_REQUIRED`, and a client outside a room `NOT_IN_ROOM`. `invite_user` counts as room activity, `list_invitable` doesn't. While the session is being saved, `invite_user` gets `ROOM_SAVE_IN_PROGRESS`.
+- **`USER_NOT_INVITABLE`** is the one answer for someone offline, blocked, in "do not disturb", already in the room, oneself or unknown, so it tells these apart for nobody.
+- **`INVITE_TOO_SOON`:** the same account was invited less than 60 seconds ago from this room, or by this person from any room; or this person, or this room, sent 10 invitations in the last minute. Closing the room or answering doesn't reset this.
+- **Expiry:** an invitation lasts 2 minutes. Inviting again replaces it: `invite_closed` for the old one, then a new `room_invite`.
+- **`answer_invite`:** `INVITE_EXPIRED` is the one answer for an unknown, expired or already answered id, another account's invitation, a room that is closed or being saved, an invited account that was blocked, or an inviter who is no longer the host or the Administrator. Accepting admits the account, so its `join_room` skips the [room approval](#join_room); nothing else changes, and a full room stays full. The client sends `join_room` only after `invite_closed` with `join: true`.
+- An invitation is closed with `invite_closed` (`join: false`) when its account joins the room by any way or is blocked from it, and when the room closes. Invitations are kept in memory only.
+
 ### Start when ready
 
 With `start_when_ready`, a play waits until every member can play, and the clients show who the room waits for and why.
@@ -612,7 +634,7 @@ Sent after a successful `auth` with a JWT, and for feature-aware clients in inse
   "payload": {
     "user_name": "Alice",
     "protocol_version": 1,
-    "features": ["host_transfer", "participant_status", "participant_tracks", "shared_playback_control", "room_moderation", "room_permissions", "media_queue", "queue_suggestions", "queue_stop", "away", "start_when_ready", "chat_history", "chat_typing", "user_avatars", "app_heartbeat", "room_access"]
+    "features": ["host_transfer", "participant_status", "participant_tracks", "shared_playback_control", "room_moderation", "room_permissions", "media_queue", "queue_suggestions", "queue_stop", "away", "start_when_ready", "chat_history", "chat_typing", "user_avatars", "app_heartbeat", "room_access", "direct_invites"]
   },
   "ts": 1678900000000,
   "server_ts": 1678900000000
@@ -913,6 +935,57 @@ Who is away (see [`set_away`](#set_away)), in the order they left, sent only to 
 }
 ```
 
+### `invitable`
+
+The accounts that can be invited (see [Direct invitations](#direct-invitations)), one entry each, sorted by name, at most 100. It answers `list_invitable`, and goes to the host and the Administrator that have the feature after an invitation or its answer. `status` is `"invited"` while an invitation to this room waits for an answer, `"declined"` after a refusal until 2 minutes after it was sent, and `null` otherwise. `can_invite` is `false` when `invite_user` would get `INVITE_TOO_SOON` from this recipient.
+
+```json
+{
+  "type": "invitable",
+  "room": "uuid-room-id",
+  "payload": { "users": [{ "user_id": "jellyfin-user-id", "name": "Ana", "status": null, "can_invite": true }] },
+  "ts": 1678900000000,
+  "server_ts": 1678900000000
+}
+```
+
+### `room_invite`
+
+An invitation, sent to every connection of the invited account that has the feature and "do not disturb" off. `from` is the name in the inviter's signed token.
+
+```json
+{
+  "type": "room_invite",
+  "room": "uuid-room-id",
+  "payload": {
+    "id": "uuid-invite-id",
+    "room_name": "Alice's room",
+    "from": "Alice",
+    "from_user_id": "jellyfin-user-id",
+    "media_id": "32-hex-item-id",
+    "expires_in_ms": 120000
+  },
+  "ts": 1678900000000,
+  "server_ts": 1678900000000
+}
+```
+
+`media_id` is `null` when the room has no item.
+
+### `invite_closed`
+
+The invitation is over, sent to every connection of the invited account that has the feature. `join` is `true` only for the connection that accepted it. An invitation that just expires sends nothing: the client counts `expires_in_ms`.
+
+```json
+{
+  "type": "invite_closed",
+  "room": "uuid-room-id",
+  "payload": { "id": "uuid-invite-id", "join": false },
+  "ts": 1678900000000,
+  "server_ts": 1678900000000
+}
+```
+
 ### `queue_details`
 
 Suggestions and item availability, sent only to members that declared `queue_suggestions`. It follows every `queue_state`, is sent after a suggestion is added or dismissed, after a visible availability change, and after a reporting member leaves. The payload is built for each recipient.
@@ -1192,6 +1265,10 @@ Error response.
 | `CHAT_MESSAGE_TOO_LONG` | Chat text exceeds the configured limit |
 | `INVALID_QUEUE_PAYLOAD` | A queue message's payload is absent, malformed, or outside accepted bounds |
 | `INVALID_AWAY_PAYLOAD` | A `set_away` payload is absent, malformed, or has unknown fields |
+| `INVALID_INVITE_PAYLOAD` | A [direct invitation](#direct-invitations) message is malformed, or the client doesn't have `direct_invites` |
+| `USER_NOT_INVITABLE` | `invite_user` named an account that can't be invited now; the reason isn't given |
+| `INVITE_TOO_SOON` | The account was invited too recently, or too many invitations were sent |
+| `INVITE_EXPIRED` | The invitation answered is no longer available |
 | `INVALID_MODERATION_PAYLOAD` | A `remove_participant` payload is missing, malformed, or has unknown fields |
 | `INVALID_ADMINISTRATOR_PAYLOAD` | A `set_room_administrator` payload is missing or malformed |
 | `ADMINISTRATOR_ALREADY_ASSIGNED` | The room already has an Administrator |

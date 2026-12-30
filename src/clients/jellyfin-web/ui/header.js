@@ -48,7 +48,7 @@
   const PLAYER_PAGE_SELECTOR = '#videoOsdPage';
   const PLAYER_CONTROLS_SELECTOR = '.videoOsdBottom, .upNextContainer, button, a, input, select, textarea, [role="button"]';
   // OWP's own elements outside the panel: a press on them keeps it open.
-  const KEEP_PANEL_OPEN_SELECTOR = `.${HEADER_BTN_CLASS}, .owp-toast-container, .owp-toast-system, #owp-emoji-panel, #owp-emoji-autocomplete, #owp-chat-bell-menu, #owp-mention-list`;
+  const KEEP_PANEL_OPEN_SELECTOR = `.${HEADER_BTN_CLASS}, .owp-toast-container, .owp-toast-system, #owp-emoji-panel, #owp-emoji-autocomplete, #owp-chat-bell-menu, #owp-mention-list, #owp-invite-card`;
   const TEXT_FIELD_SELECTOR = 'input, textarea, [contenteditable]';
   const UP_NEXT_SELECTOR = '.owp-queue-next';
 
@@ -143,6 +143,7 @@
     // A strip that stays moves between the bar and the video at once.
     ui.updateQueueEnd?.();
     ui.updateAway?.();
+    ui.updateInviteCard?.();
   };
 
   // Draws the panel, then places it: the lobby's bubble needs its width.

@@ -226,6 +226,23 @@ describe('configuration page sync adjustment setting', () => {
   });
 });
 
+describe('configuration page direct invitations setting', () => {
+  const baseConfig = { JwtSecret: VALID_SECRET, SessionServerUrl: 'wss://media.example/ws' };
+
+  it('is on unless it was turned off, and saves being turned off', async () => {
+    const form = loadConfigPage(baseConfig);
+    await form.show();
+    assert.equal(form.fields.get('DirectInvitesEnabled').checked, true);
+    form.fields.get('DirectInvitesEnabled').checked = false;
+    await form.submit();
+    assert.equal(form.saved[0].DirectInvitesEnabled, false);
+
+    const off = loadConfigPage({ ...baseConfig, DirectInvitesEnabled: false });
+    await off.show();
+    assert.equal(off.fields.get('DirectInvitesEnabled').checked, false);
+  });
+});
+
 describe('configuration page appearance theme', () => {
   const baseConfig = {
     JwtSecret: VALID_SECRET,

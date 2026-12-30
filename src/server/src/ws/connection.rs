@@ -52,6 +52,8 @@ fn register_client(
         supports_room_permissions: false,
         supports_media_queue: false,
         supports_room_access: false,
+        supports_direct_invites: false,
+        do_not_disturb: None,
         supports_queue_suggestions: false,
         supports_queue_stop: false,
         supports_away: false,

@@ -15,6 +15,10 @@ WatchTogether adds synchronized rooms to Jellyfin, with shared playback controls
 - Hosts can create short-lived, room-specific invite links. The invite ticket does not contain a Jellyfin password, API token, or session token. Invites require configured JWT authentication.
 - The room bar shows connection and synchronization state, participant names and (with a compatible session server) participant playback status.
 
+## Direct invitations
+
+The host or the room Administrator selects **Share** in the room bar to copy the invite link or to invite someone who has Jellyfin Web open. The person gets a card with **Join** and **Not now**, and joins without waiting for approval, even if the room asks for it. Anyone can turn on **Do not disturb**, and the server administrator can turn the feature off for everyone. It needs authentication and an updated plugin, session server and clients.
+
 ## Series queue
 
 When the room is watching a TV episode, the host's client can fill a shared queue with the current episode and up to five following episodes. The room queue supports up to 20 items. The host can start an upcoming episode, move or remove upcoming items, and use Previous or Next; guests can view the queue. Missing episodes are skipped. A removed item is not restored by a page reload or host change.

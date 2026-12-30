@@ -26,6 +26,7 @@ const CHAT_HISTORY_FEATURE: &str = "chat_history";
 const CHAT_TYPING_FEATURE: &str = "chat_typing";
 const USER_AVATARS_FEATURE: &str = "user_avatars";
 const APP_HEARTBEAT_FEATURE: &str = "app_heartbeat";
+const DIRECT_INVITES_FEATURE: &str = "direct_invites";
 
 async fn refresh_room_capabilities(client_id: &str, state: &SharedState) {
     let state = state.read().await;
@@ -120,6 +121,9 @@ fn declared_features(payload: Option<&serde_json::Value>) -> Option<Vec<String>>
     if declared.contains(&PERSISTENT_ROOMS_FEATURE) {
         supported.push(PERSISTENT_ROOMS_FEATURE.to_string());
     }
+    if declared.contains(&DIRECT_INVITES_FEATURE) {
+        supported.push(DIRECT_INVITES_FEATURE.to_string());
+    }
     Some(supported)
 }
 
@@ -192,6 +196,16 @@ async fn handle_jwt_auth(
                 warn!("Auth failed, JWT name is empty after sanitization client_id={client_id}");
                 return false;
             };
+            // Only a signed token that allows it gets direct invitations.
+            let allows_invites = jwt_config.enabled && claims.direct_invites;
+            let features: Option<Vec<String>> = features.map(|features| {
+                features
+                    .iter()
+                    .filter(|f| allows_invites || *f != DIRECT_INVITES_FEATURE)
+                    .cloned()
+                    .collect()
+            });
+            let features = features.as_deref();
             let sender = {
                 let mut state = state.write().await;
                 if state
@@ -204,6 +218,14 @@ async fn handle_jwt_auth(
                 }
                 let sender = state.clients.get(client_id).map(|c| c.sender.clone());
                 if let Some(client) = state.clients.get_mut(client_id) {
+                    // The client says again after each sign-in. Until then, a
+                    // "do not disturb" of the same account still holds.
+                    if client.user_id != claims.sub || client.do_not_disturb != Some(true) {
+                        client.do_not_disturb = None;
+                    }
+                    client.supports_direct_invites = features.is_some_and(|features| {
+                        features.iter().any(|f| f == DIRECT_INVITES_FEATURE)
+                    });
                     client.authenticated = true;
                     client.user_id = claims.sub;
                     client.user_name = user_name.clone();
@@ -432,6 +454,11 @@ pub(in crate::ws) async fn handle_auth(
             features.retain(|f| f != PERSISTENT_ROOMS_FEATURE);
         }
     }
+    if !jwt_config.enabled {
+        if let Some(features) = features.as_mut() {
+            features.retain(|f| f != DIRECT_INVITES_FEATURE);
+        }
+    }
 
     if let Some(payload) = &parsed.payload {
         // Without signatures an administrator cannot be told apart; say so
@@ -545,6 +572,7 @@ mod tests {
                 exp: now + 300,
                 iat: now,
                 typ: typ.map(str::to_string),
+                direct_invites: false,
             },
             &EncodingKey::from_secret(jwt_config.secret.as_bytes()),
         )
@@ -562,6 +590,72 @@ mod tests {
             })),
             ts: crate::utils::now_ms(),
             server_ts: None,
+        }
+    }
+
+    #[tokio::test]
+    async fn direct_invites_need_a_signed_token_that_allows_them() {
+        let state = test_helpers::create_state();
+        let jwt_config = signed_jwt_config();
+        let (client, mut rx) = test_helpers::create_client_with_rx("", "", false);
+        state.write().await.clients.insert("c1".to_string(), client);
+        let now = (crate::utils::now_ms() / 1000) as usize;
+        let auth = |sub: &str, claim: Option<bool>| {
+            let mut claims = serde_json::json!({
+                "sub": sub, "name": "Ana", "aud": jwt_config.audience,
+                "iss": jwt_config.issuer, "exp": now + 300, "iat": now,
+            });
+            if let Some(claim) = claim {
+                claims["direct_invites"] = serde_json::json!(claim);
+            }
+            let key = EncodingKey::from_secret(jwt_config.secret.as_bytes());
+            let token = encode(&Header::default(), &claims, &key).unwrap();
+            auth_message(serde_json::json!({ "token": token, "features": ["direct_invites"] }))
+        };
+
+        // Each sign-in decides again, and the client says anew whether it
+        // wants to be disturbed, except that "do not disturb" holds.
+        for (claim, dnd, sub, kept) in [
+            (Some(true), None, "u1", None),
+            (None, Some(false), "u1", None),
+            (Some(false), Some(true), "u1", Some(true)),
+            (Some(true), Some(true), "u2", None),
+        ] {
+            state
+                .write()
+                .await
+                .clients
+                .get_mut("c1")
+                .unwrap()
+                .do_not_disturb = dnd;
+            handle_auth("c1", &auth(sub, claim), &state, &jwt_config).await;
+            let allowed = claim == Some(true);
+            let success = test_helpers::recv_msg(&mut rx).unwrap();
+            let expected: &[&str] = if allowed { &["direct_invites"] } else { &[] };
+            assert_eq!(
+                success.payload.unwrap()["features"],
+                serde_json::json!(expected)
+            );
+            while test_helpers::recv_msg(&mut rx).is_some() {}
+            let locked = state.read().await;
+            assert_eq!(locked.clients["c1"].supports_direct_invites, allowed);
+            assert_eq!(locked.clients["c1"].do_not_disturb, kept);
+        }
+    }
+
+    #[tokio::test]
+    async fn direct_invites_are_never_offered_without_authentication() {
+        for payload in [
+            serde_json::json!({ "features": ["direct_invites"] }),
+            serde_json::json!({ "token": "any", "features": ["direct_invites"] }),
+        ] {
+            let state = test_helpers::create_state();
+            let (client, mut rx) = test_helpers::create_client_with_rx("anonymous", "Ana", true);
+            state.write().await.clients.insert("c1".to_string(), client);
+            handle_auth("c1", &auth_message(payload), &state, &insecure_jwt_config()).await;
+            let success = test_helpers::recv_msg(&mut rx).unwrap();
+            assert_eq!(success.payload.unwrap()["features"], serde_json::json!([]));
+            assert!(!state.read().await.clients["c1"].supports_direct_invites);
         }
     }
 
@@ -723,6 +817,7 @@ mod tests {
                 exp: now + 3600,
                 iat: now,
                 typ: None,
+                direct_invites: false,
             },
             &EncodingKey::from_secret(jwt_config.secret.as_bytes()),
         )
@@ -812,6 +907,7 @@ mod tests {
                     exp: now + 3600,
                     iat: now,
                     typ: None,
+                    direct_invites: false,
                 },
                 &EncodingKey::from_secret(jwt_config.secret.as_bytes()),
             )
@@ -1052,6 +1148,7 @@ mod tests {
                     exp: now + 3600,
                     iat: now,
                     typ: None,
+                    direct_invites: false,
                 },
                 &EncodingKey::from_secret(jwt_config.secret.as_bytes()),
             )
@@ -1214,6 +1311,7 @@ mod tests {
                 exp: now + 3600,
                 iat: now,
                 typ: None,
+                direct_invites: false,
             },
             &EncodingKey::from_secret(jwt_config.secret.as_bytes()),
         )
@@ -1258,6 +1356,7 @@ mod tests {
                 exp: now + 3600,
                 iat: now,
                 typ: None,
+                direct_invites: false,
             },
             &EncodingKey::from_secret(jwt_config.secret.as_bytes()),
         )

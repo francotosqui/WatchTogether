@@ -89,9 +89,19 @@ As the host, the room bar has an **Invite** button (share icon) next to Chat. Se
 
 The link looks like `https://your-jellyfin/web/?owp_invite=<ticket>`. The ticket is scoped to that one room, expires after the configured **Invite TTL** (1 hour by default, 60 seconds to 24 hours), and stops working when the room closes. It never contains your Jellyfin password, API token, or session token.
 
-Guests do not see the Invite button. If an invite is invalid or expired, the client shows a toast and leaves you on the normal room list.
+Guests do not see the Invite button, except the room Administrator when [direct invitations](#inviting-someone-directly) are on. If an invite is invalid or expired, the client shows a toast and leaves you on the normal room list.
 
 > Invite links require JWT authentication (a configured plugin secret). In insecure development mode the button reports that invites are unavailable.
+
+## Inviting Someone Directly
+
+Instead of sending a link, select the **Invite** button (share icon) and pick a person under **Online now**. The same menu has **Copy** for the link. The [room Administrator](#room-administrator) can invite too.
+
+They get a card that says who invites them and what you are watching. **Join** takes them straight into the room, even if it asks for approval; **Not now** tells you so. An invitation lasts 2 minutes, and you can invite the same person again after a minute.
+
+- **Do not disturb:** turn it on at the bottom of the Watch Party panel, outside a room. Nobody sees you online or can invite you. It is kept in that browser.
+- **Who is not listed:** only people with Jellyfin Web open (or an app that shows it, such as Jellyfin Desktop). TV apps and other native apps do not get invitations. Someone already in your room, or blocked from it, is not listed either.
+- The server administrator can turn direct invitations off. They also need authentication.
 
 ## Host Controls
 
@@ -102,7 +112,7 @@ As the host, your actions control everyone:
 | Play | All clients start playing |
 | Pause | All clients pause |
 | Seek | All clients jump to that position |
-| Invite | Copies a short-lived room invite link |
+| Invite | Copies a short-lived room invite link, or [invites someone directly](#inviting-someone-directly) |
 | Close panel | Room stays active |
 | Leave the player | Host role passes to the earliest compatible participant; the room stays open |
 | Connection drops | Your host role is held for 10 seconds while the client reconnects; after that it passes to a compatible participant |
@@ -117,7 +127,7 @@ participant list.
 
 The **Owner** badge marks the host of the room. The host can name one other person as **Administrator** to help run it: open **Participants** (people icon), select the **...** button beside the person, choose **Make administrator** and confirm. The same menu has **Remove administrator role**.
 
-The Administrator can seek, manage the queue (add, move and remove items, go to another one, accept or dismiss suggestions, cancel the up-next countdown), start a waiting room right away, and remove or block guests. Inviting, guest permissions, room access, join requests, appointing an Administrator, saving the room and closing it for everyone stay with the host. If the host leaves, the Administrator is the first in line to take over.
+The Administrator can seek, manage the queue (add, move and remove items, go to another one, accept or dismiss suggestions, cancel the up-next countdown), start a waiting room right away, and remove or block guests. Sharing the invite link, guest permissions, room access, join requests, appointing an Administrator, saving the room and closing it for everyone stay with the host. If the host leaves, the Administrator is the first in line to take over.
 
 The role belongs to the person's Jellyfin account, so it stays if they rejoin the room. It needs a session server and clients that support it.
 
@@ -210,7 +220,7 @@ In a room the panel becomes a single bar at the top right (below the header when
 - **Chat** (chat icon) - Opens the chat; a red badge counts unread messages
 - **Sync adjustment** (circular arrows, guests only, when the administrator enables it) - Shows how far you are from the host and lets you nudge your video toward them; see [Sync adjustment](#sync-adjustment)
 - **Queue** (list icon) - Opens the room's queue and library search; see [Using the room queue](#using-the-room-queue)
-- **Invite** (share icon, host only) - Copies a short-lived invite link that joins people to this room automatically
+- **Invite** (share icon, host and room Administrator) - Opens the invite link and who is online; see [Inviting someone directly](#inviting-someone-directly). Without direct invitations it is for the host only and copies the link at once
 - **Leave** (exit icon) - Guests confirm leaving normally. On a compatible server, a host with other participants can choose **Leave** to pass the room to the named next host or **Close for everyone** to end it. A host who is alone, or connected to an older server, sees the existing **Close room** confirmation.
 - **Close (X)** - Only hides the bar: you stay in the room
 

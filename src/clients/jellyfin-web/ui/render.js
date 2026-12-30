@@ -17,6 +17,7 @@
       ui.updateRoomListUI();
       updateCreateRoomButton();
       updateServerLabel();
+      ui.updateDoNotDisturb?.();
       ui.renderHomeWatchParties();
       ui.updateSavedSessions?.();
       return;
@@ -57,6 +58,7 @@
       }
     }
     ui.updateSavedSessions?.();
+    ui.updateDoNotDisturb?.();
     // Leaving the room also takes its "up next" strip off the page.
     if (!state.inRoom && ui.updateQueue) ui.updateQueue();
     if (!state.inRoom) ui.updateAway?.();

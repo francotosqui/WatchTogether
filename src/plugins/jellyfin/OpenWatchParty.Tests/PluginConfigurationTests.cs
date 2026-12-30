@@ -1,3 +1,4 @@
+using System.Xml.Serialization;
 using OpenWatchParty.Plugin.Configuration;
 using OpenWatchParty.Plugin.Controllers;
 using Xunit;
@@ -157,6 +158,29 @@ public class PluginConfigurationTests
     }
 
     [Fact]
+    public void DirectInvites_DefaultIsEnabled()
+    {
+        var config = new PluginConfiguration();
+        Assert.True(config.DirectInvitesEnabled);
+    }
+
+    [Theory]
+    [InlineData("", true)]
+    [InlineData("<DirectInvitesEnabled>true</DirectInvitesEnabled>", true)]
+    [InlineData("<DirectInvitesEnabled>false</DirectInvitesEnabled>", false)]
+    public void DirectInvites_AreEnabledInAConfigurationSavedWithoutThem(string element, bool expected)
+    {
+        // Jellyfin stores the configuration with XmlSerializer; an older file has no such element.
+        var serializer = new XmlSerializer(typeof(PluginConfiguration));
+        using var reader = new StringReader(
+            $"<PluginConfiguration><JwtAudience>OpenWatchParty</JwtAudience>{element}</PluginConfiguration>");
+
+        var config = Assert.IsType<PluginConfiguration>(serializer.Deserialize(reader));
+
+        Assert.Equal(expected, config.DirectInvitesEnabled);
+    }
+
+    [Fact]
     public void Appearance_DefaultsTo55PercentAnd14Px()
     {
         var config = new PluginConfiguration();
@@ -218,6 +242,7 @@ public class PluginConfigurationTests
         // Loading and saving the checkbox is covered by tests/config-page-syncplay.test.js.
         Assert.Contains("id=\"HideNativeSyncPlayButton\"", page, StringComparison.Ordinal);
         Assert.Contains("id=\"ShowSyncNudgeButton\"", page, StringComparison.Ordinal);
+        Assert.Contains("id=\"DirectInvitesEnabled\"", page, StringComparison.Ordinal);
         Assert.Contains("id=\"AppearanceOpacity\" min=\"40\" max=\"100\" step=\"5\"", page, StringComparison.Ordinal);
         Assert.Contains("id=\"AppearanceTextSize\" min=\"12\" max=\"18\" step=\"1\"", page, StringComparison.Ordinal);
         Assert.Contains("id=\"ResetAppearanceButton\"", page, StringComparison.Ordinal);

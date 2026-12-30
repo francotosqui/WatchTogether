@@ -4,6 +4,11 @@
 
 ### Added
 
+- **Direct invitations:** the host or the room Administrator selects Share,
+  sees who has Jellyfin Web open and invites them. The person gets a card with
+  **Join** and **Not now**, and joins without waiting for approval. Anyone can
+  turn on **Do not disturb**, and the server administrator can turn the feature
+  off. Update the plugin and the session server together.
 - **Be right back:** anyone can pause the room for everyone while they step
   away. A notice stays up saying who the room waits for, and the room starts
   again with a countdown when the last one returns. Update the plugin and the

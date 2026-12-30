@@ -1,5 +1,6 @@
 mod admin;
 mod auth;
+mod direct_invites;
 mod limits;
 mod messaging;
 mod metrics;

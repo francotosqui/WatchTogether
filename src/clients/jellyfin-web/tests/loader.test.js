@@ -120,7 +120,7 @@ describe('plugin loader base path', () => {
     });
     const scripts = await waitForLoad(harness);
 
-    assert.equal(scripts.length, 53);
+    assert.equal(scripts.length, 55);
     assert.equal(scripts[0], 'http://localhost:8096/OpenWatchParty/Client/state.js?v=root-version');
     assert.ok(scripts.every(src => src.startsWith('http://localhost:8096/OpenWatchParty/Client/')));
   });
@@ -231,17 +231,17 @@ describe('plugin loader failure recovery', () => {
     const retriedModules = harness.scripts.slice(beforeRetry).map(script => script.module);
     assert.equal(loader.state, 'loaded');
     assert.equal(harness.OWP.__loaded, true);
-    assert.equal(loader.loadedModules.size, 53);
+    assert.equal(loader.loadedModules.size, 55);
     assert.equal(retriedModules.includes('state.js'), false);
     assert.equal(retriedModules.includes('utils/time.js'), false);
     assert.equal(harness.initCount, 1);
-    assert.equal(harness.scripts.length, 55);
+    assert.equal(harness.scripts.length, 57);
 
     const loadedPromise = loader.promise;
     assert.equal(loader.retry(), loadedPromise);
     harness.inject();
     assert.equal(harness.initCount, 1);
-    assert.equal(harness.scripts.length, 55);
+    assert.equal(harness.scripts.length, 57);
   });
 
   it('recovers a failed room view before loading the renderer or initializing', async () => {
@@ -369,7 +369,7 @@ describe('plugin loader preload', () => {
     const harness = createHarness();
     await harness.OWP.loader.promise;
 
-    assert.equal(harness.links.length, 53);
+    assert.equal(harness.links.length, 55);
     assert.equal(harness.linked.size, 0);
   });
 
@@ -384,7 +384,7 @@ describe('plugin loader preload', () => {
 
     fail = false;
     const before = harness.links.length;
-    const missing = 53 - loader.loadedModules.size;
+    const missing = 55 - loader.loadedModules.size;
     const retry = loader.retry();
     const retried = harness.links.slice(before).map(resolved);
     assert.equal(retried.length, missing);

@@ -186,7 +186,8 @@ When authentication is enabled, the generated token contains:
   "iss": "Jellyfin",
   "iat": 1678900000,
   "exp": 1678903600,
-  "jti": "unique-token-id"
+  "jti": "unique-token-id",
+  "direct_invites": true
 }
 ```
 
@@ -205,6 +206,7 @@ are string claims, and `jti` is generated per token.
 | `iat` | Issued at timestamp |
 | `exp` | Expiration timestamp |
 | `jti` | Unique token identifier |
+| `direct_invites` | JSON boolean `true`, in session tokens only, while **Direct invitations** is enabled. Absent otherwise, and never in administrator tokens. The session server offers the [`direct_invites` feature](/technical/protocol/) only for a token that carries it. |
 
 ## Error Responses
 
@@ -322,6 +324,7 @@ curl -X POST \
     "AllowAutoDetectedSessionServer": false,
     "HideNativeSyncPlayButton": false,
     "ShowSyncNudgeButton": false,
+    "DirectInvitesEnabled": true,
     "AppearanceOpacity": 55,
     "AppearanceTextSize": 14,
     "AppearancePreset": "glass"
@@ -345,6 +348,7 @@ curl -X POST \
 | `AllowAutoDetectedSessionServer` | bool | `false` | Explicitly permits same-host, port-3000 auto-detection when `SessionServerUrl` is empty. Without it, token issuance returns HTTP 503. |
 | `HideNativeSyncPlayButton` | bool | `false` | Hides Jellyfin's built-in SyncPlay controls in Jellyfin Web headers. |
 | `ShowSyncNudgeButton` | bool | `false` | Gives guests a local sync-adjustment control; it does not issue a room seek. |
+| `DirectInvitesEnabled` | bool | `true` | Adds the `direct_invites` claim to session tokens, so hosts can see who has Jellyfin Web open and invite them. A configuration saved without it stays `true`. |
 | `AppearanceOpacity` | int | `55` | Opacity from 40 to 100, rounded to steps of 5. Applies to the room bar, drop-downs, lobby panel, up-next strip and toasts. |
 | `AppearanceTextSize` | int | `14` | Base text size from 12 to 18 px for those surfaces; icons and spacing scale with it. |
 | `AppearancePreset` | string | `"glass"` | Colors of those surfaces: `glass`, `solid`, `light`, `contrast` or `jellyfin`. Any other value is stored as `glass`. |

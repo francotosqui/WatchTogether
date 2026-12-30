@@ -18,6 +18,7 @@ src/
 ├── tasks.rs          # Background tasks (zombie cleanup, shutdown)
 ├── messaging.rs      # Message sending functions
 ├── auth.rs           # JWT and invite-ticket validation
+├── direct_invites.rs # Who can be invited, and the invitations
 ├── trust.rs          # Versioned public-key trust store
 ├── metrics.rs        # Prometheus counters and readiness state
 ├── utils.rs          # Utilities (timestamp)
@@ -34,6 +35,7 @@ src/
 │       ├── away.rs       # set_away: pausing and resuming for who is away
 │       ├── chat.rs       # Chat message handler
 │       ├── create.rs     # Room creation
+│       ├── direct_invites.rs # Do not disturb, the online list and invitations
 │       ├── join.rs       # Room joining
 │       ├── misc.rs       # Ping, list_rooms, etc.
 │       ├── playback.rs   # player_event, state_update, ready
@@ -107,6 +109,8 @@ Represents a connected WebSocket client.
 | `supports_media_queue` | `bool` | Negotiated room-queue capability: the client gets `queue_state` |
 | `supports_queue_stop` | `bool` | Negotiated `queue_stop`: the client gets the room's stop mark |
 | `supports_away` | `bool` | Negotiated `away`: the client gets who is away |
+| `supports_direct_invites` | `bool` | Negotiated `direct_invites`, which also needs the token's claim |
+| `do_not_disturb` | `Option<bool>` | From `set_do_not_disturb`; `None` until the client says, and then it is neither listed nor invited |
 | `supports_app_heartbeat` | `bool` | Negotiated `app_heartbeat`: only application messages refresh `last_seen` |
 | `message_count` | `u32` | Messages sent in current rate-limit window |
 | `last_reset` | `Instant` | Monotonic time of last rate-limit window reset |
@@ -303,6 +307,16 @@ resumes the room through the same path as its own `player_event`
 host's older `state_update`. Any play or advance clears the list. A disconnect,
 unlike a leave, keeps the away member's user id so that a rejoin restores it.
 See [`set_away`](/technical/protocol/#set_away).
+
+#### `set_do_not_disturb`, `list_invitable`, `invite_user`, `answer_invite`
+[Direct invitations](/technical/protocol/#direct-invitations). The state is in
+`ServerState::direct_invites` (`direct_invites.rs`), not in the rooms and never
+saved: the invitations, pruned after 2 minutes when used, and a one-minute log
+of what was sent for the rate limits. Accepting checks everything again under
+the write lock and adds the account to the room's `admitted_users`.
+`broadcast_room_list`, which follows every change of rooms or members, first
+closes the invitations whose room is gone or whose account is now in it or
+blocked.
 
 ## Room limits
 

@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use crate::types::ServerState;
 
 /// Message types a client can send, as named on the wire.
-pub const CLIENT_MESSAGE_TYPES: [&str; 40] = [
+pub const CLIENT_MESSAGE_TYPES: [&str; 44] = [
     "set_room_access",
     "cancel_join",
     "answer_join",
@@ -51,11 +51,15 @@ pub const CLIENT_MESSAGE_TYPES: [&str; 40] = [
     "readiness",
     "start_now",
     "admin_close_room",
+    "set_do_not_disturb",
+    "list_invitable",
+    "invite_user",
+    "answer_invite",
     "unknown",
 ];
 
 /// Message types the server sends, plus `other` for anything not listed.
-pub const SERVER_MESSAGE_TYPES: [&str; 33] = [
+pub const SERVER_MESSAGE_TYPES: [&str; 36] = [
     "room_access",
     "join_requests",
     "join_pending",
@@ -88,11 +92,14 @@ pub const SERVER_MESSAGE_TYPES: [&str; 33] = [
     "start_state",
     "chat_history",
     "admin_rooms",
+    "invitable",
+    "room_invite",
+    "invite_closed",
     "other",
 ];
 
 /// Error codes the server sends, plus `other` for anything not listed.
-pub const ERROR_CODES: [&str; 45] = [
+pub const ERROR_CODES: [&str; 49] = [
     "AUTHENTICATION_REQUIRED",
     "AUTHENTICATION_FAILED",
     "AUTHENTICATION_EXPIRED",
@@ -137,6 +144,10 @@ pub const ERROR_CODES: [&str; 45] = [
     "ADMIN_CONNECTION_RESTRICTED",
     "ROOM_LIMIT_REACHED",
     "USER_ROOM_LIMIT_REACHED",
+    "INVALID_INVITE_PAYLOAD",
+    "USER_NOT_INVITABLE",
+    "INVITE_TOO_SOON",
+    "INVITE_EXPIRED",
     "other",
 ];
 

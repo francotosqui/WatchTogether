@@ -62,6 +62,7 @@ public class OpenWatchPartyController : ControllerBase
         "ui/home.js",
         "ui/queue.js",
         "ui/away.js",
+        "ui/direct-invites.js",
         "ui/guest-controls.js",
         "ui/render.js",
         "ui/header.js",
@@ -85,6 +86,7 @@ public class OpenWatchPartyController : ControllerBase
         "ws/handlers/clock.js",
         "ws/connection.js",
         "app/invite.js",
+        "app/direct-invites.js",
         "app/saved-sessions.js",
         "app/queue.js",
         "app/tracks.js",
@@ -605,6 +607,8 @@ public class OpenWatchPartyController : ControllerBase
         int? ttlSeconds = null)
     {
         var ttl = ttlSeconds ?? config.TokenTtlSeconds;
+        // Administrator tokens never join rooms, so they never carry the permission.
+        var directInvites = tokenType == null && config.DirectInvitesEnabled;
         if (keyStore?.TryLoadActive(out var asymmetricIssuer, out var kid, out var rsa) == true
             && rsa != null)
         {
@@ -617,7 +621,7 @@ public class OpenWatchPartyController : ControllerBase
                     CryptoProviderFactory = new CryptoProviderFactory { CacheSignatureProviders = false }
                 };
                 var credentials = new SigningCredentials(key, SecurityAlgorithms.RsaSha256);
-                return BuildToken(userId, userName, asymmetricIssuer, config.JwtAudience, ttl, credentials, kid, tokenType);
+                return BuildToken(userId, userName, asymmetricIssuer, config.JwtAudience, ttl, credentials, kid, tokenType, directInvites);
             }
         }
         return BuildToken(
@@ -628,7 +632,8 @@ public class OpenWatchPartyController : ControllerBase
             ttl,
             GetSigningCredentials(config.JwtSecret),
             null,
-            tokenType);
+            tokenType,
+            directInvites);
     }
 
     internal static string BuildToken(
@@ -639,7 +644,8 @@ public class OpenWatchPartyController : ControllerBase
         int ttlSeconds,
         SigningCredentials credentials,
         string? kid,
-        string? tokenType = null)
+        string? tokenType = null,
+        bool directInvites = false)
     {
 
         var claims = new List<Claim>
@@ -652,6 +658,8 @@ public class OpenWatchPartyController : ControllerBase
         // Only administrator tokens carry a type: the session server refuses any
         // typed token as a session token.
         if (tokenType != null) claims.Add(new Claim("typ", tokenType));
+        // A JSON boolean; when the setting is off the claim is simply absent.
+        if (directInvites) claims.Add(new Claim("direct_invites", "true", ClaimValueTypes.Boolean));
 
         // Note: aud and iss are set via constructor parameters only — adding them
         // to the claims array too would produce JSON arrays instead of strings,

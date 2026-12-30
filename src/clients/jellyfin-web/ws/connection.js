@@ -129,6 +129,7 @@
 
   const resetConnectionSession = () => {
     OWP.savedSessions?.reset();
+    OWP.directInvites?.reset();
     Object.assign(state, OWP.stateFactories.createConnectionSessionState());
   };
 
@@ -225,6 +226,9 @@
       case 'queue_details': h.handleQueueDetails(msg); break;
       case 'queue_stop': h.handleQueueStop(msg); break;
       case 'away': h.handleAway(msg); break;
+      case 'invitable': h.handleInvitable(msg); break;
+      case 'room_invite': h.handleRoomInvite(msg); break;
+      case 'invite_closed': h.handleInviteClosed(msg); break;
       case 'start_state': h.handleStartState(msg); break;
       case 'chat_history': h.handleChatHistory(msg); break;
       case 'error': h.handleError(msg); break;
@@ -259,7 +263,7 @@
           return;
         }
       }
-      if (!state.inRoom || msg.room === state.roomId || !msg.room || msg.type === 'room_state' || ['join_pending', 'join_rejected'].includes(msg.type)
+      if (!state.inRoom || msg.room === state.roomId || !msg.room || msg.type === 'room_state' || ['join_pending', 'join_rejected', 'room_invite', 'invite_closed'].includes(msg.type)
         || (msg.type === 'error' && msg.room === state.pendingJoin?.roomId)) {
         handleMessage(msg);
       }

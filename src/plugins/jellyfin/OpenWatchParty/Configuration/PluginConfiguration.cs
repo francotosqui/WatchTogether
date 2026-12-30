@@ -87,6 +87,13 @@ public class PluginConfiguration : BasePluginConfiguration
     public bool ShowSyncNudgeButton { get; set; }
 
     /// <summary>
+    /// Gets or sets a value indicating whether hosts can see who has Jellyfin Web open and invite them.
+    /// Enabled by default, also for a configuration saved without it; each person can still turn on
+    /// "Do not disturb". It needs authentication.
+    /// </summary>
+    public bool DirectInvitesEnabled { get; set; } = true;
+
+    /// <summary>
     /// Gets or sets the opacity, in percent, of the room bar, its drop-downs, the lobby panel and the
     /// toasts over the player. Between 40 and 100 in steps of 5; 55 by default.
     /// </summary>

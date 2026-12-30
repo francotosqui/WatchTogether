@@ -13,6 +13,8 @@ pub struct ServerState {
     pub saved_room_store: Option<crate::persistence::SavedRoomStore>,
     pub saved_session_operations: HashMap<String, u64>,
     pub limits: crate::limits::RoomLimits,
+    /// Invitations to people outside a room; never saved.
+    pub direct_invites: crate::direct_invites::DirectInvites,
 }
 
 #[derive(Debug, Clone)]
@@ -47,6 +49,12 @@ pub struct Client {
     /// life: a proxy can send them for a client that is gone.
     pub supports_app_heartbeat: bool,
     pub supports_room_access: bool,
+    /// May see who is online and be invited: asked for by the client and
+    /// allowed by its token.
+    pub supports_direct_invites: bool,
+    /// From `set_do_not_disturb`. Until it arrives the connection is neither
+    /// listed nor invited.
+    pub do_not_disturb: Option<bool>,
     /// When this client's last `chat_typing` start was relayed, for its rate limit.
     pub last_typing_ms: u64,
     pub message_count: u32,
@@ -310,6 +318,10 @@ pub enum ClientMessageType {
     Readiness,
     StartNow,
     AdminCloseRoom,
+    SetDoNotDisturb,
+    ListInvitable,
+    InviteUser,
+    AnswerInvite,
     #[serde(other)]
     Unknown,
 }
@@ -358,6 +370,10 @@ impl ClientMessageType {
             Self::Readiness => "readiness",
             Self::StartNow => "start_now",
             Self::AdminCloseRoom => "admin_close_room",
+            Self::SetDoNotDisturb => "set_do_not_disturb",
+            Self::ListInvitable => "list_invitable",
+            Self::InviteUser => "invite_user",
+            Self::AnswerInvite => "answer_invite",
             Self::Unknown => "unknown",
         }
     }
@@ -404,6 +420,9 @@ pub enum ServerMessageType {
     StartState,
     ChatHistory,
     AdminRooms,
+    Invitable,
+    RoomInvite,
+    InviteClosed,
 }
 
 impl ServerMessageType {
@@ -446,6 +465,9 @@ impl ServerMessageType {
             Self::StartState => "start_state",
             Self::ChatHistory => "chat_history",
             Self::AdminRooms => "admin_rooms",
+            Self::Invitable => "invitable",
+            Self::RoomInvite => "room_invite",
+            Self::InviteClosed => "invite_closed",
         }
     }
 }
@@ -539,6 +561,9 @@ mod tests {
             "queue_state",
             "queue_details",
             "start_state",
+            "invitable",
+            "room_invite",
+            "invite_closed",
         ] {
             for fixture in [
                 serde_json::json!({"type":name,"ts":0}),
@@ -715,6 +740,10 @@ mod tests {
             Readiness,
             StartNow,
             AdminCloseRoom,
+            SetDoNotDisturb,
+            ListInvitable,
+            InviteUser,
+            AnswerInvite,
         ] {
             let wire = serde_json::to_string(&message_type).unwrap();
             assert_eq!(wire, format!("\"{}\"", message_type.as_str()));

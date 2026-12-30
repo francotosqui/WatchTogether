@@ -73,6 +73,22 @@ Generated tokens contain:
 | `iss` | Issuer (configurable) |
 | `iat` | Issued at timestamp |
 | `exp` | Expiration timestamp |
+| `direct_invites` | `true` in session tokens while direct invitations are enabled; otherwise absent |
+
+### Direct invitations
+
+With **Direct invitations** enabled (the default) and authentication on, the host
+and the Administrator of a room can see the display name of the accounts that
+have Jellyfin Web open and are not in that room, and invite them. Accepting an
+invitation admits that account even if the room asks for approval. An
+invitation lasts two minutes. Accounts blocked from the room and anyone with
+**Do not disturb** on are not listed.
+
+Each person turns **Do not disturb** on for themselves, so nobody sees them
+online or can invite them. The server administrator turns the feature off for
+everyone with the checkbox in the plugin settings. Tokens already issued keep
+the permission: someone already connected keeps it until they reload Jellyfin
+Web or their token is renewed.
 
 ### Token Lifetime
 

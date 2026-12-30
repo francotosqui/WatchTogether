@@ -1,11 +1,11 @@
 use super::constants::MAX_MESSAGE_SIZE;
 use super::handlers::{
     handle_auth, handle_chat_message, handle_chat_typing, handle_client_log, handle_close_room,
-    handle_create_room, handle_join_room, handle_leave_room, handle_participant_status,
-    handle_participant_tracks, handle_ping, handle_playback, handle_queue,
-    handle_queue_suggestions, handle_readiness, handle_ready, handle_remove_participant,
-    handle_set_away, handle_set_room_administrator, handle_set_room_permissions, handle_start_now,
-    handle_unknown, replace_previous_connections,
+    handle_create_room, handle_direct_invites, handle_join_room, handle_leave_room,
+    handle_participant_status, handle_participant_tracks, handle_ping, handle_playback,
+    handle_queue, handle_queue_suggestions, handle_readiness, handle_ready,
+    handle_remove_participant, handle_set_away, handle_set_room_administrator,
+    handle_set_room_permissions, handle_start_now, handle_unknown, replace_previous_connections,
 };
 use crate::auth::JwtConfig;
 use crate::messaging::{send_room_list, send_to_client};
@@ -97,6 +97,10 @@ pub(super) enum ErrorCode {
     AdminConnectionRestricted,
     RoomLimitReached,
     UserRoomLimitReached,
+    InvalidInvitePayload,
+    UserNotInvitable,
+    InviteTooSoon,
+    InviteExpired,
 }
 
 pub(super) fn error_message(
@@ -403,6 +407,10 @@ pub(super) async fn client_msg(
             super::handlers::access::handle_access(client_id, &parsed, state, jwt_config).await;
         }
         ClientMessageType::StartNow => handle_start_now(client_id, &parsed, state).await,
+        ClientMessageType::SetDoNotDisturb
+        | ClientMessageType::ListInvitable
+        | ClientMessageType::InviteUser
+        | ClientMessageType::AnswerInvite => handle_direct_invites(client_id, &parsed, state).await,
         ClientMessageType::Unknown => handle_unknown(client_id, state).await,
     }
     false
@@ -718,6 +726,10 @@ mod tests {
             ),
             (ErrorCode::RoomLimitReached, "ROOM_LIMIT_REACHED"),
             (ErrorCode::UserRoomLimitReached, "USER_ROOM_LIMIT_REACHED"),
+            (ErrorCode::InvalidInvitePayload, "INVALID_INVITE_PAYLOAD"),
+            (ErrorCode::UserNotInvitable, "USER_NOT_INVITABLE"),
+            (ErrorCode::InviteTooSoon, "INVITE_TOO_SOON"),
+            (ErrorCode::InviteExpired, "INVITE_EXPIRED"),
         ];
         for (code, expected) in cases {
             assert_eq!(serde_json::to_value(code).unwrap(), expected);

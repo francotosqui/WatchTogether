@@ -97,12 +97,15 @@
     });
   };
 
-  const joinRoom = (id, isReconnect = false, inviteTicket = '') => {
-    if (state.inRoom && !isReconnect && !inviteTicket && state.rooms.some(room => room.id === id && room.approval)) {
+  // `invited` is a join after accepting a direct invitation: like an invite
+  // link, it needs no approval.
+  const joinRoom = (id, isReconnect = false, inviteTicket = '', invited = false) => {
+    if (state.inRoom && !isReconnect && !inviteTicket && !invited && state.rooms.some(room => room.id === id && room.approval)) {
       OWP.ui?.showToast?.(t('leaveToAskToJoin'));
       return;
     }
     state.cancelledJoinRoomId = '';
+    state.invitedRoomId = invited && state.inRoom && state.roomId !== id ? id : '';
     // An invite join without a connection keeps its ticket: the next
     // authentication consumes it again.
     if (inviteTicket && !connected()) {
@@ -112,7 +115,7 @@
     const room = state.rooms.find(room => room.id === id);
     const previous = [state.pendingJoin, state.joinOutcome].find(join => join?.roomId === id);
     state.joinOutcome = null;
-    state.pendingJoin = !inviteTicket && (previous || (state.serverFeatures.includes('room_access') && room?.approval))
+    state.pendingJoin = !inviteTicket && !invited && (previous || (state.serverFeatures.includes('room_access') && room?.approval))
       ? { roomId: id, roomName: room?.name || previous?.roomName || t('unknown'), hostName: previous?.hostName || t('host') }
       : null;
     OWP.ui?.updateRoomListUI?.();
@@ -127,7 +130,9 @@
     // waits for the next authentication, as a rejoin does, instead of being lost.
     const deferred = !connected();
     state.rejoinPending = isReconnect || deferred;
-    if (!state.inRoom || !state.pendingJoin) state.roomId = id;
+    // An invited member keeps its room until the new one answers, so that
+    // nothing of the old room is carried into it.
+    if (!state.inRoom || (!state.pendingJoin && !invited)) state.roomId = id;
     if (deferred) return;
     const userName = state.userName
       || window.ApiClient?._currentUser?.Name

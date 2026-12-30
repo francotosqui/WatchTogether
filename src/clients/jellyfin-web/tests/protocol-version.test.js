@@ -109,7 +109,7 @@ describe('protocol version negotiation', () => {
 
     const auth = socket.sent.find(message => message.type === 'auth');
     assert.equal(auth.payload.protocol_version, OWP.constants.PROTOCOL_VERSION);
-    assert.deepEqual(auth.payload.features, ['host_transfer', 'participant_status', 'participant_tracks', 'shared_playback_control', 'room_moderation', 'media_queue', 'queue_suggestions', 'queue_stop', 'away', 'start_when_ready', 'room_permissions', 'chat_history', 'room_access', 'room_administrator', 'persistent_rooms', 'chat_typing', 'user_avatars', 'app_heartbeat']);
+    assert.deepEqual(auth.payload.features, ['host_transfer', 'participant_status', 'participant_tracks', 'shared_playback_control', 'room_moderation', 'media_queue', 'queue_suggestions', 'queue_stop', 'away', 'start_when_ready', 'room_permissions', 'chat_history', 'room_access', 'room_administrator', 'persistent_rooms', 'chat_typing', 'user_avatars', 'app_heartbeat', 'direct_invites']);
     assert.equal(auth.payload.token, 'jwt-token');
   });
 

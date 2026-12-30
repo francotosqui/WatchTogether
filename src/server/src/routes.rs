@@ -950,6 +950,7 @@ mod tests {
                 exp: expiration as usize,
                 iat: (crate::utils::now_ms() / 1000) as usize,
                 typ: None,
+                direct_invites: false,
             },
             &EncodingKey::from_secret(config.secret.as_bytes()),
         )
@@ -1322,6 +1323,7 @@ mod tests {
                 exp: expiration as usize,
                 iat: (crate::utils::now_ms() / 1000) as usize,
                 typ: None,
+                direct_invites: false,
             },
             &EncodingKey::from_secret(config.secret.as_bytes()),
         )

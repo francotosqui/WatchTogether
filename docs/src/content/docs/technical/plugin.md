@@ -44,6 +44,7 @@ The client modules live in `src/clients/jellyfin-web`; MSBuild embeds those Java
 | `AllowAutoDetectedSessionServer` | `false` | Must be enabled to permit same-host port-3000 discovery when `SessionServerUrl` is empty; otherwise token issuance returns HTTP 503. |
 | `HideNativeSyncPlayButton` | `false` | Controls whether Jellyfin's built-in SyncPlay header controls are hidden in the web client. |
 | `ShowSyncNudgeButton` | `false` | Enables the guest-only local sync adjustment control. |
+| `DirectInvitesEnabled` | `true` | Lets hosts invite whoever has Jellyfin Web open. A configuration saved without it stays enabled. |
 | `AppearanceOpacity`, `AppearanceTextSize` | `55`, `14` | Opacity is clamped and rounded to 40–100 by 5; text size is clamped to 12–18 px. These values style the room bar, its menus, lobby panel, up-next strip and toasts. |
 | `AppearancePreset` | `"glass"` | The colors of the same elements: `glass`, `solid`, `light`, `contrast` or `jellyfin`; any other value is stored as `glass`. |
 
@@ -56,11 +57,11 @@ The admin page reads and saves these fields through Jellyfin's standard plugin c
 - `GET /OpenWatchParty/ClientScript` returns the small loader script. Its ETag supports conditional requests. `v` determines caching: the current content hash receives one-year immutable caching, any other supplied value receives `no-store`, and a request without `v` receives one-hour public caching.
 - `GET /OpenWatchParty/Client/{path}` serves only paths in `AllowedClientModules`. It uses the same versioned cache policy and per-asset ETag behavior. Unknown modules return 404 and invalid paths return 400.
 
-The allow-list contains the 40 modules loaded by `plugin.js`; test files and arbitrary embedded resources are not routable through this endpoint.
+The allow-list contains the 55 modules loaded by `plugin.js`; test files and arbitrary embedded resources are not routable through this endpoint.
 
 ### Session token
 
-`GET /OpenWatchParty/Token` requires Jellyfin authentication and a user ID claim. It returns the session WebSocket URL, protocol version 1, appearance and SyncPlay settings, invite TTL, and either a JWT or an explicit insecure-mode response. Shared-secret tokens use HS256; an activated plugin-managed RSA key uses RS256. A JWT includes `sub`, `name`, `aud`, `iss`, `iat`, `exp` and a unique `jti`; issuer and audience are serialized as strings.
+`GET /OpenWatchParty/Token` requires Jellyfin authentication and a user ID claim. It returns the session WebSocket URL, protocol version 1, appearance and SyncPlay settings, invite TTL, and either a JWT or an explicit insecure-mode response. Shared-secret tokens use HS256; an activated plugin-managed RSA key uses RS256. A JWT includes `sub`, `name`, `aud`, `iss`, `iat`, `exp` and a unique `jti`; issuer and audience are serialized as strings. While `DirectInvitesEnabled` is on, session tokens also carry the boolean `direct_invites: true`; administrator tokens never do.
 
 The endpoint rejects invalid session URLs and unapproved automatic discovery with HTTP 503 before returning a token. JWT issuance is limited to 30 requests per user in a fixed one-minute window. The no-token insecure response is returned before that limiter is acquired. See [REST API](/technical/api/#get-openwatchpartytoken) for response shapes and status codes.
 

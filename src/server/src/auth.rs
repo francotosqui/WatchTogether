@@ -20,6 +20,9 @@ pub struct Claims {
     /// `ADMIN_TOKEN_TYPE`, so neither can stand in for the other.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub typ: Option<String>,
+    /// The plugin allows this session direct invitations.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub direct_invites: bool,
 }
 
 /// `typ` of the short tokens the plugin issues to Jellyfin administrators for
@@ -228,6 +231,7 @@ impl JwtConfig {
                 exp: 0,
                 iat: 0,
                 typ: None,
+                direct_invites: false,
             });
         }
         let claims = self.validate_signed(token)?;
@@ -734,6 +738,7 @@ mod tests {
                 exp: now,
                 iat: now.saturating_sub(1),
                 typ: None,
+                direct_invites: false,
             },
             &EncodingKey::from_secret(config.secret.as_bytes()),
         )
@@ -764,6 +769,7 @@ mod tests {
                 exp: now + 300,
                 iat: now,
                 typ: typ.map(str::to_string),
+                direct_invites: false,
             },
             &EncodingKey::from_secret(config.secret.as_bytes()),
         )
@@ -915,6 +921,7 @@ ghwPqeM2CO//6dCav8vYSdem
                 exp,
                 iat,
                 typ: None,
+                direct_invites: false,
             },
             &EncodingKey::from_rsa_pem(TEST_RSA_PEM.as_bytes()).unwrap(),
         )
@@ -937,6 +944,7 @@ ghwPqeM2CO//6dCav8vYSdem
                 exp: now + 600,
                 iat: now,
                 typ: None,
+                direct_invites: false,
             },
             &EncodingKey::from_rsa_pem(TEST_RSA_PEM.as_bytes()).unwrap(),
         )
@@ -972,6 +980,7 @@ ghwPqeM2CO//6dCav8vYSdem
                 exp: now + 300,
                 iat: now,
                 typ: Some(ADMIN_TOKEN_TYPE.to_string()),
+                direct_invites: false,
             },
             &EncodingKey::from_rsa_pem(TEST_RSA_PEM.as_bytes()).unwrap(),
         )
@@ -1137,6 +1146,7 @@ ghwPqeM2CO//6dCav8vYSdem
                 exp: now + 600,
                 iat: now,
                 typ: None,
+                direct_invites: false,
             },
             &EncodingKey::from_secret(b"a-shared-secret-for-tests-only!!"),
         )
@@ -1326,6 +1336,7 @@ ghwPqeM2CO//6dCav8vYSdem
                 exp: now + 300,
                 iat: now,
                 typ: None,
+                direct_invites: false,
             },
             &EncodingKey::from_secret(config.secret.as_bytes()),
         )

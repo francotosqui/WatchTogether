@@ -37,6 +37,14 @@
     ui.updateRoomListUI();
   };
 
+  h.handleInvitable = (msg) => {
+    if (!state.inRoom || msg.room !== state.roomId || !state.serverFeatures.includes('direct_invites')) return;
+    state.invitable = msg.payload.users;
+    ui.updateInviteSection?.();
+  };
+  h.handleRoomInvite = msg => OWP.directInvites?.onRoomInvite(msg);
+  h.handleInviteClosed = msg => OWP.directInvites?.onInviteClosed(msg);
+
   h.handleRoomList = (msg) => {
     state.rooms = msg.payload || [];
     if (!state.inRoom) ui.updateRoomListUI();
@@ -62,6 +70,7 @@
       OWP.actions.handleAuthenticatedConnection();
     }
     OWP.savedSessions?.onAuthenticated();
+    OWP.directInvites?.onAuthenticated();
   };
 
   h.handleRoomCapabilities = (msg) => {
@@ -101,6 +110,7 @@
     ui.updateParticipantList?.();
     ui.updateGuestControls?.();
     ui.updateQueue?.();
+    ui.updateRoomRoleControls?.();
   };
 
   h.handleParticipantsUpdate = (msg) => {
@@ -110,6 +120,7 @@
       ui.showToast(t('participantJoined'));
     }
     state.lastParticipantCount = state.participantCount;
+    OWP.directInvites?.onMembersChanged();
   };
 
   h.handleClientLeft = (msg) => {
@@ -125,6 +136,7 @@
           : t('participantLeft'));
       }
       state.lastParticipantCount = state.participantCount;
+      OWP.directInvites?.onMembersChanged();
     }
   };
 
@@ -270,6 +282,8 @@
       ui.showToast(OWP.i18n.localizeServerError(msg.payload.code, msg.payload.message));
       return;
     }
+    // A refused invitation changes nothing else either.
+    if (OWP.directInvites?.onError(msg)) return;
     if (OWP.savedSessions?.onGenericError(msg)) return;
     if (state.pendingJoin && (!msg.room || msg.room === state.pendingJoin.roomId)) {
       state.joinTarget = '';

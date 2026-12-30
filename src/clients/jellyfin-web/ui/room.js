@@ -91,6 +91,7 @@
     { name: 'sync', sectionId: 'owp-sync-section', buttonId: 'owp-btn-sync' },
     { name: 'queue', sectionId: 'owp-queue-section', buttonId: 'owp-btn-queue' },
     { name: 'saved', sectionId: 'owp-saved-section', buttonId: 'owp-btn-saved' },
+    { name: 'invite', sectionId: 'owp-invite-section', buttonId: 'owp-btn-invite' },
     { name: 'leave', sectionId: 'owp-leave-confirm', buttonId: 'owp-btn-leave' }
   ];
 
@@ -98,6 +99,19 @@
   // The sync adjustment: offered to guests when the plugin enables it. The
   // host is the reference and never needs it.
   const offersSyncNudge = () => state.showSyncNudge && !state.isHost;
+
+
+  // Share copies the invite link, which is the host's. With direct invitations
+  // it opens a drop-down instead, also for the room Administrator.
+  const offersInvites = () => Boolean(OWP.directInvites?.canInvite());
+  const offersShare = () => state.isHost || offersInvites();
+
+  const createShareButton = () => {
+    const menu = offersInvites();
+    const button = createBarButton('owp-btn-invite', t('invite'), 'share', menu ? 'owp-invite-section' : '');
+    button.onclick = menu ? () => toggleRoomSection('invite') : () => OWP.actions?.copyInviteLink?.();
+    return button;
+  };
 
 
   // Seconds and rates with the language's decimal separator.
@@ -198,6 +212,7 @@
       OWP.mentions?.close?.();
     }
     if (open === 'sync') updateSyncSection();
+    OWP.directInvites?.watchList(open === 'invite');
     if (open === 'chat' && OWP.chat && OWP.chat.isChatVisible()) {
       OWP.chat.markRead();
       const messages = document.getElementById('owp-chat-messages');
@@ -232,13 +247,14 @@
     if (!leaveBtn) return;
     const bar = leaveBtn.parentNode;
     let inviteBtn = document.getElementById('owp-btn-invite');
-    if (state.isHost && !inviteBtn) {
-      inviteBtn = createBarButton('owp-btn-invite', t('invite'), 'share');
-      inviteBtn.onclick = () => OWP.actions?.copyInviteLink?.();
-      bar.insertBefore(inviteBtn, leaveBtn);
-    } else if (!state.isHost && inviteBtn) {
+    // Drawn again when it changes between copying and opening the drop-down.
+    if (inviteBtn && (!offersShare() || Boolean(inviteBtn.getAttribute('aria-controls')) !== offersInvites())) {
       inviteBtn.remove();
       inviteBtn = null;
+    }
+    if (offersShare() && !inviteBtn) {
+      inviteBtn = createShareButton();
+      bar.insertBefore(inviteBtn, leaveBtn);
     }
     // A promoted guest stops being offered the sync adjustment, and a demoted
     // host starts being offered it, without waiting for a full redraw.
@@ -255,6 +271,15 @@
       syncBtn.remove();
       document.getElementById('owp-sync-section')?.remove();
       if (state.roomBarSection === 'sync') state.roomBarSection = '';
+    }
+    const inviteSection = document.getElementById('owp-invite-section');
+    if (offersInvites()) {
+      if (!inviteSection && drop) drop.insertBefore(ui.createInviteSection(), document.getElementById('owp-leave-confirm'));
+      else ui.updateInviteSection?.();
+    } else {
+      inviteSection?.remove();
+      state.invitable = null;
+      if (state.roomBarSection === 'invite') state.roomBarSection = '';
     }
     updateLeaveConfirm();
     if (ui.updateQueue) ui.updateQueue();
@@ -395,7 +420,7 @@
     leaveBtn.classList.add('danger');
     leaveBtn.onclick = () => toggleRoomSection('leave');
 
-    // Invite links are minted by the host: guests get no button at all.
+    // Invite links are minted by the host: most guests get no button at all.
     const roomActions = [peopleBtn, chatBtn];
     if (offersSyncNudge()) {
       const syncBtn = createBarButton('owp-btn-sync', t('syncAdjustment'), 'refresh', 'owp-sync-section');
@@ -404,11 +429,7 @@
     } else if (state.roomBarSection === 'sync') {
       state.roomBarSection = '';
     }
-    if (state.isHost) {
-      const inviteBtn = createBarButton('owp-btn-invite', t('invite'), 'share');
-      inviteBtn.onclick = () => OWP.actions && OWP.actions.copyInviteLink && OWP.actions.copyInviteLink();
-      roomActions.push(inviteBtn);
-    }
+    if (offersShare()) roomActions.push(createShareButton());
     roomActions.push(leaveBtn);
 
     bar.append(ui.buildSyncStatusIndicator(), latency, roomName, ...roomActions, createCloseButton());
