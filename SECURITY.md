@@ -4,8 +4,8 @@
 
 | Version | Security fixes |
 | --- | --- |
-| 1.0.x (Jellyfin 12) | Yes |
-| 0.9.x (Jellyfin 12) | No: update to 1.0, which keeps your settings |
+| 1.1.x (Jellyfin 12) | Yes |
+| 0.9.x and 1.0.x (Jellyfin 12) | No: update to 1.1, which keeps your settings |
 | OpenWatchParty (0.8.0 and older) | No: published by the [original project](https://github.com/mhbxyz/OpenWatchParty) |
 
 Fixes go into a new release; earlier ones are not patched. Update the plugin

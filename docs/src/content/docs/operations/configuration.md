@@ -72,7 +72,7 @@ In `hs256` mode, configure the same strong secret in the plugin and session serv
 ```yaml
 services:
   session-server:
-    image: ghcr.io/francotosqui/watchtogether-session-server:1.0.0
+    image: ghcr.io/francotosqui/watchtogether-session-server:1.1.0
     ports:
       - "127.0.0.1:3000:3000"
     volumes:
@@ -221,7 +221,7 @@ After upgrading, an empty plugin secret requires a prepared and paired asymmetri
 # docker-compose.yml
 services:
   session-server:
-    image: ghcr.io/francotosqui/watchtogether-session-server:1.0.0
+    image: ghcr.io/francotosqui/watchtogether-session-server:1.1.0
     ports:
       - "127.0.0.1:3000:3000"  # Only localhost
     volumes:
@@ -251,7 +251,7 @@ One session-server can accept connections from multiple Jellyfin origins:
 ```yaml
 services:
   session-server:
-    image: ghcr.io/francotosqui/watchtogether-session-server:1.0.0
+    image: ghcr.io/francotosqui/watchtogether-session-server:1.1.0
     environment:
       - ALLOWED_ORIGINS=https://jellyfin1.example.com,https://jellyfin2.example.com
       - JWT_SECRET=${JWT_SECRET}
@@ -301,7 +301,7 @@ Expected response:
 
 ### Saved room sessions
 
-The documented `docker run` commands, the repository's production Compose file and `owpctl` have saved sessions on (`owpctl` does it in versions after 1.0.0). The server itself has them off: to turn them off, leave `PERSISTENT_ROOMS_DIR` out. To turn them on, set `PERSISTENT_ROOMS_DIR` to a writable persistent
+The documented `docker run` commands, the repository's production Compose file and `owpctl` have saved sessions on (`owpctl` since version 1.1). The server itself has them off: to turn them off, leave `PERSISTENT_ROOMS_DIR` out. To turn them on, set `PERSISTENT_ROOMS_DIR` to a writable persistent
 server directory and keep JWT authentication enabled. The SQLite database
 `saved-rooms.sqlite3` belongs to this server instance and must be included in
 backups; mount the directory outside the container's disposable filesystem.

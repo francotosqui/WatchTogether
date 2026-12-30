@@ -2,7 +2,7 @@
   "id": "openwatchparty",
   "name": "WatchTogether",
   "description": "Watch Party controls for Jellyfin Web.",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "Manoah B. and WatchTogether contributors",
   "repository": "https://github.com/francotosqui/WatchTogether",
   "entryPoint": "plugin.js"

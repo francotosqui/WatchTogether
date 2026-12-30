@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.0.0-b35900?style=flat-square" alt="Version 1.0.0">
+  <img src="https://img.shields.io/badge/version-1.1.0-b35900?style=flat-square" alt="Version 1.1.0">
   <img src="https://img.shields.io/badge/Jellyfin-12%2B-0077a8?style=flat-square" alt="Jellyfin 12+">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2c7a3f?style=flat-square" alt="MIT license"></a>
 </p>
@@ -63,7 +63,7 @@ You need Jellyfin 12+, Docker and administrator access.
      -e TRUSTED_PROXIES="172.16.0.0/12" \
      -e ALLOWED_ORIGINS="https://jellyfin.example.com" \
      -e JWT_SECRET="$JWT_SECRET" \
-     ghcr.io/francotosqui/watchtogether-session-server:1.0.0
+     ghcr.io/francotosqui/watchtogether-session-server:1.1.0
    ```
 
 3. **Connect the two.** Paste the secret in the plugin's settings and set the server's address, for example `wss://jellyfin.example.com/ws`. Your reverse proxy must send `/ws` and `/invite` to port 3000 ([Caddy example](https://francotosqui.github.io/WatchTogether/operations/deployment/#caddy-recommended)). At home without a proxy, [follow these steps instead](https://francotosqui.github.io/WatchTogether/operations/installation/#at-home-without-a-reverse-proxy).

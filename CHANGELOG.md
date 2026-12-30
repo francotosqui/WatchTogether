@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-30
+
+Invite people who have Jellyfin open, pause the room while someone steps away,
+and stop after the current item. Tested on Jellyfin 12.1 and 12.4, with target
+ABI `12.0.0.0`; the WebSocket protocol remains version 1. Update the plugin and
+the session server together. From this version on, 1.0 gets no more fixes.
+
 ### Added
 
 - **Direct invitations:** the host or the room Administrator selects Share,

@@ -48,7 +48,7 @@ services:
       - internal
 
   session-server:
-    image: ghcr.io/francotosqui/watchtogether-session-server:1.0.0
+    image: ghcr.io/francotosqui/watchtogether-session-server:1.1.0
     container_name: owp-session
     volumes:
       - saved-rooms:/data/openwatchparty
@@ -460,8 +460,8 @@ Before pulling, update the session-server image to the intended fixed release an
 
 ```bash
 # Download the canonical plugin package
-archive=/tmp/OpenWatchParty-v1.0.0.zip
-release=https://github.com/francotosqui/WatchTogether/releases/download/v1.0.0/OpenWatchParty-v1.0.0.zip
+archive=/tmp/OpenWatchParty-v1.1.0.zip
+release=https://github.com/francotosqui/WatchTogether/releases/download/v1.1.0/OpenWatchParty-v1.1.0.zip
 curl -fL "$release" -o "$archive"
 curl -fL "$release.sha256" -o "$archive.sha256"
 (cd /tmp && sha256sum -c "$(basename "$archive").sha256")
@@ -503,9 +503,8 @@ Saved sessions require a writable persistent directory and JWT authentication.
 For the server image, mount a named volume or a private bind directory at
 `/data/openwatchparty`, owned by container user 1000, and set
 `PERSISTENT_ROOMS_DIR=/data/openwatchparty`. The documented
-commands, the repository's production Compose file and `owpctl` (in versions
-after 1.0.0) do this. To
-turn saving off, leave the variable out. The development Compose file includes a
+commands, the repository's production Compose file and `owpctl` (since
+version 1.1) do this. To turn saving off, leave the variable out. The development Compose file includes a
 named `saved-rooms` volume but still needs the variable.
 
 Back up the directory together with configuration before upgrades. Stop the

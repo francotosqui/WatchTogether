@@ -161,7 +161,7 @@ The notice stays on screen until you return, also with the panel closed. If the 
 
 ## Saved sessions
 
-The host can save a room, close it and continue another day. This needs a session server with saving turned on and signed sessions (a JWT secret or paired key); the documented Docker commands turn it on, and so does the guided setup in versions after 1.0.0. When it is off, the **Saved sessions** button (bookmark icon) does not appear.
+The host can save a room, close it and continue another day. This needs a session server with saving turned on and signed sessions (a JWT secret or paired key); the documented Docker commands turn it on, and so does the guided setup since version 1.1. When it is off, the **Saved sessions** button (bookmark icon) does not appear.
 
 **Save:** in the room, select **Saved sessions**, then **Save and close this room** and confirm. The room ends for everyone. The save keeps what is playing, the position, the queue and the room's settings. Only the host can save.
 

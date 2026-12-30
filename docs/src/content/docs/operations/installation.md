@@ -32,7 +32,7 @@ remaining sections on this page are manual and advanced alternatives.
 
 ### Version Selection
 
-- **WatchTogether `1.0.0`** targets Jellyfin ABI `12.0.0.0`
+- **WatchTogether `1.1.0`** targets Jellyfin ABI `12.0.0.0`
 - **Jellyfin 10.11**: not supported; OpenWatchParty `0.3.4` is the last plugin that runs on it
 - **Tested on**: Jellyfin image `12.1` (the oldest supported) and `12.4`; built against packages `12.0.0`
 - **Session protocol**: version `1`; it is independent of the plugin ABI
@@ -82,7 +82,7 @@ docker run -d \
   -e TRUSTED_PROXIES="172.16.0.0/12" \
   -e ALLOWED_ORIGINS="https://jellyfin.example.com" \
   -e JWT_SECRET="$JWT_SECRET" \
-  ghcr.io/francotosqui/watchtogether-session-server:1.0.0
+  ghcr.io/francotosqui/watchtogether-session-server:1.1.0
 ```
 
 Copy the printed secret. You enter it in the plugin configuration in the next step.
@@ -116,7 +116,7 @@ docker run -d \
   -e PERSISTENT_ROOMS_DIR="/data/openwatchparty" \
   -e ALLOWED_ORIGINS="http://192.168.1.10:8096" \
   -e JWT_SECRET="$JWT_SECRET" \
-  ghcr.io/francotosqui/watchtogether-session-server:1.0.0
+  ghcr.io/francotosqui/watchtogether-session-server:1.1.0
 ```
 
 - `-p 3000:3000` publishes the port on your network. Do not forward it on your router.
@@ -172,7 +172,7 @@ docker run -d \
   -e TRUSTED_PROXIES="172.16.0.0/12" \
   -e ALLOWED_ORIGINS="https://jellyfin.example.com" \
   -e JWT_SECRET="$JWT_SECRET" \
-  ghcr.io/francotosqui/watchtogether-session-server:1.0.0
+  ghcr.io/francotosqui/watchtogether-session-server:1.1.0
 ```
 
 Avoid floating `latest` or preview tags in production. The digest of a release image is only known after it is built, so these examples name the version tag only: add `@sha256:<digest>` from the published release before deploying. When using a repository checkout, inspect the rendered Compose image: an immutable release source tag can still name or pin an older image. Verify the digest against the published release build, as described in [the release process](/development/release/).
@@ -241,7 +241,7 @@ This method provides automatic update notifications when new versions are releas
    Download the canonical plugin archive from the [releases page](https://github.com/francotosqui/WatchTogether/releases):
 
    ```bash
-   curl -fLO https://github.com/francotosqui/WatchTogether/releases/download/v1.0.0/OpenWatchParty-v1.0.0.zip
+   curl -fLO https://github.com/francotosqui/WatchTogether/releases/download/v1.1.0/OpenWatchParty-v1.1.0.zip
    ```
 
    The archive contains the canonical `OpenWatchPartyPlugin.dll` assembly, its dependencies, and `meta.json`.
@@ -252,11 +252,11 @@ This method provides automatic update notifications when new versions are releas
 
    ```bash
    # Linux (Docker)
-   unzip OpenWatchParty-v1.0.0.zip -d /tmp/owp
+   unzip OpenWatchParty-v1.1.0.zip -d /tmp/owp
    docker cp /tmp/owp/. jellyfin:/config/plugins/OpenWatchParty/
 
    # Linux (native)
-   sudo unzip OpenWatchParty-v1.0.0.zip -d /var/lib/jellyfin/plugins/OpenWatchParty/
+   sudo unzip OpenWatchParty-v1.1.0.zip -d /var/lib/jellyfin/plugins/OpenWatchParty/
 
    # Windows
    # Extract to: C:\ProgramData\Jellyfin\Server\plugins\OpenWatchParty\
@@ -338,7 +338,7 @@ docker run -d \
   -e ALLOWED_ORIGINS="https://jellyfin.example.com" \
   -e JWT_SECRET="$JWT_SECRET" \
   -e LOG_LEVEL="debug" \
-  ghcr.io/francotosqui/watchtogether-session-server:1.0.0
+  ghcr.io/francotosqui/watchtogether-session-server:1.1.0
 ```
 
 ## Firewall Configuration
