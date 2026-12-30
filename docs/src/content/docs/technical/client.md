@@ -25,7 +25,7 @@ plugin.js                    # Loader - loads modules in parallel waves
     ├── playback/            # Video playback management
     │   ├── bind.js, play.js, sync.js
     ├── chat/                # Text chat
-    │   ├── input.js, messages.js
+    │   ├── input.js, messages.js, timestamps.js
     ├── ws/                  # WebSocket communication
     │   ├── send.js, auth.js, connection.js
     │   ├── validation.js
@@ -532,6 +532,10 @@ valid sample initializes the offset directly. If a ping has a missing or
 non-unsigned-64-bit timestamp, the server omits the pong payload. That fails the
 client schema check, produces an `Invalid WebSocket message schema` warning,
 and is ignored for clock sync; malformed values are not reflected back.
+
+## Module: `chat/timestamps.js`
+
+`timestamps.segments(text)` splits a message's plain text (never a mention or a SERVER line) into text and minutes: `m:ss` with up to three digits of minutes, or `h:mm:ss`, not inside a longer word or number, and not joined to a digit by `.`, `,`, `/` or `-` (a range such as `1:10-1:20` is two minutes). `messages.js` renders each one with `timestamps.append()` as a button, disabled (and drawn as plain text) unless this member is in a room, is the host, an administrator or may seek, and the video's known duration is longer than the minute. `timestamps.refresh()`, on every sync tick, follows changes to any of these. A click opens a confirmation under the message; confirming only sets `video.currentTime`, so the room follows through the `seeked` listener as for any seek. While it is open, new messages do not scroll the chat.
 
 ## Module: `ui/`
 

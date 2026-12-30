@@ -25,6 +25,7 @@
 
     unavailable: 'Unavailable',
     hostOnlySeek: 'Only the host can seek',
+    seekRoomTo: 'Go to {time} for everyone',
     hostOnlyTrack: 'Only the host can skip to another item',
     guestControls: 'Guest controls', guestCanDo: 'What guests can do',
     permSeek: 'Seek', permSeekHint: 'Progress bar, chapters, rewind and fast-forward',
@@ -140,6 +141,7 @@
 
     unavailable: 'No disponible',
     hostOnlySeek: 'Solo el anfitrión puede adelantar o atrasar',
+    seekRoomTo: 'Ir a {time} para todos',
     hostOnlyTrack: 'Solo el anfitrión puede pasar a otro elemento',
     guestControls: 'Controles de los invitados', guestCanDo: 'Lo que pueden hacer los invitados',
     permSeek: 'Adelantar y retroceder', permSeekHint: 'Barra de progreso, capítulos, adelantar y retroceder',
@@ -254,6 +256,7 @@
 
     unavailable: 'Indisponible',
     hostOnlySeek: "Seul l'hôte peut changer la position",
+    seekRoomTo: 'Aller à {time} pour tout le monde',
     hostOnlyTrack: "Seul l'hôte peut passer à un autre élément",
     guestControls: 'Contrôles des invités', guestCanDo: 'Ce que les invités peuvent faire',
     permSeek: 'Changer la position', permSeekHint: 'Barre de progression, chapitres, retour et avance rapides',
@@ -368,6 +371,7 @@
 
     unavailable: 'Nicht verfügbar',
     hostOnlySeek: 'Nur der Host kann die Position ändern',
+    seekRoomTo: 'Für alle zu {time} springen',
     hostOnlyTrack: 'Nur der Host kann zu einem anderen Element wechseln',
     guestControls: 'Gaststeuerung', guestCanDo: 'Was Gäste tun können',
     permSeek: 'Spulen', permSeekHint: 'Fortschrittsleiste, Kapitel, Zurück- und Vorspulen',

@@ -1,5 +1,13 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- A time such as `1:12` in the chat can now be clicked to take the whole room
+  there, after a confirmation. The host, a room administrator and guests who
+  may seek see it as a link. Based on the work of Aman Singh (amansingh498).
+
 ## [0.9.2] - 2026-12-29
 
 A security fix in the session server. The plugin, the web client and `owpctl`

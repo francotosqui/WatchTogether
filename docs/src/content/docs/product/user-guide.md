@@ -247,6 +247,7 @@ The chat feature allows you to communicate with other watch party participants i
 - **Profile pictures** - Messages and the participant list show each member's Jellyfin profile picture, or their initial when they have none
 - **Typing indicator** - "Alice is typing…" shows above the input while someone writes
 - **Mentions** - Type `@` to pick a participant; a message that mentions you is highlighted, and while the chat is closed its toast says "Mentioned you" and the badge turns to the accent color
+- **Minutes** - A time such as `1:12` in a message is a link for the host, a room administrator and guests who may seek, while the video is longer than that. It asks before moving the whole room there
 - **Notifications** - The bell next to the emoji button chooses which messages show a toast while the chat is closed: all messages (default) or mentions only. Every message still counts in the badge. The choice is kept per Jellyfin user in this browser
 
 ### Notes

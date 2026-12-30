@@ -70,6 +70,7 @@ public class OpenWatchPartyController : ControllerBase
         "chat/messages.js",
         "chat/typing.js",
         "chat/mentions.js",
+        "chat/timestamps.js",
         "chat/alerts.js",
         "chat/emoji-data.js",
         "chat/emoji-picker.js",

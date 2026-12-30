@@ -8,84 +8,22 @@
     return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   };
 
-  const TIMESTAMP_REGEX = /(?<![\w:])(?:(\d{1,2}):([0-5]\d):([0-5]\d)|(\d{1,3}):([0-5]\d))(?![\w:])/g;
-
-  const parseTimestampSeconds = (str) => {
-    const parts = str.split(':').map(Number);
-    if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
-    if (parts.length === 2) return parts[0] * 60 + parts[1];
-    return null;
-  };
-
-  const onTimestampClick = (seconds) => {
-    const video = OWP.utils?.getVideo?.();
-    if (!video) return;
-    const isHost = !OWP.state?.inRoom || Boolean(OWP.state?.isHost);
-    if (!isHost) {
-      if (OWP.ui?.showToast && OWP.i18n?.t) {
-        OWP.ui.showToast(OWP.i18n.t('hostOnlySeek'));
-      }
-      return;
-    }
-    const maxDuration = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : Infinity;
-    video.currentTime = Math.min(seconds, maxDuration);
-  };
-
-  const appendTextWithTimestamps = (targetEl, content) => {
-    const str = String(content ?? '');
-    TIMESTAMP_REGEX.lastIndex = 0;
-    const appendNode = (node) => {
-      if (typeof targetEl.append === 'function') {
-        targetEl.append(node);
-      } else if (typeof targetEl.appendChild === 'function') {
-        targetEl.appendChild(node);
-      }
-    };
-    const createText = (text) => {
-      return typeof document.createTextNode === 'function' ? document.createTextNode(text) : text;
-    };
-    let lastIndex = 0;
-    let match;
-    while ((match = TIMESTAMP_REGEX.exec(str)) !== null) {
-      if (match.index > lastIndex) {
-        appendNode(createText(str.slice(lastIndex, match.index)));
-      }
-      const matchText = match[0];
-      const seconds = parseTimestampSeconds(matchText);
-      if (seconds !== null) {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'owp-chat-timestamp';
-        btn.textContent = matchText;
-        btn.onclick = (e) => {
-          e.stopPropagation();
-          onTimestampClick(seconds);
-        };
-        appendNode(btn);
-      } else {
-        appendNode(createText(matchText));
-      }
-      lastIndex = TIMESTAMP_REGEX.lastIndex;
-    }
-    if (lastIndex < str.length) {
-      appendNode(createText(str.slice(lastIndex)));
-    }
-  };
-
   // Everyone the chat knows: me, the members and whoever wrote in it.
   const knownNames = () => [OWP.state.userName, ...(OWP.state.participants || []).map(p => p.name), ...chat.messages.map(m => m.username)];
 
-  // The message text, with "@name" of anyone known to the chat highlighted.
+  // The message text, with "@name" of anyone known to the chat highlighted
+  // and the minutes outside those made buttons.
   const appendText = (element, message) => {
     const value = String(message.text);
-    if (message.system) {
+    if (message.system || !(OWP.mentions || OWP.timestamps)) {
       element.textContent = value;
       return;
     }
     const parts = OWP.mentions?.segments(value, knownNames(), OWP.state.userName) || [{ text: value }];
     for (const part of parts) {
       if (!part.mention) {
-        appendTextWithTimestamps(element, part.text);
+        if (OWP.timestamps) OWP.timestamps.append(element, part.text);
+        else element.appendChild(document.createTextNode(part.text));
         continue;
       }
       const mention = document.createElement('span');
@@ -123,7 +61,8 @@
     // The rendered chat keeps the same messages as chat.messages, which gains
     // one at a time.
     if (container.children.length > MAX_MESSAGES) container.children[0].remove();
-    container.scrollTop = container.scrollHeight;
+    // Not while a minute waits for its answer: the question stays in view.
+    if (!OWP.timestamps?.isOpen()) container.scrollTop = container.scrollHeight;
   };
 
   const renderAllMessages = () => {
@@ -202,8 +141,5 @@
     if (container) container.replaceChildren();
   };
 
-  Object.assign(chat, {
-    renderMessage, renderAllMessages, receive, system, loadHistory, clear,
-    parseTimestampSeconds, appendTextWithTimestamps, onTimestampClick
-  });
+  Object.assign(chat, { renderMessage, renderAllMessages, receive, system, loadHistory, clear });
 })();

@@ -518,11 +518,20 @@
       clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap;
     }
     .owp-chat-text { color: var(--owp-text); word-wrap: break-word; }
+    /* A minute in a message: plain text while it cannot be used */
     .owp-chat-timestamp {
-      background: none; border: none; padding: 0; margin: 0; font: inherit;
-      color: #85b7eb; text-decoration: underline; cursor: pointer; display: inline;
+      display: inline; appearance: none; -webkit-appearance: none; background: none; border: none; box-shadow: none;
+      padding: 0; margin: 0; min-width: 0; height: auto; font: inherit; letter-spacing: inherit; text-transform: none;
+      color: inherit; opacity: 1; text-decoration: none; cursor: default; -webkit-user-select: text; user-select: text;
+      border-radius: ${round(3)};
     }
-    .owp-chat-timestamp:hover { color: #b5d5f5; }
+    .owp-chat-timestamp:enabled {
+      color: var(--owp-accent); font-weight: 600; text-decoration: underline; text-underline-offset: 2px;
+      font-variant-numeric: tabular-nums; cursor: pointer;
+    }
+    .owp-chat-timestamp:focus-visible { outline: ${px(2)} solid var(--owp-accent); outline-offset: ${px(2)}; }
+    .owp-chat-seek { display: flex; flex-wrap: wrap; gap: ${px(6)}; margin: ${px(4)} 0 ${px(2)}; }
+    .owp-chat-seek .owp-pill-btn { padding: 0 ${px(10)}; }
     /* OWP's own lines (SERVER): a small tag and italic text; errors in red */
     .owp-chat-message.owp-chat-system .owp-chat-username {
       font-size: ${px(9)}; font-weight: 700; letter-spacing: 0.06em; color: var(--owp-system);

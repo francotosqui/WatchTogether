@@ -169,6 +169,7 @@
     }, HOME_REFRESH_MS, 'lifecycle');
     state.intervals.sync = OWP.timers.setInterval(() => {
       if (ui.updateGuestControls) ui.updateGuestControls();
+      OWP.timestamps?.refresh();
       if (state.inRoom && !state.isHost) {
         playback.syncLoop();
       }
