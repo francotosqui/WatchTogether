@@ -143,7 +143,10 @@ pub fn run(cli: Cli) -> anyhow::Result<()> {
                 crate::diagnostics::collect_plugin_report(
                     &mut report,
                     config.as_ref(),
-                    arguments.api_token_file.as_deref(),
+                    arguments
+                        .api_token_file
+                        .as_deref()
+                        .map(crate::diagnostics::TokenSource::File),
                 )
             });
             if !arguments.quiet {

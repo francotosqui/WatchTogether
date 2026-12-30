@@ -19,7 +19,10 @@ use serde::{Deserialize, Serialize};
 use tokio::sync::Mutex as AsyncMutex;
 
 use crate::{
-    cli::UiArgs, config::DesiredConfig, diagnostics::DiagnosticReport, paths::Paths,
+    cli::UiArgs,
+    config::DesiredConfig,
+    diagnostics::{DiagnosticReport, TokenSource},
+    paths::Paths,
     state::InstallationState,
 };
 
@@ -46,11 +49,28 @@ trait Checks: Send + Sync + 'static {
 struct LiveChecks {
     paths: Paths,
     api_token_file: Option<PathBuf>,
+    setup: Arc<setup::SetupCoordinator>,
 }
 
 impl LiveChecks {
     fn load(&self) -> anyhow::Result<(Option<DesiredConfig>, Option<InstallationState>)> {
         crate::diagnostics::load(&self.paths)
+    }
+
+    /// The guided setup's token, when it is signed in to the configured
+    /// Jellyfin and no token file says otherwise.
+    fn held_token(&self, config: Option<&DesiredConfig>) -> Option<String> {
+        match (&self.api_token_file, config) {
+            (None, Some(config)) => self.setup.token_for(&config.jellyfin.base_url),
+            _ => None,
+        }
+    }
+
+    fn token<'a>(&'a self, held: Option<&'a str>) -> Option<TokenSource<'a>> {
+        self.api_token_file
+            .as_deref()
+            .map(TokenSource::File)
+            .or(held.map(TokenSource::Value))
     }
 }
 
@@ -66,13 +86,9 @@ impl Checks for LiveChecks {
                 .to_string(),
             websocket: config.session_server.public_websocket_url.to_string(),
         });
-        let report = crate::diagnostics::run(
-            config.as_ref(),
-            state.as_ref(),
-            self.api_token_file
-                .as_deref()
-                .map(crate::diagnostics::TokenSource::File),
-        );
+        let held = self.held_token(config.as_ref());
+        let report =
+            crate::diagnostics::run(config.as_ref(), state.as_ref(), self.token(held.as_deref()));
         Ok(Snapshot {
             owpctl_version: crate::VERSION,
             instance,
@@ -83,10 +99,11 @@ impl Checks for LiveChecks {
     fn bundle(&self, report: &DiagnosticReport) -> anyhow::Result<serde_json::Value> {
         let (config, state) = self.load()?;
         let mut report = report.clone();
+        let held = self.held_token(config.as_ref());
         let plugin_report = crate::diagnostics::collect_plugin_report(
             &mut report,
             config.as_ref(),
-            self.api_token_file.as_deref(),
+            self.token(held.as_deref()),
         );
         Ok(crate::diagnostics::bundle(
             &report,
@@ -143,6 +160,7 @@ async fn run_async(
     let checks = Arc::new(LiveChecks {
         paths,
         api_token_file: arguments.api_token_file,
+        setup: coordinator.clone(),
     });
     let app = router(
         checks,

@@ -859,9 +859,9 @@ fn phase_check(state: &InstallationState) -> Option<DiagnosticCheck> {
 
 pub fn fetch_plugin_report(
     config: &DesiredConfig,
-    api_token_file: &Path,
+    token: TokenSource<'_>,
 ) -> anyhow::Result<serde_json::Value> {
-    let token = JellyfinClient::token_from_file(api_token_file)?;
+    let token = token.read()?;
     JellyfinClient::new(config.jellyfin.base_url.clone())?
         .with_token(token)
         .diagnostics_report()
@@ -870,12 +870,12 @@ pub fn fetch_plugin_report(
 pub fn collect_plugin_report(
     report: &mut DiagnosticReport,
     config: Option<&DesiredConfig>,
-    api_token_file: Option<&Path>,
+    token: Option<TokenSource<'_>>,
 ) -> Option<serde_json::Value> {
-    let (Some(config), Some(api_token_file)) = (config, api_token_file) else {
+    let (Some(config), Some(token)) = (config, token) else {
         return None;
     };
-    match fetch_plugin_report(config, api_token_file) {
+    match fetch_plugin_report(config, token) {
         Ok(value) => Some(value),
         Err(error) => {
             report.add_warning(

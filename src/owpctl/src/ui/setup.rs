@@ -177,6 +177,18 @@ impl SetupCoordinator {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
+    /// The signed-in token, for the dashboard's deep checks of that same
+    /// server. Reading it does not keep the session alive.
+    pub(super) fn token_for(&self, jellyfin: &url::Url) -> Option<String> {
+        let inner = self.lock();
+        let unused = !inner.busy && inner.used.elapsed() >= self.machine.idle_limit;
+        inner
+            .session
+            .as_ref()
+            .filter(|session| !unused && session.url() == jellyfin)
+            .map(|session| session.token().to_string())
+    }
+
     /// Drops an unused session, and returns it to be signed out. Never while
     /// a job runs.
     pub(super) fn expire(&self) -> Option<Arc<AdminSession>> {

@@ -57,6 +57,7 @@ struct Wizard {
     port: u16,
     /// Stands for the public address: the proxy in front of the server.
     proxy: u16,
+    coordinator: Arc<SetupCoordinator>,
     /// Every response body, to look for secrets in.
     seen: Mutex<String>,
 }
@@ -95,7 +96,7 @@ fn wizard_with(dry_run: bool, idle_limit: Duration) -> Wizard {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     listener.set_nonblocking(true).unwrap();
     let address = listener.local_addr().unwrap();
-    let app = crate::ui::tests::app(coordinator, address.port());
+    let app = crate::ui::tests::app(coordinator.clone(), address.port());
     std::thread::spawn(move || {
         tokio::runtime::Runtime::new()
             .unwrap()
@@ -115,6 +116,7 @@ fn wizard_with(dry_run: bool, idle_limit: Duration) -> Wizard {
         gate,
         port,
         proxy: proxy_port,
+        coordinator,
         seen: Mutex::default(),
     }
 }
@@ -464,4 +466,33 @@ fn setup_routes_need_the_session_the_csrf_header_and_the_origin() {
     );
     let (status, _) = wizard.post("connect", json!({"url": "a".repeat(17 * 1024)}));
     assert_eq!(status, StatusCode::PAYLOAD_TOO_LARGE);
+}
+
+#[test]
+fn the_dashboard_uses_the_signed_in_token_without_showing_it() {
+    use crate::ui::{Checks, LiveChecks};
+
+    let wizard = wizard();
+    wizard.planned("proxy");
+    assert_eq!(wizard.post("install", json!({})).0, StatusCode::ACCEPTED);
+    assert_eq!(wizard.wait_for_job()["phase"], "installed");
+    let dashboard = LiveChecks {
+        paths: wizard.paths.clone(),
+        api_token_file: None,
+        setup: wizard.coordinator.clone(),
+    };
+    let plugin = || {
+        let report = dashboard.snapshot().unwrap().report;
+        let text = serde_json::to_string(&dashboard.bundle(&report).unwrap()).unwrap();
+        assert!(!text.contains(TOKEN), "{text}");
+        report
+            .checks
+            .into_iter()
+            .find(|check| check.id == "plugin")
+            .unwrap()
+    };
+    assert_eq!(plugin().status, CheckStatus::Pass, "{}", plugin().summary);
+
+    assert_eq!(wizard.post("disconnect", json!({})).0, StatusCode::OK);
+    assert!(plugin().summary.contains("skipped"));
 }
