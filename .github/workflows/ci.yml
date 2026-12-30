@@ -234,13 +234,13 @@ jobs:
 
       - name: Smoke-test release image
         run: |
-          docker run -d --name owp-ci -p 39000:3000 \
+          docker run -d --name owp-ci -p 3900:3000 \
             -e JWT_SECRET='B0vLhmX5ZY1mQ4NfIYBcr8VWxOTQ02cbeQ9x7B3K4ow=' \
             -e ALLOW_INSECURE_NO_AUTH=false \
             openwatchparty/session-server:test
           trap 'docker rm -f owp-ci >/dev/null 2>&1 || true' EXIT
           for attempt in {1..30}; do
-            if curl -fsS http://127.0.0.1:39000/health >/dev/null; then break; fi
+            if curl -fsS http://127.0.0.1:3900/health >/dev/null; then break; fi
             if [[ $attempt -eq 30 ]]; then docker logs owp-ci; exit 1; fi
             sleep 1
           done
