@@ -51,11 +51,11 @@ describe('authentication configuration', () => {
     assert.deepEqual(result, {
       mode: 'error',
       code: 'server_unavailable',
-      message: 'JWT authentication is not configured or unavailable in the WatchTogether plugin (HTTP 503)'
+      message: "Watch Party isn't set up on this server yet. An administrator can finish it on the WatchTogether plugin page."
     });
     assert.equal(OWP.state.authBlocked, true);
     assert.equal(OWP.state.authToken, null);
-    assert.match(OWP.state.authError, /not configured/);
+    assert.match(OWP.state.authError, /isn't set up/);
   });
 
   it('authenticates the token request with the modern Jellyfin header', async () => {
