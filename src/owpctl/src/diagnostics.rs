@@ -267,6 +267,34 @@ fn parse_version(value: &str) -> Option<Version> {
     ))
 }
 
+pub(crate) enum JellyfinSupport {
+    Supported,
+    /// What this Jellyfin needs instead of that plugin.
+    Needs(&'static str),
+    /// Not in the compatibility matrix; `older` than everything in it.
+    Unlisted {
+        older: bool,
+    },
+    Unreadable,
+}
+
+/// The one place that says which plugin each Jellyfin takes.
+pub(crate) fn jellyfin_support(jellyfin: &str, plugin: &str) -> JellyfinSupport {
+    let (Some(jellyfin), Some(plugin)) = (parse_version(jellyfin), parse_version(plugin)) else {
+        return JellyfinSupport::Unreadable;
+    };
+    match (jellyfin.0, jellyfin.1) {
+        (12, _) if plugin < Version(0, 4, 0) => {
+            JellyfinSupport::Needs("requires plugin 0.4.0 or newer; install a compatible plugin")
+        }
+        (10, 11) if plugin != Version(0, 3, 4) => {
+            JellyfinSupport::Needs("requires plugin 0.3.4; install plugin 0.3.4")
+        }
+        (12, _) | (10, 11) => JellyfinSupport::Supported,
+        (major, _) => JellyfinSupport::Unlisted { older: major < 12 },
+    }
+}
+
 fn versions_check(
     jellyfin: &PublicSystemInfo,
     plugin: &PluginInfo,
@@ -323,43 +351,29 @@ fn versions_check(
             ),
         );
     }
-    let Some(jellyfin_version) = parse_version(&jellyfin.version) else {
-        return warning(
-            "versions",
-            format!(
-                "could not parse one or more versions: Jellyfin {}, plugin {}, session server {}",
-                jellyfin.version, plugin.version, server.version
-            ),
-        );
-    };
-    if jellyfin_version.0 == 12 {
-        if plugin_version < Version(0, 4, 0) {
-            return fail(
+    match jellyfin_support(&jellyfin.version, &plugin.version) {
+        JellyfinSupport::Supported => {}
+        JellyfinSupport::Needs(need) => {
+            return fail("versions", format!("Jellyfin {} {need}", jellyfin.version));
+        }
+        JellyfinSupport::Unlisted { .. } => {
+            return warning(
                 "versions",
                 format!(
-                    "Jellyfin {} requires plugin 0.4.0 or newer; install a compatible plugin",
+                    "Jellyfin {} is not in the compatibility matrix",
                     jellyfin.version
                 ),
             );
         }
-    } else if jellyfin_version.0 == 10 && jellyfin_version.1 == 11 {
-        if plugin_version != Version(0, 3, 4) {
-            return fail(
+        JellyfinSupport::Unreadable => {
+            return warning(
                 "versions",
                 format!(
-                    "Jellyfin {} requires plugin 0.3.4; install plugin 0.3.4",
-                    jellyfin.version
+                    "could not parse one or more versions: Jellyfin {}, plugin {}, session server {}",
+                    jellyfin.version, plugin.version, server.version
                 ),
             );
         }
-    } else {
-        return warning(
-            "versions",
-            format!(
-                "Jellyfin {} is not in the compatibility matrix",
-                jellyfin.version
-            ),
-        );
     }
     pass(
         "versions",
@@ -690,14 +704,14 @@ fn endpoint_url(websocket: &url::Url, endpoint: &str) -> url::Url {
     url
 }
 
-fn pass(id: &'static str, summary: impl Into<String>) -> DiagnosticCheck {
+pub(crate) fn pass(id: &'static str, summary: impl Into<String>) -> DiagnosticCheck {
     DiagnosticCheck {
         id,
         status: CheckStatus::Pass,
         summary: summary.into(),
     }
 }
-fn warning(id: &'static str, summary: impl Into<String>) -> DiagnosticCheck {
+pub(crate) fn warning(id: &'static str, summary: impl Into<String>) -> DiagnosticCheck {
     DiagnosticCheck {
         id,
         status: CheckStatus::Warning,

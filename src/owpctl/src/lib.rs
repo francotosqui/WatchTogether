@@ -1,5 +1,6 @@
 pub mod app;
 pub mod cli;
+pub mod command;
 pub mod compose;
 pub mod config;
 pub mod diagnostics;
@@ -10,6 +11,7 @@ pub mod output;
 pub mod paths;
 pub mod rooms;
 pub mod secrets;
+pub mod setup;
 pub mod state;
 pub mod storage;
 #[cfg(test)]

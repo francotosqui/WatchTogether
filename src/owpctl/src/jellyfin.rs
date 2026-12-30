@@ -9,11 +9,21 @@ pub const PLUGIN_ID: &str = "0f2fd0fd-09ff-4f49-9f1c-4a8f421a4b7d";
 pub const REPOSITORY_URL: &str =
     "https://francotosqui.github.io/WatchTogether/jellyfin-plugin-repo/manifest.json";
 
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct JellyfinClient {
     base_url: Url,
     client: Client,
     token: Option<String>,
+}
+
+// The token is an administrator credential.
+impl std::fmt::Debug for JellyfinClient {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("JellyfinClient")
+            .field("base_url", &self.base_url.as_str())
+            .finish_non_exhaustive()
+    }
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -132,11 +142,21 @@ impl JellyfinClient {
             .header("Authorization", authorization_header(None))
             .json(&serde_json::json!({ "Username": username, "Pw": password }))
             .send()?;
+        if response.status() == reqwest::StatusCode::UNAUTHORIZED {
+            bail!("wrong user name or password");
+        }
         let result: AuthenticationResult = checked_json(response)?;
         if !result.user.policy.is_administrator {
+            // Do not leave the session this sign-in just opened.
+            let _ = self.clone().with_token(&result.access_token).logout();
             bail!("Jellyfin user {} is not an administrator", result.user.name);
         }
         Ok(result)
+    }
+
+    /// Ends the session this token belongs to.
+    pub fn logout(&self) -> anyhow::Result<()> {
+        self.post_empty::<serde_json::Value>("Sessions/Logout", None)
     }
 
     pub fn plugin_info(&self) -> anyhow::Result<PluginInfo> {
