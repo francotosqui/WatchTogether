@@ -176,7 +176,7 @@ pub fn install(
             || jellyfin.plugin_configuration(),
             |plugin_config| jellyfin.update_plugin_configuration(plugin_config),
         )?;
-        wait_for_health(config)?;
+        wait_for_health(config, version, 30, Duration::from_secs(1))?;
         Ok(())
     })();
 
@@ -356,28 +356,35 @@ fn wait_for_plugin(
     bail!("Jellyfin did not start with WatchTogether {version} after the restart")
 }
 
-fn wait_for_health(config: &DesiredConfig) -> anyhow::Result<()> {
-    let mut url = config.session_server.public_websocket_url.clone();
-    let _ = url.set_scheme(if url.scheme() == "wss" {
-        "https"
-    } else {
-        "http"
-    });
-    url.set_path("/health");
+/// Waits for the server just deployed, asked where it listens. Anything may
+/// answer 200 there, so the body has to be a session server's, of `version`.
+fn wait_for_health(
+    config: &DesiredConfig,
+    version: &str,
+    attempts: u32,
+    delay: Duration,
+) -> anyhow::Result<()> {
+    let url = config.session_server.local_url("health")?;
     let client = reqwest::blocking::Client::builder()
         .timeout(Duration::from_secs(2))
+        .no_proxy()
         .build()?;
-    for _ in 0..30 {
-        if client
+    for _ in 0..attempts {
+        let health = client
             .get(url.clone())
             .send()
-            .is_ok_and(|response| response.status().is_success())
-        {
+            .and_then(|response| response.error_for_status())
+            .and_then(|response| response.json::<serde_json::Value>());
+        if health.is_ok_and(|health| {
+            health["status"] == "ok"
+                && health["protocol_version"].is_u64()
+                && health["version"] == version
+        }) {
             return Ok(());
         }
-        thread::sleep(Duration::from_secs(1));
+        thread::sleep(delay);
     }
-    bail!("session server did not become healthy")
+    bail!("session server {version} did not become healthy at {url}")
 }
 
 fn require_command(command: &str, arguments: &[&str]) -> anyhow::Result<()> {
@@ -405,6 +412,7 @@ fn interrupted_phase(previous: Option<&InstallationState>) -> Option<&str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testing::{health_body, FakeServer};
 
     /// Answers one request with each response, in order.
     fn jellyfin_answering(
@@ -590,6 +598,29 @@ mod tests {
         assert_eq!(posted["PanelOpacity"], serde_json::json!(0.55));
         assert_eq!(posted["JwtSecret"], serde_json::json!("new-secret"));
         assert!(posted.get("RemovedSetting").is_none());
+    }
+
+    #[test]
+    fn jellyfin_answering_health_is_not_the_session_server() {
+        // Behind the documented proxy, /health on the public address is
+        // Jellyfin's, and nothing listens where the server should.
+        let jellyfin = FakeServer::start(|_| (200, "Healthy".to_string()));
+        let mut config = DesiredConfig::local(jellyfin.url()).unwrap();
+        config.session_server.public_websocket_url =
+            url::Url::parse(&format!("ws://{}/ws", jellyfin.address)).unwrap();
+        config.session_server.published_port = 1;
+        assert!(wait_for_health(&config, "0.9.2", 2, Duration::ZERO).is_err());
+    }
+
+    #[test]
+    fn only_the_deployed_version_of_the_session_server_is_healthy() {
+        let server = FakeServer::start(|_| (200, health_body("0.9.2")));
+        let mut config =
+            DesiredConfig::local(url::Url::parse("https://media.example").unwrap()).unwrap();
+        config.session_server.bind_address = "0.0.0.0".parse().unwrap();
+        config.session_server.published_port = server.address.port();
+        wait_for_health(&config, "0.9.2", 1, Duration::ZERO).unwrap();
+        assert!(wait_for_health(&config, "1.0.0", 1, Duration::ZERO).is_err());
     }
 
     #[test]

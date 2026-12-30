@@ -12,6 +12,8 @@ pub mod rooms;
 pub mod secrets;
 pub mod state;
 pub mod storage;
+#[cfg(test)]
+mod testing;
 pub mod trust;
 pub mod ui;
 pub mod web;

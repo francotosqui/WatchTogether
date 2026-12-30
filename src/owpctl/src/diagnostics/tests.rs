@@ -1,4 +1,5 @@
 use super::*;
+use crate::testing::{health_body, FakeServer};
 
 fn public(version: &str) -> PublicSystemInfo {
     PublicSystemInfo {
@@ -186,27 +187,42 @@ fn websocket_http_error_mapping_is_actionable() {
     let origin = url::Url::parse("https://media.example").unwrap();
     let websocket = url::Url::parse("wss://sessions.example/ws").unwrap();
     assert!(
-        websocket_failure_check(WebSocketFailure::Http(403), &origin, &websocket, true)
+        websocket_failure_check(WebSocketFailure::Http(403), &origin, &websocket, Some(true))
             .summary
             .contains("ALLOWED_ORIGINS")
     );
     assert!(
-        websocket_failure_check(WebSocketFailure::Http(401), &origin, &websocket, true)
+        websocket_failure_check(WebSocketFailure::Http(401), &origin, &websocket, Some(true))
             .summary
             .contains("during the WebSocket upgrade")
     );
     for status in [400, 404, 426, 502] {
-        let check =
-            websocket_failure_check(WebSocketFailure::Http(status), &origin, &websocket, true);
+        let check = websocket_failure_check(
+            WebSocketFailure::Http(status),
+            &origin,
+            &websocket,
+            Some(true),
+        );
         assert!(check.summary.contains(&format!("HTTP {status}")));
         assert!(check.summary.contains("Upgrade/Connection"));
     }
     for status in [403, 404] {
-        let check =
-            websocket_failure_check(WebSocketFailure::Http(status), &origin, &websocket, false);
+        let check = websocket_failure_check(
+            WebSocketFailure::Http(status),
+            &origin,
+            &websocket,
+            Some(false),
+        );
         assert!(check.summary.contains(&format!("HTTP {status}")));
         assert!(check.summary.contains("not the session server's"));
         assert!(!check.summary.contains("ALLOWED_ORIGINS"));
+    }
+    // A server only asked where it listens: the answer may be the proxy's.
+    for status in [403, 404] {
+        let check =
+            websocket_failure_check(WebSocketFailure::Http(status), &origin, &websocket, None);
+        assert!(check.summary.contains("reverse proxy"), "{}", check.summary);
+        assert!(!check.summary.contains("not the session server's"));
     }
 }
 
@@ -229,7 +245,7 @@ fn websocket_auth_timeout_tls_and_refused_mapping_is_actionable() {
             },
             &origin,
             &websocket,
-            true,
+            Some(true),
         )
     };
     let rejected = server_error("AUTHENTICATION_FAILED");
@@ -246,7 +262,7 @@ fn websocket_auth_timeout_tls_and_refused_mapping_is_actionable() {
         .contains("answered with an error (RATE_LIMITED"));
     assert!(!other.summary.contains("does not match"));
     assert_eq!(
-        websocket_failure_check(WebSocketFailure::Timeout, &origin, &websocket, true).summary,
+        websocket_failure_check(WebSocketFailure::Timeout, &origin, &websocket, Some(true)).summary,
         "no reply from the session server within 5 s"
     );
     for message in ["connection refused", "invalid peer certificate"] {
@@ -254,7 +270,7 @@ fn websocket_auth_timeout_tls_and_refused_mapping_is_actionable() {
             WebSocketFailure::Connection(message.into()),
             &origin,
             &websocket,
-            true,
+            Some(true),
         );
         assert!(check.summary.contains(websocket.as_str()));
         assert!(check.summary.contains(message));
@@ -315,4 +331,38 @@ fn plugin_report_failure_warning_updates_the_report() {
     assert_eq!(report.overall, CheckStatus::Warning);
     assert_eq!(report.checks[0].id, "plugin_report");
     assert!(report.checks[0].summary.contains("503"));
+}
+
+#[test]
+fn a_managed_server_is_checked_where_it_listens() {
+    // The public address is Jellyfin's; the session server is local.
+    let jellyfin = FakeServer::start(|_| (200, "Healthy".to_string()));
+    let server = FakeServer::start(|request| match request.path.as_str() {
+        "/health" => (200, health_body("0.9.2")),
+        "/ready" => (200, r#"{"status":"ready"}"#.to_string()),
+        _ => (404, String::new()),
+    });
+    let mut config = DesiredConfig::local(jellyfin.url()).unwrap();
+    config.session_server.public_websocket_url =
+        url::Url::parse(&format!("ws://{}/ws", jellyfin.address)).unwrap();
+    config.session_server.published_port = server.address.port();
+    let mut state = InstallationState::new("0.9.2");
+    state.phase = "ready".to_string();
+    state.ownership.session_server = true;
+
+    let report = run(Some(&config), Some(&state), None);
+    for id in ["session_server", "session_ready"] {
+        let check = report.checks.iter().find(|check| check.id == id).unwrap();
+        assert_eq!(check.status, CheckStatus::Pass, "{}", check.summary);
+    }
+
+    // Without that ownership, the public address is all there is to ask.
+    state.ownership.session_server = false;
+    let report = run(Some(&config), Some(&state), None);
+    let check = report
+        .checks
+        .iter()
+        .find(|check| check.id == "session_server")
+        .unwrap();
+    assert_eq!(check.summary, "unexpected /health response");
 }

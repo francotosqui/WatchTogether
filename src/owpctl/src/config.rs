@@ -1,4 +1,4 @@
-use std::net::{IpAddr, Ipv4Addr};
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 
 use serde::{Deserialize, Serialize};
 use url::Url;
@@ -81,6 +81,20 @@ pub struct PluginConfig {
     pub invite_ttl_seconds: u32,
     pub jwt_audience: String,
     pub jwt_issuer: String,
+}
+
+impl SessionServerConfig {
+    /// `path` on a server owpctl runs, asked where it listens: behind a proxy,
+    /// `/health` on the public address is Jellyfin's.
+    pub fn local_url(&self, path: &str) -> anyhow::Result<Url> {
+        let address = match self.bind_address {
+            IpAddr::V4(address) if address.is_unspecified() => Ipv4Addr::LOCALHOST.into(),
+            IpAddr::V6(address) if address.is_unspecified() => Ipv6Addr::LOCALHOST.into(),
+            address => address,
+        };
+        let address = SocketAddr::new(address, self.published_port);
+        Ok(Url::parse(&format!("http://{address}/{path}"))?)
+    }
 }
 
 impl DesiredConfig {

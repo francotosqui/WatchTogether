@@ -105,14 +105,27 @@ pub fn run(
                 None
             }
         };
-        let client = reqwest::blocking::Client::builder()
-            .timeout(Duration::from_secs(5))
-            .build();
+        // A server owpctl runs is asked where it listens; the public address
+        // is then left to the authenticated WebSocket check.
+        let managed = state.is_some_and(|state| state.ownership.session_server);
+        let mut builder = reqwest::blocking::Client::builder().timeout(Duration::from_secs(5));
+        if managed {
+            // That is this machine: no HTTP_PROXY in between.
+            builder = builder.no_proxy();
+        }
+        let client = builder.build();
+        let server_url = |endpoint| {
+            if managed {
+                config.session_server.local_url(endpoint)
+            } else {
+                Ok(endpoint_url(
+                    &config.session_server.public_websocket_url,
+                    endpoint,
+                ))
+            }
+        };
         let health = match &client {
-            Ok(client) => match fetch_text(
-                client,
-                endpoint_url(&config.session_server.public_websocket_url, "health"),
-            ) {
+            Ok(client) => match server_url("health").and_then(|url| fetch_text(client, url)) {
                 Ok((status, body)) => {
                     let (check, health) = health_check(status, &body);
                     checks.push(check);
@@ -129,10 +142,7 @@ pub fn run(
             }
         };
         match &client {
-            Ok(client) => match fetch_text(
-                client,
-                endpoint_url(&config.session_server.public_websocket_url, "ready"),
-            ) {
+            Ok(client) => match server_url("ready").and_then(|url| fetch_text(client, url)) {
                 Ok((status, body)) => checks.push(ready_check(status, &body)),
                 Err(error) => checks.push(fail("session_ready", error.to_string())),
             },
@@ -170,7 +180,7 @@ pub fn run(
                     &config.jellyfin.public_origin,
                     &config.session_server.public_websocket_url,
                     &token,
-                    health.is_some(),
+                    (!managed).then_some(health.is_some()),
                 ));
             }
             Some(Err(error)) => {
@@ -399,7 +409,7 @@ fn websocket_checks(
     origin: &url::Url,
     url: &url::Url,
     token: &OpenWatchPartyToken,
-    reached_session_server: bool,
+    reached_session_server: Option<bool>,
 ) -> Vec<DiagnosticCheck> {
     match websocket_measurement(origin, url, token.token.as_deref(), token.auth_enabled) {
         Ok(measurement) => vec![
@@ -539,15 +549,29 @@ fn exchange_error(error: tungstenite::Error) -> WebSocketFailure {
 
 /// `reached_session_server`: whether `/health` next to the WebSocket URL answered
 /// as the session server. When it did not, an HTTP answer to the upgrade comes
-/// from something else at that URL.
+/// from something else at that URL. `None` when the server was only asked where
+/// it listens, which says nothing about what the URL leads to.
 fn websocket_failure_check(
     error: WebSocketFailure,
     origin: &url::Url,
     url: &url::Url,
-    reached_session_server: bool,
+    reached_session_server: Option<bool>,
 ) -> DiagnosticCheck {
     match error {
-        WebSocketFailure::Http(status) if !reached_session_server => fail(
+        WebSocketFailure::Http(403) if reached_session_server.is_none() => fail(
+            "websocket",
+            format!(
+                "{url} answered the WebSocket upgrade with HTTP 403: check that this URL (the reverse proxy) leads to the session server, and that ALLOWED_ORIGINS has {}",
+                origin.origin().ascii_serialization()
+            ),
+        ),
+        WebSocketFailure::Http(status) if reached_session_server.is_none() => fail(
+            "websocket",
+            format!(
+                "{url} answered the WebSocket upgrade with HTTP {status}: check that the reverse proxy sends /ws to the session server and forwards WebSocket upgrades (Upgrade/Connection headers)"
+            ),
+        ),
+        WebSocketFailure::Http(status) if reached_session_server == Some(false) => fail(
             "websocket",
             format!(
                 "{url} answered the WebSocket upgrade with HTTP {status}, and its /health is not the session server's: check that this URL leads to the session server"
