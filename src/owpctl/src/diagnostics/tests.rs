@@ -401,12 +401,8 @@ fn an_address_that_never_answers_is_given_up_on() {
 
 #[test]
 fn a_refused_connection_keeps_its_message() {
-    let port = std::net::TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap()
-        .port();
-    let url = url::Url::parse(&format!("ws://127.0.0.1:{port}/ws")).unwrap();
+    // Nothing listens on port 1. A port just freed could be taken by another test.
+    let url = url::Url::parse("ws://127.0.0.1:1/ws").unwrap();
     let request = url.as_str().into_client_request().unwrap();
     let failure = open_websocket(&url, request, Duration::from_secs(5)).unwrap_err();
     assert_eq!(
