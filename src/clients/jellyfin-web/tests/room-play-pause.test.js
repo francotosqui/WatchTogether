@@ -338,6 +338,20 @@ describe('play and pause shared by the room', () => {
       assert.deepEqual(toasts, ['Host resumed playback']);
     });
 
+    it('has no toast for the pause and the play of someone who will be right back', () => {
+      OWP.state.awayChangedAt = localNow;
+      h.handlePlayerEvent(playerEvent('pause', 10, { client: null }), video);
+      h.handlePlayerEvent(playerEvent('play', 10, { client: null }), video);
+      assert.deepEqual(toasts, []);
+      h.handlePlayerEvent(playerEvent('pause', 10, { client: 'guest' }), video);
+      assert.equal(toasts.length, 1);
+      // Any later one without a member is the host's saving of the session.
+      OWP.state.awayChangedAt = localNow - 5000;
+      h.handlePlayerEvent(playerEvent('pause', 10, { client: null }), video);
+      assert.equal(toasts.length, 2);
+      OWP.state.awayChangedAt = -Infinity;
+    });
+
     it('does not send the room plays and pauses that OWP applies', () => {
       h.handlePlayerEvent(playerEvent('pause', 20), video);
       h.handlePlayerEvent(playerEvent('play', 20), video);

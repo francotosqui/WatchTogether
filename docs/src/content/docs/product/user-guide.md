@@ -141,6 +141,14 @@ The chat says, as **SERVER**, who the room waits for and why, who got ready and 
 
 This needs a session server and clients with the feature. With an older client or server, a play waits for the others for 2 seconds at most, without a countdown.
 
+## Be right back
+
+Need a minute? Press the cup button in the room bar. The room pauses for everyone and they see that you will be right back.
+
+When you are back, press **I'm back**. If nobody else is away, the room starts again after a 3-2-1. If somebody presses play before that, the room goes on without waiting. If the room was already paused when you left, it stays paused.
+
+The notice stays on screen until you return, also with the panel closed. If the host uses an app too old to let guests pause, a guest who steps away is shown as away but the room is not paused.
+
 ## Saved sessions
 
 The host can save a room, close it and continue another day. This needs a session server with saving turned on and signed sessions (a JWT secret or paired key); the documented Docker commands turn it on, and so does the guided setup in versions after 1.0.0. When it is off, the **Saved sessions** button (bookmark icon) does not appear.

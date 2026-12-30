@@ -179,6 +179,7 @@
       if (OWP.queue?.retryFill) OWP.queue.retryFill();
       // The paused video has no events when the panel opens or closes.
       if (ui.updateQueueEnd) ui.updateQueueEnd();
+      ui.updateAway?.();
       // Also outside a room and for the host, so that leaving, hosting or
       // rejoining ends the guest's out-of-sync count right away.
       if (state.showSyncNudge) {

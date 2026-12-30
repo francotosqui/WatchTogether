@@ -31,6 +31,7 @@ src/
 │   └── handlers/
 │       ├── mod.rs
 │       ├── auth.rs       # Authentication handler
+│       ├── away.rs       # set_away: pausing and resuming for who is away
 │       ├── chat.rs       # Chat message handler
 │       ├── create.rs     # Room creation
 │       ├── join.rs       # Room joining
@@ -40,6 +41,7 @@ src/
 │       └── queue.rs      # Room queue messages and the up-next countdown
 └── room/
     ├── mod.rs
+    ├── away.rs           # Who is away from the room
     ├── leave.rs          # Client leave / disconnect and host recovery
     ├── close.rs          # Room closure
     ├── participants.rs   # Participant list/status and room capabilities
@@ -104,6 +106,7 @@ Represents a connected WebSocket client.
 | `supports_shared_playback_control` | `bool` | Negotiated shared-control capability |
 | `supports_media_queue` | `bool` | Negotiated room-queue capability: the client gets `queue_state` |
 | `supports_queue_stop` | `bool` | Negotiated `queue_stop`: the client gets the room's stop mark |
+| `supports_away` | `bool` | Negotiated `away`: the client gets who is away |
 | `supports_app_heartbeat` | `bool` | Negotiated `app_heartbeat`: only application messages refresh `last_seen` |
 | `message_count` | `u32` | Messages sent in current rate-limit window |
 | `last_reset` | `Instant` | Monotonic time of last rate-limit window reset |
@@ -133,6 +136,7 @@ Represents a watch party room.
 | `status_broadcast` | `StatusBroadcast` | No | Participant-status broadcast scheduling |
 | `guest_command_until` | `Option<Instant>` | No | Deadline protecting a guest command from stale host state |
 | `queue` | `MediaQueue` | No | Queued items, the up-next countdown, the stop mark (`stop_after_current`) and the generation of the pending play the last advance armed; the current item is `media_id` |
+| `away` | `Away` | No | Away members in the order they left, whether the room plays once they are back, and the users whose connection dropped while away |
 
 ### Struct `PlaybackState`
 
@@ -290,6 +294,15 @@ load it. Countdown generations prevent a canceled or replaced timer from
 advancing the room. `set_queue_stop` sets the stop mark: it cancels a running
 countdown, blocks new ones and is cleared by the next advance. Members that
 negotiated `queue_stop` get it as `queue_stop`; saved sessions don't keep it. See [Room queue](/technical/protocol/#room-queue).
+
+#### `set_away`
+Any member. Marks it away or back in `room.away`, at most one change a second,
+and sends `away` to members that negotiated it. A member who may play pauses or
+resumes the room through the same path as its own `player_event`
+(`server_playback` in `playback.rs`), with no `client` and held against the
+host's older `state_update`. Any play or advance clears the list. A disconnect,
+unlike a leave, keeps the away member's user id so that a rejoin restores it.
+See [`set_away`](/technical/protocol/#set_away).
 
 ## Room limits
 

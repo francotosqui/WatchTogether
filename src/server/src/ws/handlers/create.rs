@@ -272,6 +272,7 @@ pub(in crate::ws) async fn handle_create_room(
         if let Some(room) = room {
             super::queue::send_queue_state(room, clients, Some(client_id));
             super::queue::send_queue_stop(room, clients, Some(client_id));
+            crate::room::send_away(room, clients, Some(client_id), None);
         }
     }
 

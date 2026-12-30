@@ -4,6 +4,10 @@
 
 ### Added
 
+- **Be right back:** anyone can pause the room for everyone while they step
+  away. A notice stays up saying who the room waits for, and the room starts
+  again with a countdown when the last one returns. Update the plugin and the
+  session server together.
 - **Finish after this one:** the host or the room Administrator can set the room
   to stop when the current item ends. Everyone stays in the room, paused, with
   the option to play one more.

@@ -20,6 +20,7 @@ const MEDIA_QUEUE_FEATURE: &str = "media_queue";
 const ROOM_ACCESS_FEATURE: &str = "room_access";
 const QUEUE_SUGGESTIONS_FEATURE: &str = "queue_suggestions";
 const QUEUE_STOP_FEATURE: &str = "queue_stop";
+const AWAY_FEATURE: &str = "away";
 const START_WHEN_READY_FEATURE: &str = "start_when_ready";
 const CHAT_HISTORY_FEATURE: &str = "chat_history";
 const CHAT_TYPING_FEATURE: &str = "chat_typing";
@@ -94,6 +95,9 @@ fn declared_features(payload: Option<&serde_json::Value>) -> Option<Vec<String>>
     }
     if declared.contains(&QUEUE_STOP_FEATURE) {
         supported.push(QUEUE_STOP_FEATURE.to_string());
+    }
+    if declared.contains(&AWAY_FEATURE) {
+        supported.push(AWAY_FEATURE.to_string());
     }
     if declared.contains(&START_WHEN_READY_FEATURE) {
         supported.push(START_WHEN_READY_FEATURE.to_string());
@@ -231,6 +235,8 @@ async fn handle_jwt_auth(
                     });
                     client.supports_queue_stop = features
                         .is_some_and(|features| features.iter().any(|f| f == QUEUE_STOP_FEATURE));
+                    client.supports_away =
+                        features.is_some_and(|features| features.iter().any(|f| f == AWAY_FEATURE));
                     client.supports_start_when_ready = features.is_some_and(|features| {
                         features.iter().any(|f| f == START_WHEN_READY_FEATURE)
                     });
@@ -353,6 +359,8 @@ async fn handle_identity(
                 .is_some_and(|features| features.iter().any(|f| f == QUEUE_SUGGESTIONS_FEATURE));
             client.supports_queue_stop =
                 features.is_some_and(|features| features.iter().any(|f| f == QUEUE_STOP_FEATURE));
+            client.supports_away =
+                features.is_some_and(|features| features.iter().any(|f| f == AWAY_FEATURE));
             client.supports_start_when_ready = features
                 .is_some_and(|features| features.iter().any(|f| f == START_WHEN_READY_FEATURE));
             client.supports_chat_history =
@@ -1259,7 +1267,7 @@ mod tests {
             "client",
             &auth_message(serde_json::json!({
                 "token": token,
-                "features": ["host_transfer", "shared_playback_control", "room_moderation", "room_permissions", "media_queue", "queue_suggestions", "queue_stop", "start_when_ready", "chat_history", "chat_typing", "user_avatars", "app_heartbeat", "future"]
+                "features": ["host_transfer", "shared_playback_control", "room_moderation", "room_permissions", "media_queue", "queue_suggestions", "queue_stop", "away", "start_when_ready", "chat_history", "chat_typing", "user_avatars", "app_heartbeat", "future"]
             })),
             &state,
             &jwt_config,
@@ -1273,6 +1281,7 @@ mod tests {
         assert!(state.read().await.clients["client"].supports_media_queue);
         assert!(state.read().await.clients["client"].supports_queue_suggestions);
         assert!(state.read().await.clients["client"].supports_queue_stop);
+        assert!(state.read().await.clients["client"].supports_away);
         assert!(state.read().await.clients["client"].supports_start_when_ready);
         assert!(state.read().await.clients["client"].supports_chat_history);
         assert!(state.read().await.clients["client"].supports_chat_typing);
@@ -1288,6 +1297,7 @@ mod tests {
                 "media_queue",
                 "queue_suggestions",
                 "queue_stop",
+                "away",
                 "start_when_ready",
                 "chat_history",
                 "chat_typing",

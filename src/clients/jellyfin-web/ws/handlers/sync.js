@@ -18,6 +18,8 @@
       state.sharedPlaybackControl = false;
       state.roomPermissions = { seek: false, change_media: false, edit_queue: false };
       state.roomPermissionsReceived = false;
+      state.away = [];
+      state.awayReceived = false;
       Object.assign(state, OWP.stateFactories.createQueueState());
     }
     state.inRoom = true;

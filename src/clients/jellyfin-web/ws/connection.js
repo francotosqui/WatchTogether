@@ -163,6 +163,8 @@
       state.isHost = false;
       state.readyRoomId = '';
       state.participants = [];
+      state.away = [];
+      state.awayReceived = false;
       Object.assign(state, OWP.stateFactories.createQueueState(), OWP.stateFactories.createStartState());
       state.roomBarSection = '';
       if (OWP.queue?.resetRoom) OWP.queue.resetRoom();
@@ -222,6 +224,7 @@
       case 'join_rejected': h.handleJoinRejected(msg); break;
       case 'queue_details': h.handleQueueDetails(msg); break;
       case 'queue_stop': h.handleQueueStop(msg); break;
+      case 'away': h.handleAway(msg); break;
       case 'start_state': h.handleStartState(msg); break;
       case 'chat_history': h.handleChatHistory(msg); break;
       case 'error': h.handleError(msg); break;

@@ -64,6 +64,7 @@
     if (OWP.queue?.resetRoom) OWP.queue.resetRoom();
     resetRoomMembership();
     resetRoomUI();
+    OWP.ui?.updateAway?.();
     Object.assign(state, OWP.stateFactories.createInviteWorkState());
     if (OWP.ui?.updateGuestControls) OWP.ui.updateGuestControls();
     if (OWP.chat) OWP.chat.clear();

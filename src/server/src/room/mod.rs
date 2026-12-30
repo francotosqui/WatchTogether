@@ -1,10 +1,12 @@
 pub(crate) mod access;
+mod away;
 mod close;
 mod leave;
 mod participants;
 mod queue;
 
 use crate::types::{Client, Room};
+pub(crate) use away::{send_away, Away};
 #[cfg(test)]
 pub(crate) use close::close_room;
 pub(crate) use close::close_room_in_state;

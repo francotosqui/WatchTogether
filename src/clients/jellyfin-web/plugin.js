@@ -161,6 +161,7 @@
     [
       load('ui/home.js'),
       load('ui/queue.js'),
+      load('ui/away.js'),
       load('ui/guest-controls.js'),
       load('ui/render.js'),
       load('ui/header.js'),

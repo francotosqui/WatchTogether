@@ -394,7 +394,7 @@
   const placeStrip = () => {
     const next = queue().nextItem?.();
     const remaining = state.queueCountdownUntil - OWP.utils.getServerNow();
-    if (!hasQueue() || state.queueStop || !state.queueCountdownUntil || !next || remaining <= 0) {
+    if (!hasQueue() || state.away.length || state.queueStop || !state.queueCountdownUntil || !next || remaining <= 0) {
       removeStrip();
       return;
     }
@@ -422,7 +422,7 @@
   // "That's it for today": with "finish after this one", once this member's
   // video of the room's item is paused at its end.
   const roomEnded = () => {
-    if (!hasQueue() || !state.queueStop) return false;
+    if (!hasQueue() || state.away.length || !state.queueStop) return false;
     const video = OWP.utils.getVideo?.();
     return Boolean(video && video.paused && Number.isFinite(video.duration)
       && video.currentTime >= video.duration - END_WINDOW_S
@@ -475,5 +475,6 @@
     updateQueueEnd();
   };
 
+  Object.assign(views, { mountStrip });
   Object.assign(ui, { updateQueue, updateQueueEnd });
 })();

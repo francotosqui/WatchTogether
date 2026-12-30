@@ -54,6 +54,7 @@ fn register_client(
         supports_room_access: false,
         supports_queue_suggestions: false,
         supports_queue_stop: false,
+        supports_away: false,
         supports_start_when_ready: false,
         supports_chat_history: false,
         supports_chat_typing: false,

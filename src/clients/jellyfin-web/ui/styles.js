@@ -202,6 +202,10 @@
       min-width: 3.4em; font-size: ${px(11)}; font-variant-numeric: tabular-nums;
       color: var(--owp-muted); white-space: nowrap; margin: 0 ${px(4)} 0 ${px(2)};
     }
+    /* Narrow phones have no room for the latency beside every button */
+    @media (max-width: 480px) {
+      .owp-room-bar .owp-latency { display: none; }
+    }
     .owp-room-name { flex: 1; min-width: 0; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .owp-icon {
       width: ${px(15)}; height: ${px(15)}; flex-shrink: 0;
@@ -215,7 +219,7 @@
       cursor: pointer; font-family: inherit; font-size: ${px(12)};
     }
     .owp-bar-btn:hover, .owp-bar-btn:focus-visible { background: rgba(var(--owp-ink), 0.08); color: var(--owp-text); }
-    .owp-bar-btn[aria-expanded="true"] { background: var(--owp-accent-bg); color: var(--owp-accent); }
+    .owp-bar-btn[aria-expanded="true"], .owp-bar-btn[aria-pressed="true"] { background: var(--owp-accent-bg); color: var(--owp-accent); }
     .owp-bar-btn.danger { color: var(--owp-bad); }
     .owp-bar-btn.danger[aria-expanded="true"] { background: var(--owp-bad-bg); color: var(--owp-bad); }
     .owp-bar-btn .owp-expand { width: ${px(12)}; height: ${px(12)}; transition: transform 0.15s; }
@@ -280,7 +284,7 @@
     .owp-queue-state { flex-shrink: 0; font-size: ${px(11)}; color: var(--owp-faint); padding: 0 ${px(4)}; }
     /* "Up next": under the bar, or on its own where the bar would be */
     .owp-queue-next {
-      position: relative; overflow: hidden; display: flex; flex-wrap: wrap; align-items: center; gap: ${px(6)} ${px(8)};
+      position: relative; overflow: hidden; display: flex; flex-shrink: 0; flex-wrap: wrap; align-items: center; gap: ${px(6)} ${px(8)};
       padding: ${px(6)} ${px(8)} ${px(6)} ${px(10)}; border-radius: ${round(12)}; box-sizing: border-box;
       background: rgba(var(--owp-surface), var(--owp-surface-alpha)); backdrop-filter: blur(var(--owp-blur)); -webkit-backdrop-filter: blur(var(--owp-blur));
       border: 1px solid var(--owp-line); box-shadow: 0 ${px(4)} ${px(16)} rgba(0,0,0,0.35);
@@ -301,6 +305,9 @@
     /* "That's it for today": the same strip, its text wrapping and the button beside it */
     .owp-queue-end .owp-queue-next-text, .owp-queue-end .owp-queue-sub { white-space: normal; }
     .owp-queue-end .owp-queue-next-actions { width: auto; }
+    /* "Be right back": the same strip, its text wrapping and a wide "I'm back" */
+    .owp-away .owp-queue-next-text, .owp-away .owp-queue-sub { white-space: normal; }
+    .owp-away .owp-pill-btn { flex: 1; height: auto; padding: ${px(10)}; font-size: 1.15em; }
     /* A play waiting for the members, or counting down: in place of the room's name */
     .owp-start-label {
       flex: 1; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: ${px(4)};

@@ -140,6 +140,9 @@
     headerButtons().forEach(button => {
       if (button.getAttribute('aria-expanded') !== expanded) button.setAttribute('aria-expanded', expanded);
     });
+    // A strip that stays moves between the bar and the video at once.
+    ui.updateQueueEnd?.();
+    ui.updateAway?.();
   };
 
   // Draws the panel, then places it: the lobby's bubble needs its width.
@@ -174,8 +177,9 @@
 
   // Over the player the panel goes with Jellyfin's controls: out of sight
   // while they are hidden, even under a resting pointer as they are, and back
-  // as it was when they show. It stays while someone is typing in it or the
-  // queue's "up next" countdown is in it (the host's Cancel and Next).
+  // as it was when they show. It stays while someone is typing in it, the
+  // queue's "up next" countdown is in it (the host's Cancel and Next) or the
+  // strip of who will be right back is.
   const applyPlayerControls = () => {
     const controlsHidden = !!document.querySelector(PLAYER_CONTROLS_HIDDEN_SELECTOR);
     // Chat toasts sit above the controls and go down to the corner without them.

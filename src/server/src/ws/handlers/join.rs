@@ -468,6 +468,15 @@ pub(super) async fn join_room(
             // A play that waits now waits for the new member too.
             super::super::pending_play::send_waiting(room, &state.clients);
         }
+        let crate::types::ServerState { clients, rooms, .. } = &mut *state;
+        if let Some(room) = rooms.get_mut(room_id).filter(|_| joined) {
+            // A user whose connection dropped while away is still away.
+            let restored = clients.get(client_id).is_some_and(|client| {
+                client.supports_away && room.away.restore(client_id, &client.user_id)
+            });
+            let only = (!restored).then_some(client_id);
+            crate::room::send_away(room, clients, only, None);
+        }
         joined
     };
     // The room's count changed for everyone's home cards (and the previous

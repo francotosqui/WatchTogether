@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use crate::types::ServerState;
 
 /// Message types a client can send, as named on the wire.
-pub const CLIENT_MESSAGE_TYPES: [&str; 39] = [
+pub const CLIENT_MESSAGE_TYPES: [&str; 40] = [
     "set_room_access",
     "cancel_join",
     "answer_join",
@@ -43,6 +43,7 @@ pub const CLIENT_MESSAGE_TYPES: [&str; 39] = [
     "queue_advance",
     "queue_countdown",
     "set_queue_stop",
+    "set_away",
     "set_room_permissions",
     "queue_suggest",
     "queue_dismiss",
@@ -91,7 +92,7 @@ pub const SERVER_MESSAGE_TYPES: [&str; 33] = [
 ];
 
 /// Error codes the server sends, plus `other` for anything not listed.
-pub const ERROR_CODES: [&str; 44] = [
+pub const ERROR_CODES: [&str; 45] = [
     "AUTHENTICATION_REQUIRED",
     "AUTHENTICATION_FAILED",
     "AUTHENTICATION_EXPIRED",
@@ -114,6 +115,7 @@ pub const ERROR_CODES: [&str; 44] = [
     "CHAT_MESSAGE_EMPTY",
     "CHAT_MESSAGE_TOO_LONG",
     "INVALID_QUEUE_PAYLOAD",
+    "INVALID_AWAY_PAYLOAD",
     "INVALID_MODERATION_PAYLOAD",
     "PARTICIPANT_NOT_FOUND",
     "INVALID_MODERATION_TARGET",

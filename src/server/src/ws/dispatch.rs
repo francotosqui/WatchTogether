@@ -4,8 +4,8 @@ use super::handlers::{
     handle_create_room, handle_join_room, handle_leave_room, handle_participant_status,
     handle_participant_tracks, handle_ping, handle_playback, handle_queue,
     handle_queue_suggestions, handle_readiness, handle_ready, handle_remove_participant,
-    handle_set_room_administrator, handle_set_room_permissions, handle_start_now, handle_unknown,
-    replace_previous_connections,
+    handle_set_away, handle_set_room_administrator, handle_set_room_permissions, handle_start_now,
+    handle_unknown, replace_previous_connections,
 };
 use crate::auth::JwtConfig;
 use crate::messaging::{send_room_list, send_to_client};
@@ -75,6 +75,7 @@ pub(super) enum ErrorCode {
     ChatMessageEmpty,
     ChatMessageTooLong,
     InvalidQueuePayload,
+    InvalidAwayPayload,
     InvalidModerationPayload,
     ParticipantNotFound,
     InvalidModerationTarget,
@@ -394,6 +395,7 @@ pub(super) async fn client_msg(
         | ClientMessageType::QueueAvailability => {
             handle_queue_suggestions(client_id, &parsed, state).await
         }
+        ClientMessageType::SetAway => handle_set_away(client_id, &parsed, state, tasks).await,
         ClientMessageType::Readiness => handle_readiness(client_id, &parsed, state).await,
         ClientMessageType::SetRoomAccess
         | ClientMessageType::CancelJoin
@@ -661,6 +663,7 @@ mod tests {
             (ErrorCode::ChatMessageEmpty, "CHAT_MESSAGE_EMPTY"),
             (ErrorCode::ChatMessageTooLong, "CHAT_MESSAGE_TOO_LONG"),
             (ErrorCode::InvalidQueuePayload, "INVALID_QUEUE_PAYLOAD"),
+            (ErrorCode::InvalidAwayPayload, "INVALID_AWAY_PAYLOAD"),
             (
                 ErrorCode::InvalidModerationPayload,
                 "INVALID_MODERATION_PAYLOAD",

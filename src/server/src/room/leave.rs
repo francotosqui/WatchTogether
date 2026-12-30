@@ -107,6 +107,9 @@ fn detach_client_from_room(
     room.statuses.remove(client_id);
     room.tracks.remove(client_id);
     room.not_ready.remove(client_id);
+    if room.away.remove(client_id) {
+        crate::room::send_away(room, clients, None, None);
+    }
     let availability_changed = room.queue.forget_availability(client_id);
     // The host's play waits no more; another member's goes on without the
     // one that left.
@@ -174,6 +177,9 @@ fn begin_host_reconnect_grace(
     room.statuses.remove(client_id);
     room.tracks.remove(client_id);
     room.not_ready.remove(client_id);
+    if room.away.remove(client_id) {
+        crate::room::send_away(room, clients, None, None);
+    }
     let availability_changed = room.queue.forget_availability(client_id);
     if room.pending_play.take().is_some() {
         send_idle(room, clients);
@@ -370,6 +376,14 @@ pub(crate) async fn handle_disconnect_if(
             "Disconnecting client client_id={client_id} room_id={}",
             room_id.as_deref().unwrap_or("-")
         );
+        // A lost connection, unlike leaving, keeps its user away.
+        if let Some((room, client)) = room_id
+            .as_ref()
+            .and_then(|id| rooms.get_mut(id))
+            .zip(clients.get(client_id))
+        {
+            room.away.keep_user(client_id, &client.user_id);
+        }
         let reconnect_grace = begin_host_reconnect_grace(client_id, clients, rooms);
         let mut left_room = reconnect_grace.is_some();
         if let Some((room_id, _, notification)) = &reconnect_grace {

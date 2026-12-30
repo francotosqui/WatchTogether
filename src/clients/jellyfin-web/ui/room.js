@@ -259,6 +259,7 @@
     updateLeaveConfirm();
     if (ui.updateQueue) ui.updateQueue();
     updateRoomPermissions();
+    ui.updateAway?.();
     updateStartLabel();
     applyRoomSection();
   };
@@ -318,7 +319,10 @@
       range.selectNodeContents(element);
       return range.getBoundingClientRect();
     };
-    const left = textBox(label).left - textBox(latency).right;
+    // Narrow screens hide the latency: the sync dot is then what is before the label.
+    const dot = latency.getClientRects?.().length === 0 && label.parentNode.querySelector('#owp-sync-indicator');
+    const before = dot ? dot.getBoundingClientRect() : textBox(latency);
+    const left = textBox(label).left - before.right;
     const right = next.getBoundingClientRect().left - textBox(label).right;
     if (left > right) label.style.paddingRight = `${Math.round(left - right)}px`;
   };
@@ -346,7 +350,8 @@
       name.hidden = false;
     }
     let float = document.getElementById(START_FLOAT_ID);
-    if (active && !barShown) {
+    // The away strip goes where this label would be, and comes first.
+    if (active && !barShown && !state.away.length) {
       if (!float) {
         float = createStartLabel('owp-start-label owp-start-float');
         float.id = START_FLOAT_ID;

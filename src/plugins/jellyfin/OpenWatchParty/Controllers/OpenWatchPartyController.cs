@@ -61,6 +61,7 @@ public class OpenWatchPartyController : ControllerBase
         "ui/saved-sessions.js",
         "ui/home.js",
         "ui/queue.js",
+        "ui/away.js",
         "ui/guest-controls.js",
         "ui/render.js",
         "ui/header.js",

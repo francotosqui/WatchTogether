@@ -137,6 +137,7 @@ pub(super) async fn handle_resume(
             );
             super::super::queue::send_queue_state(room, clients, Some(client_id));
             super::super::queue::send_queue_stop(room, clients, Some(client_id));
+            crate::room::send_away(room, clients, Some(client_id), None);
             Ok(())
         };
         finish(&mut locked)

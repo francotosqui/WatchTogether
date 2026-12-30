@@ -148,8 +148,13 @@ pub(in crate::ws) async fn handle_start_now(
             }
             Some(room) => {
                 room.touch();
+                let waiting = room.pending_play.is_some();
                 // Nothing waits any more (it started or was paused): no error.
                 start_pending_play(room, clients);
+                // A play: nobody is waited for any more.
+                if waiting && room.away.clear() {
+                    crate::room::send_away(room, clients, None, None);
+                }
                 None
             }
         }

@@ -306,7 +306,8 @@
       const isOwner = state.roomHostId && participant.id ? participant.id === state.roomHostId : participant.isHost;
       const badge = isOwner ? createElement('span', 'owp-host-badge', t('owner'))
         : state.administratorParticipantIds.includes(participant.id) ? createElement('span', 'owp-host-badge', t('administrator')) : null;
-      const status = PARTICIPANT_STATUS[participant.status];
+      const away = Boolean(participant.id) && state.away.some(member => member.client === participant.id);
+      const status = away ? { tone: 'warn', key: 'awayStatus' } : PARTICIPANT_STATUS[participant.status];
       const moderation = canModerate(participant) ? createModerationControls(list, participant, name) : [];
       if (moderation.length > 1) item.classList.add('owp-mod-row');
       const tracks = roomTracks(participant);
@@ -322,7 +323,7 @@
       if (badge) line.appendChild(badge);
       const main = createElement('span', 'owp-participant-main');
       main.appendChild(line);
-      if (status) main.appendChild(createElement('span', `owp-participant-status ${status.tone}`, t(`status_${participant.status}`)));
+      if (status) main.appendChild(createElement('span', `owp-participant-status ${status.tone}`, t(status.key || `status_${participant.status}`)));
       if (tracks) {
         const key = keys[index];
         const boxId = `owp-tracks-${index}`;

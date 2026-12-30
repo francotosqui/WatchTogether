@@ -300,6 +300,152 @@ fn apply_state_changes(
     }
 }
 
+/// Applies an accepted command to the room and tells its members. A command
+/// `by_server` is one the server gives on a member's behalf (`set_away`):
+/// every member gets it, with no `client`.
+fn apply_playback(
+    room: &mut Room,
+    clients: &HashMap<String, Client>,
+    client_id: &str,
+    mut message: PlaybackMessage,
+    by_server: bool,
+) -> PlaybackOutcome {
+    let current_ts = now_ms();
+    let now = Instant::now();
+    let action = message.action();
+    let was_paused = room.state.play_state == PlayState::Paused;
+    // Buffering and position updates come from the player alone.
+    if matches!(
+        action,
+        Some(PlaybackAction::Play | PlaybackAction::Pause | PlaybackAction::Seek)
+    ) {
+        room.touch();
+    }
+    let from_guest = room.host_id != client_id;
+    // The server's own command holds against the host's updates like a
+    // guest's, whoever it is for.
+    let holds = from_guest || by_server;
+    if from_guest {
+        message.set_room_playback(room_position_now(room, current_ts), room.state.play_state);
+    }
+
+    let wait_ended = action == Some(PlaybackAction::Pause) && room.pending_play.take().is_some();
+    // A pause also ends the up-next countdown here, under the same
+    // lock, so its timer can't move the room on.
+    let countdown_ended =
+        action == Some(PlaybackAction::Pause) && room.queue.countdown.take().is_some();
+    // A guest's play or pause holds the room's play state against
+    // the host's older updates. A host command ends that hold and a
+    // guest's play or pause starts a new one below; a guest's seek
+    // doesn't change the play state, so it leaves the hold alone.
+    let guest_seek = from_guest && action == Some(PlaybackAction::Seek);
+    if action.is_some() && !guest_seek {
+        room.guest_command_until = None;
+    }
+
+    let outcome = if action == Some(PlaybackAction::Play) && !all_ready(room) {
+        let wait = wait_ms(clients, client_id);
+        if holds {
+            // Until the pending play starts; then until the host
+            // has applied it (see prepare_scheduled_play).
+            room.guest_command_until = now.checked_add(Duration::from_millis(
+                wait + PLAY_SCHEDULE_MS + COMMAND_COOLDOWN_MS,
+            ));
+        }
+        let position = message.position().unwrap_or(room.state.position);
+        let shows = shows_start(clients, client_id);
+        match handle_play_not_ready(room, client_id, position, current_ts, now, wait, shows) {
+            Some((room_id, generation)) => {
+                send_waiting(room, clients);
+                PlaybackOutcome::Schedule(room_id, generation, wait)
+            }
+            None => PlaybackOutcome::Accepted,
+        }
+    } else if absorb_during_pending(room, &message, current_ts, now) {
+        PlaybackOutcome::Accepted
+    } else {
+        let filtered = match &message {
+            PlaybackMessage::StateUpdate(payload) => {
+                !should_process_state_update(room, payload, now)
+            }
+            PlaybackMessage::PlayerEvent(_) => false,
+        };
+        if filtered {
+            PlaybackOutcome::Accepted
+        } else {
+            let (play_lead_ms, countdown) = if action == Some(PlaybackAction::Play) {
+                play_lead(room, shows_start(clients, client_id))
+            } else {
+                (PLAY_SCHEDULE_MS, false)
+            };
+            let mut outgoing =
+                apply_state_changes(room, &message, client_id, current_ts, now, play_lead_ms);
+            // The videos are held during a countdown, so the
+            // position counts from its end.
+            if countdown {
+                room.state_server_ts = current_ts + play_lead_ms;
+                outgoing.server_ts = Some(room.state_server_ts);
+            }
+            if holds && !guest_seek {
+                room.guest_command_until = room.command_cooldown_until;
+            }
+            if by_server {
+                outgoing.client = None;
+            }
+            let acknowledge = by_server
+                || message.action().is_some_and(|action| {
+                    matches!(action, PlaybackAction::Play | PlaybackAction::Pause)
+                }) && clients
+                    .get(client_id)
+                    .is_some_and(|client| client.supports_shared_playback_control);
+            let senders = collect_room_senders(
+                room,
+                clients,
+                if acknowledge { None } else { Some(client_id) },
+            );
+            send_to_senders(&senders, &outgoing, "playback");
+            if countdown {
+                send_countdown(room, clients, current_ts + play_lead_ms);
+            }
+            PlaybackOutcome::Accepted
+        }
+    };
+    // A play by anyone: the room waits for nobody.
+    let played = action == Some(PlaybackAction::Play)
+        || (was_paused && action.is_none() && room.state.play_state == PlayState::Playing);
+    if played && room.away.clear() {
+        crate::room::send_away(room, clients, None, None);
+    }
+    if wait_ended {
+        send_idle(room, clients);
+    }
+    // After the pause, so that the host's client gets the pause
+    // first and doesn't start the countdown again.
+    if countdown_ended {
+        super::queue::send_queue_state(room, clients, None);
+    }
+    outcome
+}
+
+/// Pauses or plays the room for a member, as that member's own `player_event`
+/// would. Returns the generation and wait of a play that waits for the members.
+pub(super) fn server_playback(
+    room: &mut Room,
+    clients: &HashMap<String, Client>,
+    client_id: &str,
+    action: PlaybackAction,
+) -> Option<(u64, u64)> {
+    let message = PlaybackMessage::PlayerEvent(PlayerEventPayload {
+        action,
+        position: Some(room_position_now(room, now_ms())),
+        play_state: None,
+    });
+    match apply_playback(room, clients, client_id, message, true) {
+        PlaybackOutcome::Schedule(_, generation, wait) => Some((generation, wait)),
+        _ => None,
+    }
+}
+
 pub(in crate::ws) async fn handle_playback(
     client_id: &str,
     parsed: IncomingMessage,
@@ -316,7 +462,7 @@ pub(in crate::ws) async fn handle_playback(
         .await;
         return;
     };
-    let Some(mut message) = PlaybackMessage::parse(&parsed) else {
+    let Some(message) = PlaybackMessage::parse(&parsed) else {
         send_error(
             client_id,
             state,
@@ -350,119 +496,7 @@ pub(in crate::ws) async fn handle_playback(
                     "Only the room host can control playback",
                 )
             } else {
-                let current_ts = now_ms();
-                let now = Instant::now();
-                let action = message.action();
-                // Buffering and position updates come from the player alone.
-                if matches!(
-                    action,
-                    Some(PlaybackAction::Play | PlaybackAction::Pause | PlaybackAction::Seek)
-                ) {
-                    room.touch();
-                }
-                let from_guest = room.host_id != client_id;
-                if from_guest {
-                    message.set_room_playback(
-                        room_position_now(room, current_ts),
-                        room.state.play_state,
-                    );
-                }
-
-                let wait_ended =
-                    action == Some(PlaybackAction::Pause) && room.pending_play.take().is_some();
-                // A pause also ends the up-next countdown here, under the same
-                // lock, so its timer can't move the room on.
-                let countdown_ended =
-                    action == Some(PlaybackAction::Pause) && room.queue.countdown.take().is_some();
-                // A guest's play or pause holds the room's play state against
-                // the host's older updates. A host command ends that hold and a
-                // guest's play or pause starts a new one below; a guest's seek
-                // doesn't change the play state, so it leaves the hold alone.
-                let guest_seek = from_guest && action == Some(PlaybackAction::Seek);
-                if action.is_some() && !guest_seek {
-                    room.guest_command_until = None;
-                }
-
-                let outcome = if action == Some(PlaybackAction::Play) && !all_ready(room) {
-                    let wait = wait_ms(clients, client_id);
-                    if from_guest {
-                        // Until the pending play starts; then until the host
-                        // has applied it (see prepare_scheduled_play).
-                        room.guest_command_until = now.checked_add(Duration::from_millis(
-                            wait + PLAY_SCHEDULE_MS + COMMAND_COOLDOWN_MS,
-                        ));
-                    }
-                    let position = message.position().unwrap_or(room.state.position);
-                    let shows = shows_start(clients, client_id);
-                    match handle_play_not_ready(
-                        room, client_id, position, current_ts, now, wait, shows,
-                    ) {
-                        Some((room_id, generation)) => {
-                            send_waiting(room, clients);
-                            PlaybackOutcome::Schedule(room_id, generation, wait)
-                        }
-                        None => PlaybackOutcome::Accepted,
-                    }
-                } else if absorb_during_pending(room, &message, current_ts, now) {
-                    PlaybackOutcome::Accepted
-                } else {
-                    let filtered = match &message {
-                        PlaybackMessage::StateUpdate(payload) => {
-                            !should_process_state_update(room, payload, now)
-                        }
-                        PlaybackMessage::PlayerEvent(_) => false,
-                    };
-                    if filtered {
-                        PlaybackOutcome::Accepted
-                    } else {
-                        let (play_lead_ms, countdown) = if action == Some(PlaybackAction::Play) {
-                            play_lead(room, shows_start(clients, client_id))
-                        } else {
-                            (PLAY_SCHEDULE_MS, false)
-                        };
-                        let mut outgoing = apply_state_changes(
-                            room,
-                            &message,
-                            client_id,
-                            current_ts,
-                            now,
-                            play_lead_ms,
-                        );
-                        // The videos are held during a countdown, so the
-                        // position counts from its end.
-                        if countdown {
-                            room.state_server_ts = current_ts + play_lead_ms;
-                            outgoing.server_ts = Some(room.state_server_ts);
-                        }
-                        if from_guest && !guest_seek {
-                            room.guest_command_until = room.command_cooldown_until;
-                        }
-                        let acknowledge = message.action().is_some_and(|action| {
-                            matches!(action, PlaybackAction::Play | PlaybackAction::Pause)
-                        }) && clients
-                            .get(client_id)
-                            .is_some_and(|client| client.supports_shared_playback_control);
-                        let senders = collect_room_senders(
-                            room,
-                            clients,
-                            if acknowledge { None } else { Some(client_id) },
-                        );
-                        send_to_senders(&senders, &outgoing, "playback");
-                        if countdown {
-                            send_countdown(room, clients, current_ts + play_lead_ms);
-                        }
-                        PlaybackOutcome::Accepted
-                    }
-                };
-                if wait_ended {
-                    send_idle(room, clients);
-                }
-                // After the pause, so that the host's client gets the pause
-                // first and doesn't start the countdown again.
-                if countdown_ended {
-                    super::queue::send_queue_state(room, clients, None);
-                }
-                outcome
+                apply_playback(room, clients, client_id, message, false)
             }
         } else {
             PlaybackOutcome::Error(ErrorCode::RoomNotFound, "Room not found")

@@ -44,6 +44,13 @@
   // The canonical event retains the initiating member, even after readiness.
   const fromGuest = msg => Boolean(msg.client) && msg.client !== state.roomHostId;
 
+  // The server's own pause or play for someone who will be right back, or is
+  // back: the strip and the chat already say who. It comes just after `away`.
+  const AWAY_COMMAND_MS = 1000;
+  const markAwayCommand = (msg) => {
+    if (!msg.client && utils.nowMs() - state.awayChangedAt < AWAY_COMMAND_MS) msg.forAway = true;
+  };
+
   const notifySegmentSkip = (msg, before, position) => {
     if (!OWP.segments || !ui.showToast) return;
     OWP.segments.whenKnown(() => {
@@ -74,7 +81,7 @@
         state.syncCooldownUntil = utils.nowMs() + 2000;
         state.syncStatus = 'syncing';
         if (applyToVideo) OWP.playback.safePlay(video, 'host play command');
-        if (ui.showToast) ui.showToast(t(fromGuest(msg) ? 'guestResumed' : 'hostResumed'));
+        if (ui.showToast && !msg.forAway) ui.showToast(t(fromGuest(msg) ? 'guestResumed' : 'hostResumed'));
         break;
       case 'pause':
         state.roomWaiting = false;
@@ -83,7 +90,7 @@
         state.syncCooldownUntil = 0;
         state.syncStatus = 'synced';
         if (applyToVideo) video.pause();
-        if (ui.showToast) ui.showToast(t(fromGuest(msg) ? 'guestPaused' : 'hostPaused'));
+        if (ui.showToast && !msg.forAway) ui.showToast(t(fromGuest(msg) ? 'guestPaused' : 'hostPaused'));
         break;
       case 'seek': {
         // Where the room was before this seek; the guest may already have
@@ -219,6 +226,7 @@
   };
 
   h.handlePlayerEvent = (msg, video) => {
+    markAwayCommand(msg);
     if (state.isHost) {
       if (msg.payload) handleHostPlayerEvent(msg, video);
       return;

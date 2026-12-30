@@ -234,6 +234,9 @@ fn advance(
     });
     room.queue.countdown = None;
     room.queue.stop_after_current = false;
+    if room.away.clear() {
+        crate::room::send_away(room, clients, None, None);
+    }
     room.queue.advance_generation = Some(generation);
     generation
 }

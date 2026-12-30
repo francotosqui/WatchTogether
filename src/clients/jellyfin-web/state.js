@@ -114,7 +114,7 @@
     },
     HOME_SECTION_ID: 'owp-home-section',
     PROTOCOL_VERSION: 1,          // WebSocket protocol version declared in the auth message
-    CLIENT_FEATURES: ['host_transfer', 'participant_status', 'participant_tracks', 'shared_playback_control', 'room_moderation', 'media_queue', 'queue_suggestions', 'queue_stop', 'start_when_ready', 'room_permissions', 'chat_history', 'room_access', 'room_administrator', 'persistent_rooms', 'chat_typing', 'user_avatars', 'app_heartbeat'],
+    CLIENT_FEATURES: ['host_transfer', 'participant_status', 'participant_tracks', 'shared_playback_control', 'room_moderation', 'media_queue', 'queue_suggestions', 'queue_stop', 'away', 'start_when_ready', 'room_permissions', 'chat_history', 'room_access', 'room_administrator', 'persistent_rooms', 'chat_typing', 'user_avatars', 'app_heartbeat'],
     protocol,
     host,
     DEFAULT_WS_URL: `${protocol}//${host}:3000/ws`,
@@ -246,6 +246,9 @@
     roomPermissions: { seek: false, change_media: false, edit_queue: false },
     roomPermissionsReceived: false,
     readyRoomId: '',
+    away: [],              // [{ client, name }] members who will be right back, from away
+    awayChangedAt: -Infinity, // When someone last left or returned, for the server's pause or play that follows
+    awayReceived: false,   // The first away on entering says who was already away
     ...createQueueState(),
     ...createStartState(),
   });

@@ -155,6 +155,26 @@
     if (OWP.queue?.onQueueStop) OWP.queue.onQueueStop();
   };
 
+  // Who will be right back. The chat says who left and who returned, but
+  // nothing about those already away when this member entered.
+  h.handleAway = (msg) => {
+    if (!state.inRoom || msg.room !== state.roomId || !state.serverFeatures.includes('away')) return;
+    const before = new Set(state.away.map(member => member.client));
+    const first = !state.awayReceived;
+    state.away = msg.payload.members;
+    state.awayReceived = true;
+    if (!first) {
+      state.awayChangedAt = OWP.utils.nowMs();
+      const line = (key, name) => OWP.chat?.system?.(t(key, { name: name || t('anonymous') }));
+      state.away.filter(member => !before.has(member.client)).forEach(member => line('awayOne', member.name));
+      if (msg.payload.returned !== null) line('awayReturned', msg.payload.returned);
+    }
+    ui.updateAway?.();
+    ui.updateQueue?.();
+    ui.updateStartLabel?.();
+    ui.updateParticipantList?.();
+  };
+
   h.handleStartState = (msg) => {
     if (!state.inRoom || msg.room !== state.roomId) return;
     if (OWP.start?.onStartState) OWP.start.onStartState(msg.payload);

@@ -23,6 +23,10 @@ Near an episode's outro, or near its end when no outro segment is available, the
 
 The host or the room Administrator can turn on **Finish after this one**. The room then stays on the current item: there is no countdown, it pauses just before the end without closing anyone's player, and **Play one more** goes on to the next item. It needs an updated session server and clients.
 
+## Be right back
+
+Anyone can press the cup button in the room bar to pause the room for everyone and say they will be right back. A notice stays on everyone's screen until they return. When the last one away presses **I'm back**, the room starts with a countdown; anyone pressing play before that goes on without waiting. A room that was already paused stays paused. It needs an updated session server and clients.
+
 ## Interface and accessibility
 
 - Watch Party is available in the Jellyfin app bar beside SyncPlay and Cast, and in the video player's controls beside Cast. The player control is available while media is playing.

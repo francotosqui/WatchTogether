@@ -243,6 +243,17 @@
     return typeof message.payload.stop === 'boolean' ? null : 'stop is invalid';
   };
 
+  // Who will be right back, in the order they left, and who just returned.
+  const validateAway = (message) => {
+    if (!payloadObject(message)) return 'payload must be an object';
+    if (!onlyKeys(message.payload, ['members', 'returned'])) return 'away has unknown fields';
+    const { members, returned } = message.payload;
+    if (!Array.isArray(members) || members.length > MAX_PARTICIPANTS
+        || !members.every(member => object(member) && onlyKeys(member, ['client', 'name'])
+          && string(member.client, MAX_ID_LENGTH) && string(member.name, MAX_NAME_LENGTH, true))) return 'members is invalid';
+    return nullable(returned, name => string(name, MAX_NAME_LENGTH, true)) ? null : 'returned is invalid';
+  };
+
   const jellyfinId = value => typeof value === 'string' && /^[0-9a-f]{32}$/i.test(value);
   const validateQueueDetails = (message) => {
     if (!payloadObject(message)) return 'payload must be an object';
@@ -369,6 +380,7 @@
     queue_state: validateQueueState,
     queue_details: validateQueueDetails,
     queue_stop: validateQueueStop,
+    away: validateAway,
     start_state: validateStartState,
     chat_history: validateChatHistory,
     error: validateError
@@ -394,6 +406,7 @@
     'queue_state',
     'queue_details',
     'queue_stop',
+    'away',
     'start_state',
     'chat_history'
   ]);
