@@ -233,7 +233,16 @@
     ui.render();
   };
 
+  const ROOM_LIMIT_CODES = ['ROOM_LIMIT_REACHED', 'USER_ROOM_LIMIT_REACHED'];
+
   h.handleError = (msg) => {
+    // A refused creation changes nothing on the server: a join or an invite
+    // that is still waiting stays as it is.
+    if (ROOM_LIMIT_CODES.includes(msg.payload?.code)) {
+      state.createRoomPending = false;
+      ui.showToast(OWP.i18n.localizeServerError(msg.payload.code, msg.payload.message));
+      return;
+    }
     if (OWP.savedSessions?.onGenericError(msg)) return;
     if (state.pendingJoin && (!msg.room || msg.room === state.pendingJoin.roomId)) {
       state.joinTarget = '';

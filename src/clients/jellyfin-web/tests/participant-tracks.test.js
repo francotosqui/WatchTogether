@@ -117,7 +117,7 @@ describe('participant tracks', () => {
       for (const bad of [
         tracksMessage('x'),
         tracksMessage([1]),
-        tracksMessage(Array(21).fill(null)),
+        tracksMessage(Array(101).fill(null)),
         tracksMessage([{ media_id: MEDIA, audio: null }]),
         tracksMessage([{ ...report(null, null), extra: 1 }]),
         tracksMessage([report(null, null, 'abc')]),

@@ -99,6 +99,7 @@
     SAVED_SESSION_CAPACITY: 'savedCapacity', SAVED_SESSION_NOT_FOUND: 'savedNotFound',
     SAVED_SESSION_BUSY: 'savedBusy', SAVED_SESSION_ALREADY_IN_ROOM: 'savedLeaveFirst',
     SAVED_SESSION_PERMISSION_REQUIRED: 'savedPermission', ROOM_SAVE_IN_PROGRESS: 'savedSaving',
+    ROOM_LIMIT_REACHED: 'errorRoomLimit', USER_ROOM_LIMIT_REACHED: 'errorUserRoomLimit',
   }[code] || 'savedOperationFailed');
   const onError = msg => {
     const pending = state.savedSessionPending;

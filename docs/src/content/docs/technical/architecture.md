@@ -283,8 +283,10 @@ See [Security Guide](/operations/security/) for detailed security configuration.
 
 | Resource | Bound | Notes |
 |----------|-------|-------|
-| Participants per room | 20 | `MAX_CLIENTS_PER_ROOM` |
-| Queued media items per room | 20 | `MAX_QUEUE_ITEMS`; count bound only, not a byte or process-memory budget |
+| Participants per room | 20 (2 to 100) | `MAX_PARTICIPANTS_PER_ROOM` |
+| Queued media items per room | 20 (1 to 100) | `MAX_QUEUE_ITEMS`; count bound only, not a byte or process-memory budget |
+| Open rooms | No limit | `MAX_ROOMS`, `MAX_ROOMS_PER_USER` |
+| Unused paused rooms | Never closed | `ROOM_IDLE_TIMEOUT_MINUTES` |
 | WebSocket message | 64 KiB | `MAX_MESSAGE_SIZE` |
 | Client messages | 30 per one-second window | Per connection; `RATE_LIMIT_MESSAGES` and `RATE_LIMIT_WINDOW_MS` |
 | JWT requests | 30 per user per fixed minute | Plugin token issuance only; insecure no-token responses do not consume this limit |
@@ -372,8 +374,8 @@ These intervals are separate from the client's 8 second join sync cooldown and
 ### Room Capacity and Scaling
 
 **Design limits**:
-- 20 clients per room
-- 20 queued media items per room
+- 20 clients per room by default, up to 100
+- 20 queued media items per room by default, up to 100
 - All state is in memory; rooms are ephemeral and a server restart removes them
 - This design is a single server process; no distributed room state is described here
 
@@ -382,7 +384,7 @@ These intervals are separate from the client's 8 second join sync cooldown and
 Client attempts join
        │
        ▼
-Server checks room.clients.len() >= 20
+Server checks room.clients.len() >= MAX_PARTICIPANTS_PER_ROOM
        │
        ▼
 Returns error: "Room is full"

@@ -73,7 +73,7 @@ describe('WebSocket message schema validation', () => {
       { items: [item], current: 0.5, last_added: null, countdown_until: null },
       { items: [{ ...item, extra: true }], current: 0, last_added: null, countdown_until: null },
       { items: [{ id: item.id, title: '' }], current: 0, last_added: null, countdown_until: null },
-      { items: Array(21).fill(item), current: null, last_added: null, countdown_until: null },
+      { items: Array(101).fill(item), current: null, last_added: null, countdown_until: null },
       { items: [item], current: 0, last_added: 7, countdown_until: null },
       { items: [item], current: 0, last_added: '', countdown_until: null },
       { items: [item], current: 0, last_added: null, countdown_until: -1 },
@@ -101,10 +101,10 @@ describe('WebSocket message schema validation', () => {
       { suggestions: [{ ...suggestion, by: '' }], unavailable: [] },
       { suggestions: [{ ...suggestion, mine: 1 }], unavailable: [] },
       { suggestions: [{ ...suggestion, extra: true }], unavailable: [] },
-      { suggestions: [], unavailable: Array(31).fill(unavailable) },
+      { suggestions: [], unavailable: Array(111).fill(unavailable) },
       { suggestions: [], unavailable: [{ ...unavailable, id: 'bad' }] },
       { suggestions: [], unavailable: [{ ...unavailable, names: 'Ana' }] },
-      { suggestions: [], unavailable: [{ ...unavailable, names: Array(21).fill('Ana') }] },
+      { suggestions: [], unavailable: [{ ...unavailable, names: Array(101).fill('Ana') }] },
       { suggestions: [], unavailable: [{ ...unavailable, names: [''] }] },
       { suggestions: [], unavailable: [{ ...unavailable, names: ['a'.repeat(101)] }] },
       { suggestions: [], unavailable: [{ ...unavailable, you: 'yes' }] },
@@ -130,7 +130,7 @@ describe('WebSocket message schema validation', () => {
       { state: 'waiting', position: 30, waiting_for: [{ ...ana, reason: 'sleepy' }], deadline_server_ts: 1 },
       { state: 'waiting', position: 30, waiting_for: [{ ...ana, extra: 1 }], deadline_server_ts: 1 },
       { state: 'waiting', position: 30, waiting_for: [{ name: 'Ana', reason: 'loading' }], deadline_server_ts: 1 },
-      { state: 'waiting', position: 30, waiting_for: Array(21).fill(ana), deadline_server_ts: 1 },
+      { state: 'waiting', position: 30, waiting_for: Array(101).fill(ana), deadline_server_ts: 1 },
       { state: 'waiting', position: 30, waiting_for: [ana], deadline_server_ts: 1, extra: 1 },
       { state: 'starting', target_server_ts: 1, countdown: 'yes', without: [] },
       { state: 'starting', target_server_ts: -1, countdown: true, without: [] },
@@ -217,7 +217,7 @@ describe('WebSocket message schema validation', () => {
   });
 
   it('rejects excessive participant, name, chat, and error lengths', () => {
-    invalid(envelope('participants_update', { participant_count: 21 }));
+    invalid(envelope('participants_update', { participant_count: 101 }));
     invalid(envelope('auth_success', { user_name: 'a'.repeat(101) }));
     invalid(envelope('chat_message', { username: 'Alice', text: 'a'.repeat(501) }));
     invalid(envelope('error', { code: 'X'.repeat(65), message: 'Failure' }));

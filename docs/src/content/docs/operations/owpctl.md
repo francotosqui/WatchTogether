@@ -195,6 +195,7 @@ owpctl backup
 owpctl logs                  # follow the session server logs
 owpctl logs --tail 200 --no-follow
 owpctl configure --set session.log-level=debug --api-token-file /run/owp-jellyfin-token
+owpctl configure --set session.max-rooms-per-user=2 --set session.room-idle-timeout-minutes=60 --api-token-file /run/owp-jellyfin-token
 owpctl configure --rotate-jwt-secret --yes --api-token-file /run/owp-jellyfin-token
 owpctl uninstall --yes --keep-config --api-token-file /run/owp-jellyfin-token
 ```
@@ -205,6 +206,12 @@ integer setting, and changed arrays or objects retain the installed plugin's
 value because its JSON does not expose the .NET schema. An invalid configuration
 root aborts without posting a replacement. Configuration debug output redacts
 all values, including unknown future secrets.
+
+The [room limits](/operations/configuration/#room-limits) are set the same way:
+`session.max-participants-per-room` (2 to 100), `session.max-queue-items` (1 to
+100), `session.max-rooms` (0 to 1000), `session.max-rooms-per-user` (0 to 100)
+and `session.room-idle-timeout-minutes` (0, or 5 to 1440). For the last three,
+`0` means none.
 
 ## Asymmetric Pairing
 

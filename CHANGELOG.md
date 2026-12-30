@@ -7,6 +7,11 @@
 - A time such as `1:12` in the chat can now be clicked to take the whole room
   there, after a confirmation. The host, a room administrator and guests who
   may seek see it as a link. Based on the work of Aman Singh (amansingh498).
+- The session server's room limits can be configured: people per room, items in
+  the queue, open rooms in all and per account, and closing a paused room that
+  nobody uses. With nothing set, everything works as before. `owpctl` sets them
+  too, and `GET /health` reports them. A session saved with more than 20 queue
+  items can't be resumed by an older server.
 
 ## [0.9.2] - 2026-12-29
 

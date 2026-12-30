@@ -94,7 +94,7 @@ describe('participant statuses', () => {
         statusesMessage(['dancing']),
         statusesMessage([1]),
         statusesMessage('playing'),
-        statusesMessage(Array(21).fill(null)),
+        statusesMessage(Array(101).fill(null)),
         message('participant_statuses', { statuses: [], extra: true }),
         message('participant_statuses', { statuses: [] }, { room: undefined })
       ]) {

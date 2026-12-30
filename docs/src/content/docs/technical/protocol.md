@@ -119,6 +119,8 @@ Create a new watch party room.
 
 **Response:** `room_state`
 
+A server with [room limits](/operations/configuration/#room-limits) may answer `error` with `ROOM_LIMIT_REACHED` or `USER_ROOM_LIMIT_REACHED` instead: the client stays where it was and its own room stays open.
+
 **Effects:**
 - Client becomes host
 - After `room_state`, the host receives `room_capabilities` and `room_permissions` for the features it negotiated, then its `participant_list`, `participant_statuses` and `participant_tracks`
@@ -491,7 +493,7 @@ Report the audio and subtitle tracks this client plays, for the others to see in
 
 ### Room queue
 
-`queue_add`, `queue_remove`, `queue_move`, `queue_advance` and `queue_countdown` change the server-authoritative room queue, bounded to 20 items by count, watched ones included. This count limit is not a byte-size or process-memory bound. The host may send every command. A guest may send `queue_advance` when `change_media` is enabled, and `queue_remove` or `queue_move` when `edit_queue` is enabled. Guest `queue_add` and `queue_countdown` remain host-only. Other members get `HOST_PERMISSION_REQUIRED`, a client outside a room `NOT_IN_ROOM`, and a malformed payload `INVALID_QUEUE_PAYLOAD`. A command that changes nothing (an item already queued, an unknown id, the room's own item, a countdown already running) is ignored without an error. Members that declared `media_queue` get the result as `queue_state` (see below).
+`queue_add`, `queue_remove`, `queue_move`, `queue_advance` and `queue_countdown` change the server-authoritative room queue, bounded by count to `MAX_QUEUE_ITEMS` items (20 by default, at most 100), watched ones included. This count limit is not a byte-size or process-memory bound. The host may send every command. A guest may send `queue_advance` when `change_media` is enabled, and `queue_remove` or `queue_move` when `edit_queue` is enabled. Guest `queue_add` and `queue_countdown` remain host-only. Other members get `HOST_PERMISSION_REQUIRED`, a client outside a room `NOT_IN_ROOM`, and a malformed payload `INVALID_QUEUE_PAYLOAD`. A command that changes nothing (an item already queued, an unknown id, the room's own item, a countdown already running) is ignored without an error. Members that declared `media_queue` get the result as `queue_state` (see below).
 
 `queue_suggest`, `queue_dismiss` and `queue_availability` may be sent by any authenticated room member, without a feature check. Malformed payloads receive `INVALID_QUEUE_PAYLOAD`, and a member outside a room receives `NOT_IN_ROOM`.
 
@@ -507,14 +509,14 @@ Report the audio and subtitle tracks this client plays, for the others to see in
 
 | Message | Payload | Effect |
 |---------|---------|--------|
-| `queue_add` | `items`: 1 to 20 `{ id, title, series? }`. `id` is a Jellyfin item id like `media_id` (32 hexadecimal characters); `title` is cleaned like a name and cut to 100 characters; `series`, optional, is the Jellyfin id of an episode's series. The server keeps it to tell whether the next item goes on the same series and never sends it back in `queue_state` | Appends the items not queued yet. A full queue evicts its oldest watched item for each new item; the current and upcoming items are not evicted. Items that still do not fit are left out. Each item actually appended drops a suggestion with the same id |
+| `queue_add` | `items`: 1 to `MAX_QUEUE_ITEMS`, or to 20 when that is lower, `{ id, title, series? }`. `id` is a Jellyfin item id like `media_id` (32 hexadecimal characters); `title` is cleaned like a name and cut to 100 characters; `series`, optional, is the Jellyfin id of an episode's series. The server keeps it to tell whether the next item goes on the same series and never sends it back in `queue_state` | Appends the items not queued yet. A full queue evicts its oldest watched item for each new item; the current and upcoming items are not evicted. Items that still do not fit are left out. Each item actually appended drops a suggestion with the same id |
 | `queue_remove` | `id` | Removes an item other than the room's own |
 | `queue_move` | `id`, `to` (the item's new index) | Moves an upcoming item to another upcoming place; the room's item and the watched ones keep theirs |
 | `queue_advance` | `id` | Moves the room to that queued item |
 | `queue_countdown` | `start` (boolean) | Starts a 10-second countdown toward the next item, or cancels it |
 | `queue_suggest` | `{ id, title, series? }`, validated like one `queue_add` item | Appends a suggestion with the sender's current display name, unless the id is queued or suggested already or there are already 10 suggestions |
 | `queue_dismiss` | `id` | Removes a suggestion when sent by the host or by the member who suggested it; otherwise it is ignored |
-| `queue_availability` | `missing`: 0 to 30 item ids | Replaces this member's report of queued or suggested items their Jellyfin user cannot open; the report is forgotten when they leave |
+| `queue_availability` | `missing`: 0 to 110 item ids | Replaces this member's report of queued or suggested items their Jellyfin user cannot open; the report is forgotten when they leave |
 
 **Moving to another item** (`queue_advance`, or a countdown that ends):
 - The room's `media_id` becomes the item's; the position goes back to 0, paused, and the ready set is cleared
@@ -849,7 +851,7 @@ The room's authoritative [queue](#room-queue), sent only to members that declare
 
 | Payload Field | Type | Description |
 |---------------|------|-------------|
-| `items` | array | Up to 20 `{ id, title }`, watched ones first |
+| `items` | array | Up to 100 `{ id, title }` (the server keeps at most `MAX_QUEUE_ITEMS`, unless a saved session held more), watched ones first |
 | `current` | number or null | Index of the room's `media_id` in `items`, or `null` when it isn't queued |
 | `last_added` | string or null | The last item `queue_add` appended, or `null` before the first. It stays after that item is removed: the host's web client fills the queue on from it, so an episode the host removed doesn't come back after a reload or a host change |
 | `countdown_until` | number or null | Server time (ms) at which the room moves to the next item, or `null` |
@@ -947,7 +949,8 @@ Periodic state update relayed from host.
 ### `room_closed`
 
 Room was closed because the host explicitly closed it, a Jellyfin administrator
-closed it from the plugin page (reason `Server administrator closed the room`), no
+closed it from the plugin page (reason `Server administrator closed the room`), it stayed
+paused and unused for `ROOM_IDLE_TIMEOUT_MINUTES` (reason `The room was closed because nobody used it`), no
 transfer-capable member remained after the host left or after its reconnect grace
 period expired, or the room became empty. A participant removed by the host gets it too, alone, with one of
 the exact moderation reasons documented under [`remove_participant`](#remove_participant).
@@ -1120,6 +1123,8 @@ Error response.
 | `ROOM_ID_REQUIRED` | A room-scoped operation omitted `room` |
 | `ROOM_NOT_FOUND` | The requested room does not exist |
 | `ROOM_FULL` | The requested room reached its participant limit |
+| `ROOM_LIMIT_REACHED` | `create_room` or `resume_saved_session` (as `saved_session_error`) with the server at `MAX_ROOMS` open rooms; nothing changes |
+| `USER_ROOM_LIMIT_REACHED` | The same, with the account hosting `MAX_ROOMS_PER_USER` rooms |
 | `NOT_ROOM_MEMBER` | The client is not a member of the requested room |
 | `HOST_PERMISSION_REQUIRED` | A non-host client sent a `seek`, a `buffering` event, a `state_update`, `close_room`, `remove_participant` or a queue message |
 | `INVALID_PLAYBACK_PAYLOAD` | A playback payload is absent, malformed, or outside accepted bounds |

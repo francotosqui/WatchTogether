@@ -2,14 +2,15 @@
   const OWP = window.OpenWatchParty = window.OpenWatchParty || {};
 
   const MAX_POSITION = 86400;
-  const MAX_PARTICIPANTS = 20;
+  // The most a server can be set to (MAX_PARTICIPANTS_PER_ROOM, MAX_QUEUE_ITEMS).
+  const MAX_PARTICIPANTS = 100;
   const MAX_NAME_LENGTH = 100;
   const MAX_ROOM_NAME_LENGTH = 128;
   const MAX_CHAT_LENGTH = 500;
   const MAX_ID_LENGTH = 128;
-  const MAX_QUEUE_ITEMS = 20;
+  const MAX_QUEUE_ITEMS = 100;
   const MAX_SUGGESTIONS = 10;
-  const MAX_AVAILABILITY_ITEMS = 30;
+  const MAX_AVAILABILITY_ITEMS = MAX_QUEUE_ITEMS + MAX_SUGGESTIONS;
   const PLAY_STATES = new Set(['playing', 'paused']);
   const PLAYER_ACTIONS = new Set(['play', 'pause', 'seek', 'buffering']);
   const PARTICIPANT_STATUSES = new Set(['playing', 'paused', 'in_sync', 'catching_up', 'buffering', 'loading', 'blocked', 'not_watching']);
@@ -163,7 +164,7 @@
       if (!object(session) || !onlyKeys(session, ['id', 'name', 'media_id', 'media_title', 'position', 'queue_count', 'saved_at_ms', 'expires_at_ms', 'active'])
         || !savedId(session.id) || !string(session.name, 128) || !MEDIA_ID.test(session.media_id)
         || !string(session.media_title, 256) || !position(session.position)
-        || !Number.isInteger(session.queue_count) || session.queue_count < 0 || session.queue_count > 20
+        || !Number.isInteger(session.queue_count) || session.queue_count < 0 || session.queue_count > MAX_QUEUE_ITEMS
         || !timestamp(session.saved_at_ms) || !nullable(session.expires_at_ms, timestamp)
         || typeof session.active !== 'boolean') return 'saved session is invalid';
     }

@@ -278,7 +278,7 @@ The answer to the server's `heartbeat` message. Receiving it refreshes
 #### `queue_add`, `queue_remove`, `queue_move`, `queue_advance`, `queue_countdown`
 Host only. Change the server-authoritative room queue and send `queue_state`
 only to members that negotiated `media_queue`. Protocol version stays 1 because
-the capability and queue message are additive. The queue holds at most 20 items
+the capability and queue message are additive. The queue holds at most `MAX_QUEUE_ITEMS` items (20 by default)
 by count; this is not a byte-size or process-memory bound. An advance, including
 one triggered when a countdown ends, moves the room to the item at position 0,
 clears readiness as appropriate, arms a pending play and announces the move
@@ -287,6 +287,15 @@ filling does not restore an item removed by the host. The pending-play generatio
 keeps old host events from changing the new item's initial state while members
 load it. Countdown generations prevent a canceled or replaced timer from
 advancing the room. See [Room queue](/technical/protocol/#room-queue).
+
+## Room limits
+
+`limits.rs` reads `RoomLimits` from the environment at startup and keeps it in
+`ServerState.limits`; see [Room limits](/operations/configuration/#room-limits).
+`create_room` and `resume_saved_session` check the room limits under the write
+lock that creates the room, before leaving or closing any. When an idle timeout
+is set, the 30-second zombie check also closes the paused rooms whose
+`last_activity` is older than it, with `room_closed`.
 
 ## Module: `room/`
 

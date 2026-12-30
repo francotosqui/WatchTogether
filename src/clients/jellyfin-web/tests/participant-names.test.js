@@ -95,7 +95,7 @@ describe('participant_list schema', () => {
     invalid(listMessage([{ name: 42, is_host: false }]));
     invalid(listMessage([{ name: 'x'.repeat(101), is_host: false }]));
     invalid(listMessage(['Ana']));
-    invalid(listMessage(Array.from({ length: 21 }, (_, i) => ({ name: `User ${i}`, is_host: false }))));
+    invalid(listMessage(Array.from({ length: 101 }, (_, i) => ({ name: `User ${i}`, is_host: false }))));
   });
 });
 

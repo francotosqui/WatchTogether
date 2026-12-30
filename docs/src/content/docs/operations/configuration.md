@@ -56,6 +56,11 @@ openssl rand -base64 32
 | `AUTH_TIMEOUT_SECONDS` | `10` | Time allowed to authenticate a JWT WebSocket connection; disabled in insecure mode |
 | `MAX_CONNECTIONS` | `256` | Maximum concurrent WebSocket connections |
 | `MAX_CONNECTIONS_PER_IP` | `32` | Maximum concurrent WebSocket connections per effective client IP |
+| `MAX_PARTICIPANTS_PER_ROOM` | `20` | 2 to 100 people in a room; see [Room limits](#room-limits) |
+| `MAX_QUEUE_ITEMS` | `20` | 1 to 100 items in a room's queue |
+| `MAX_ROOMS` | `0` | 0 to 1000 open rooms; `0` is no limit |
+| `MAX_ROOMS_PER_USER` | `0` | 0 to 100 open rooms per Jellyfin account; `0` is no limit |
+| `ROOM_IDLE_TIMEOUT_MINUTES` | `0` | `0` or 5 to 1440 minutes before an unused room closes; `0` never closes it |
 | `TRUSTED_PROXIES` | (empty) | Comma-separated proxy IPs/CIDRs allowed to supply `X-Forwarded-For` |
 | `LOG_LEVEL` | `info` | Log level: `error`, `warn`, `info`, `debug`, `trace` |
 
@@ -106,9 +111,19 @@ TRUSTED_PROXIES=127.0.0.1/32,10.20.0.0/16
 
 WebSocket messages and individual frames are capped at 64 KiB by Warp before message assembly. Connections exceeding either concurrent connection limit receive HTTP `429`; clients exceeding the application message rate or the JWT authentication deadline are closed with WebSocket policy code `1008`.
 
+### Room limits
+
+With none of these variables set, a room takes 20 people and 20 queue items, any number of rooms may be open, and no room closes for lack of use. The server does not start with a value outside its range, or one that is not an integer: it names the variable and what it accepts. `GET /health` reports the values in use under `limits`, with `0` for none. With `owpctl`, set them as `session.max-participants-per-room`, `session.max-queue-items`, `session.max-rooms`, `session.max-rooms-per-user` and `session.room-idle-timeout-minutes`.
+
+- **Rooms.** A room over either limit is refused and nothing else changes. Opening a new room while hosting one does not count the one it replaces; resuming a saved session counts; a host reclaiming its room after a dropped connection is never refused. A room waiting for its host to reconnect counts for that account. The limit per user needs signed sessions.
+- **Unused rooms.** Only a paused room can close. Play, pause, seek, chat, queue changes and suggestions, changes of permissions, access, Administrator or participants, **Start now** and someone's first entry count as use. Reconnections and what a player reports on its own do not. Everyone is told why; saved sessions are kept.
+- **Lowering a limit** removes no one and deletes no queue item: a saved session with a longer queue resumes whole and takes no more.
+- **Raising a limit** above 20 needs the plugin and web client of the same release as the server; older ones ignore participant lists and queues longer than that.
+- A session saved with more than 20 queue items can't be resumed by a server older than this one.
+
 ### Room queue and lifecycle
 
-The host's optional media queue holds at most 20 Jellyfin items. Queue messages are sent only when the client and server negotiate the `media_queue` capability; older clients can still join and follow the room's current item but do not receive queue controls or queue state. The host can reorder upcoming items and start or cancel a 10-second up-next countdown. The queue, countdown and room are held in server memory; a server restart closes rooms and discards queues. If an eligible authenticated host disconnects, the server holds the host role for 10 seconds so the same user can reclaim it. After that, the role transfers to an eligible participant or the room closes if none can take over. An explicit Leave transfers the role immediately when possible; Close for everyone closes the room. There is no queue persistence or multi-instance synchronization.
+The host's optional media queue holds at most 20 Jellyfin items by default (`MAX_QUEUE_ITEMS`). Queue messages are sent only when the client and server negotiate the `media_queue` capability; older clients can still join and follow the room's current item but do not receive queue controls or queue state. The host can reorder upcoming items and start or cancel a 10-second up-next countdown. The queue, countdown and room are held in server memory; a server restart closes rooms and discards queues. If an eligible authenticated host disconnects, the server holds the host role for 10 seconds so the same user can reclaim it. After that, the role transfers to an eligible participant or the room closes if none can take over. An explicit Leave transfers the role immediately when possible; Close for everyone closes the room. There is no queue persistence or multi-instance synchronization.
 
 See the [threat model](/operations/security/#threat-model) for the proxy misconfiguration threat and the explicit [per-IP limits verdict](/operations/security/#per-ip-limits-verdict), and [Trust Only Your Reverse Proxy](/operations/deployment/#7-trust-only-your-reverse-proxy) for deployment guidance.
 

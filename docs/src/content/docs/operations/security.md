@@ -157,8 +157,10 @@ This removes the browser-origin filter. JWT authentication is still required bec
 
 | Limit | Value | Code and tests |
 |-------|-------|----------------|
-| Clients per room | 20 (`MAX_CLIENTS_PER_ROOM`) | Enforced in `src/server/src/ws/handlers/join.rs` (`ROOM_FULL`); tests `full_destination_preserves_previous_membership` and `full_room_returns_explicit_error` |
-| Queue items per room | 20 (`MAX_QUEUE_ITEMS`) | `src/server/src/room/queue.rs` and `src/server/src/ws/handlers/queue.rs`; queue bounds tests in the latter |
+| Clients per room | 20 by default, 2 to 100 (`MAX_PARTICIPANTS_PER_ROOM`) | Enforced in `src/server/src/ws/handlers/join.rs` (`ROOM_FULL`); tests `full_destination_preserves_previous_membership` and `full_room_returns_explicit_error` |
+| Queue items per room | 20 by default, 1 to 100 (`MAX_QUEUE_ITEMS`) | `src/server/src/room/queue.rs` and `src/server/src/ws/handlers/queue.rs`; queue bounds tests in the latter |
+| Open rooms, in all and per account | No limit by default (`MAX_ROOMS`, `MAX_ROOMS_PER_USER`) | `room_limit_reached` in `src/server/src/ws/handlers/create.rs`; its `limit_tests` |
+| Unused paused rooms | Kept by default (`ROOM_IDLE_TIMEOUT_MINUTES`) | `close_idle_rooms` in `src/server/src/tasks.rs`; `idle_tests` in `src/server/src/ws/mod.rs` |
 | JWT authentication deadline | 10 s (`AUTH_TIMEOUT_SECONDS`) | Scheduled in `src/server/src/ws/connection.rs`, configured in `src/server/src/routes.rs`; test `unauthenticated_jwt_connection_times_out_and_is_cleaned_up` |
 | Name length | 100 characters (`MAX_NAME_LENGTH`) | `src/server/src/ws/validation.rs`; tests `test_is_valid_name_invalid` and `test_sanitize_name_truncation`. Mirrored in the browser by `MAX_NAME_LENGTH` in `src/clients/jellyfin-web/ws/validation.js` |
 | Chat message length | 500 characters (`MAX_CHAT_MESSAGE_LENGTH`) | Enforced in `src/server/src/ws/handlers/chat.rs`; tests `validate_chat_too_long` and `validate_chat_counts_characters_not_bytes`. Mirrored in the browser by `MAX_CHAT_LENGTH` in `src/clients/jellyfin-web/ws/validation.js` |
@@ -346,7 +348,7 @@ Every control above is implemented in the referenced code, and the authenticatio
 | Assembled message size | 64 KiB (`MAX_MESSAGE_SIZE`) | `src/server/src/ws/constants.rs`, re-checked in `src/server/src/ws/dispatch.rs` | `transport_limits_are_fixed_at_sixty_four_kibibytes` |
 | WebSocket message rate | 30 per 1000 ms per connection (`RATE_LIMIT_MESSAGES`, `RATE_LIMIT_WINDOW_MS`) | `update_rate_limit` in `src/server/src/ws/dispatch.rs` | `check_rate_limit_under`, `check_rate_limit_at_limit`, `rate_limit_violation_is_terminal` |
 | Playback command cooldown | 2000 ms (`COMMAND_COOLDOWN_MS`) | `src/server/src/ws/constants.rs`, `src/server/src/ws/handlers/playback.rs` | `should_process_state_update_during_cooldown`, `cooldown_and_interval_ignore_wall_clock_rollback` |
-| Clients per room | 20 (`MAX_CLIENTS_PER_ROOM`) | `src/server/src/ws/constants.rs`, `src/server/src/ws/handlers/join.rs` | `full_destination_preserves_previous_membership`, `full_room_returns_explicit_error` |
+| Clients per room | 20 by default (`MAX_PARTICIPANTS_PER_ROOM`) | `src/server/src/limits.rs`, `src/server/src/ws/handlers/join.rs` | `full_destination_preserves_previous_membership`, `full_room_returns_explicit_error` |
 | JWT authentication deadline | 10 s (`AUTH_TIMEOUT_SECONDS`) | `src/server/src/routes.rs`, `src/server/src/ws/connection.rs` | `unauthenticated_jwt_connection_times_out_and_is_cleaned_up` |
 | Plugin token issuance | 30 tokens per minute per Jellyfin user (`MaxTokensPerMinute`) | `src/plugins/jellyfin/OpenWatchParty/Controllers/OpenWatchPartyController.cs`, `src/plugins/jellyfin/OpenWatchParty/TokenRateLimiter.cs` | `SequentialRequestsStopExactlyAtLimit`, `ParallelBurstNeverExceedsLimit`, `WindowResetAndUsersAreIndependent` |
 | Name length | 100 characters (`MAX_NAME_LENGTH`) | `src/server/src/ws/constants.rs`, `src/server/src/ws/validation.rs` | `test_is_valid_name_invalid`, `test_sanitize_name_truncation` |
