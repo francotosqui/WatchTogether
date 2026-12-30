@@ -88,6 +88,14 @@ h1, h2, h3, p, figure { margin: 0; }
 .install-intro dl { margin: 0; display: flex; flex-direction: column; gap: 16px; }
 .install-intro dt { font-size: 22px; font-weight: 800; letter-spacing: -.02em; }
 .install-intro dd { margin: 0; }
+.install-paths { min-width: 0; display: flex; flex-direction: column; gap: 24px; }
+.install-paths h3, .install-paths > p { margin: 0; }
+.install-paths h3 { font-size: 26px; font-weight: 800; letter-spacing: -.02em; }
+.install-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 24px; }
+.install-paths a:not(.button), .install-intro a { text-underline-offset: 4px; }
+.install-manual { border-top: 1px solid rgba(9, 17, 31, .28); padding-top: 20px; }
+.install-manual summary { cursor: pointer; font-size: 20px; font-weight: 700; }
+.install-manual .install-steps { margin-top: 24px; }
 .install-steps { min-width: 0; margin: 0; padding: 0 0 0 1.4em; display: flex; flex-direction: column; gap: 30px; }
 .install-steps li { padding-left: 6px; }
 .install-steps li::marker { font-weight: 800; }

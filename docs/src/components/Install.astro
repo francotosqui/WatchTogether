@@ -9,6 +9,8 @@ docker run -d \\
   --name owp-session \\
   --restart unless-stopped \\
   -p 127.0.0.1:3000:3000 \\
+  -v owp-saved-rooms:/data/openwatchparty \\
+  -e PERSISTENT_ROOMS_DIR="/data/openwatchparty" \\
   -e TRUSTED_PROXIES="172.16.0.0/12" \\
   -e ALLOWED_ORIGINS="https://jellyfin.example.com" \\
   -e JWT_SECRET="$JWT_SECRET" \\
@@ -24,28 +26,48 @@ docker run -d \\
         <div><dt>The session server</dt><dd>A small Docker container next to Jellyfin. It keeps everyone on the same second.</dd></div>
       </dl>
       <p>You need Jellyfin 12+, Docker and administrator access. Each person joins with their own Jellyfin account.</p>
-      <p>The steps here are by hand. The <a href={withBase('/operations/owpctl/#download')}>guided setup</a> does them for you on a local page.</p>
-      <a class="button button-dark" href={withBase('/product/first-watch-party/')}>Read the full guide</a>
+      <p>It works in the browser, in Jellyfin's phone app with the web player, and in Jellyfin Desktop and Jellium Desktop. TV apps can't join a room. <a href={withBase('/operations/compatibility/')}>See the full list</a>.</p>
     </div>
-    <ol class="install-steps">
-      <li>
-        <strong>Install the plugin</strong>
-        <span>In Jellyfin, open Dashboard, Plugins, Repositories and add this address. Then install WatchTogether from the catalog and restart Jellyfin.</span>
-        <pre class="address"><code>{manifest}</code></pre>
-      </li>
-      <li>
-        <strong>Start the session server</strong>
-        <span>Run this on the same machine, with your own Jellyfin address.</span>
-        <pre tabindex="0"><code>{server}</code></pre>
-      </li>
-      <li>
-        <strong>Connect the two</strong>
-        <span>Paste the secret in the plugin's settings and set the server's address. Friends outside your network need a <a href={withBase('/product/first-watch-party/#4-if-your-guest-is-on-another-network')}>public secure address</a>.</span>
-      </li>
-      <li>
-        <strong>Open a film and press Watch Party</strong>
-        <span>Create the room, then send the link.</span>
-      </li>
-    </ol>
+    <div class="install-paths">
+      <h3>The guided setup</h3>
+      <p><code>owpctl</code> is a small program you download and run on the machine that has Docker. It opens a page that installs both parts, connects them and checks that it works.</p>
+      <ol class="install-steps">
+        <li>
+          <strong>Download it</strong>
+          <span>For Linux, macOS or Windows.</span>
+        </li>
+        <li>
+          <strong>Run it and follow the page</strong>
+          <pre tabindex="0"><code>owpctl setup --web</code></pre>
+        </li>
+        <li>
+          <strong>Open a film and press Watch Party</strong>
+          <span>Create the room, then send the link.</span>
+        </li>
+      </ol>
+      <div class="install-actions">
+        <a class="button button-dark" href={withBase('/operations/owpctl/#download')}>Download owpctl</a>
+        <a href={withBase('/product/first-watch-party/')}>Read the full guide</a>
+      </div>
+      <details class="install-manual">
+        <summary>Install it by hand</summary>
+        <ol class="install-steps">
+          <li>
+            <strong>Install the plugin</strong>
+            <span>In Jellyfin, open Dashboard, Plugins, Repositories and add this address. Then install WatchTogether from the catalog and restart Jellyfin.</span>
+            <pre class="address"><code>{manifest}</code></pre>
+          </li>
+          <li>
+            <strong>Start the session server</strong>
+            <span>Run this on the same machine, with your own Jellyfin address.</span>
+            <pre tabindex="0"><code>{server}</code></pre>
+          </li>
+          <li>
+            <strong>Connect the two</strong>
+            <span>In the plugin's settings, paste the secret and set the server's address, for example <code>wss://jellyfin.example.com/ws</code>. Your reverse proxy has to send <code>/ws</code> and <code>/invite</code> to port 3000. <a href={withBase('/operations/installation/')}>The install guide</a> has the text for it, and the setup without a proxy.</span>
+          </li>
+        </ol>
+      </details>
+    </div>
   </div>
 </section>

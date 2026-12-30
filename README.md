@@ -38,7 +38,7 @@ You need Jellyfin 12+, Docker and administrator access.
 
 **Where it works:** Jellyfin in a computer browser, Jellium Desktop, Jellyfin Desktop, and Jellyfin's official phone app when it plays with its web player. Not on TV apps. [Details](https://francotosqui.github.io/WatchTogether/operations/compatibility/#devices-and-apps).
 
-**The short way:** `owpctl setup --web` opens a page that installs both parts, connects them and checks that it works. [Download it and see how](https://francotosqui.github.io/WatchTogether/operations/owpctl/#download).
+**The short way:** download `owpctl`, a small program, and run `owpctl setup --web`. It opens a page that installs both parts, connects them and checks that it works. [Download it and see how](https://francotosqui.github.io/WatchTogether/operations/owpctl/#download).
 
 **By hand:**
 

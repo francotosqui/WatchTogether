@@ -14,6 +14,8 @@
 
 ### Changed
 
+- When the plugin is not connected yet, people see a plain notice instead of a
+  technical error, and the plugin page links to the installation guide.
 - A release no longer waits for a free Mac at GitHub. The macOS programs are
   added when there is one, with automatic retries.
 
