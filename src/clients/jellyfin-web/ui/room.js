@@ -319,10 +319,12 @@
       range.selectNodeContents(element);
       return range.getBoundingClientRect();
     };
-    // Narrow screens hide the latency: the sync dot is then what is before the label.
-    const dot = latency.getClientRects?.().length === 0 && label.parentNode.querySelector('#owp-sync-indicator');
-    const before = dot ? dot.getBoundingClientRect() : textBox(latency);
-    const left = textBox(label).left - before.right;
+    // On phones the buttons are on the row below: the label has the rest of its own.
+    if (next.getBoundingClientRect().top >= label.getBoundingClientRect().bottom) {
+      label.style.minWidth = '';
+      return;
+    }
+    const left = textBox(label).left - textBox(latency).right;
     const right = next.getBoundingClientRect().left - textBox(label).right;
     if (left > right) label.style.paddingRight = `${Math.round(left - right)}px`;
   };

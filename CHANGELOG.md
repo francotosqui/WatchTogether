@@ -21,6 +21,8 @@
 
 ### Changed
 
+- The room bar widens to show the room's whole name. On phones the name has a
+  row of its own, above the buttons, and the start countdown no longer gets cut.
 - When the plugin is not connected yet, people see a plain notice instead of a
   technical error, and the plugin page links to the installation guide.
 - A release no longer waits for a free Mac at GitHub. The macOS programs are

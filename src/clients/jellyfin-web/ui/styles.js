@@ -178,13 +178,15 @@
     /* The bar fits the room name between a minimum (room for the chat input)
        and a maximum (longer names end in an ellipsis); it stays on the right. */
     #${PANEL_ID}.${ROOM_MODE_CLASS} {
-      left: auto; width: auto; min-width: min(${px(300)}, calc(100vw - 40px)); max-width: min(${px(420)}, calc(100vw - 40px));
+      left: auto; width: auto; min-width: min(${px(300)}, calc(100vw - 40px)); max-width: min(${px(650)}, calc(100vw - 40px));
       padding: 0; gap: ${px(6)}; font-family: inherit; font-size: ${px(12)}; color: var(--owp-text);
       background: none; border: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none;
     }
     @media (max-width: 420px) {
       #${PANEL_ID}.${ROOM_MODE_CLASS} { left: 8px; right: 8px; min-width: 0; max-width: none; }
     }
+    /* The bar alone sets the width: a long message wraps instead of widening it */
+    #${PANEL_ID}.${ROOM_MODE_CLASS} > :not(.owp-room-bar) { width: 0; min-width: 100%; box-sizing: border-box; }
     .owp-room-bar, .owp-room-drop {
       background: rgba(var(--owp-surface), var(--owp-surface-alpha)); backdrop-filter: blur(var(--owp-blur)); -webkit-backdrop-filter: blur(var(--owp-blur));
       border: 1px solid var(--owp-line);
@@ -201,10 +203,6 @@
     .owp-room-bar .owp-latency {
       min-width: 3.4em; font-size: ${px(11)}; font-variant-numeric: tabular-nums;
       color: var(--owp-muted); white-space: nowrap; margin: 0 ${px(4)} 0 ${px(2)};
-    }
-    /* Narrow phones have no room for the latency beside every button */
-    @media (max-width: 480px) {
-      .owp-room-bar .owp-latency { display: none; }
     }
     .owp-room-name { flex: 1; min-width: 0; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .owp-icon {
@@ -313,6 +311,11 @@
       flex: 1; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: ${px(4)};
       padding: 0; border: none; background: none; color: var(--owp-text); font: inherit; font-weight: 500;
       white-space: nowrap; overflow: hidden; cursor: default;
+    }
+    /* Phones: the name (or that label) on a row of its own, the buttons below */
+    @media (max-width: 480px) {
+      .owp-room-bar { flex-wrap: wrap; justify-content: space-between; row-gap: ${px(2)}; padding: ${px(6)} ${px(7)}; border-radius: ${round(14)}; }
+      .owp-room-bar .owp-room-name, .owp-room-bar .owp-start-label { flex-basis: calc(100% - ${px(80)}); }
     }
     .owp-start-label.owp-start-action { cursor: pointer; }
     .owp-start-label .owp-icon { width: ${px(14)}; height: ${px(14)}; }
