@@ -577,6 +577,7 @@ pub async fn handle_rejection(
 }
 
 pub fn build_health_route(
+    state: SharedState,
     jwt_config: Arc<JwtConfig>,
     allowed_origins: Arc<Vec<String>>,
 ) -> impl Filter<Extract = (impl warp::Reply,), Error = warp::Rejection> + Clone {
@@ -599,17 +600,31 @@ pub fn build_health_route(
             .allow_headers(vec!["content-type"])
     };
 
+    let state_filter = warp::any().map(move || state.clone());
+
     warp::path("health")
         .and(warp::get())
+        .and(state_filter)
         .and(jwt_filter)
-        .map(|jwt_config: Arc<JwtConfig>| {
-            warp::reply::json(&serde_json::json!({
-                "status": "ok",
-                "auth_enabled": jwt_config.enabled,
-                "version": env!("CARGO_PKG_VERSION"),
-                "protocol_version": crate::ws::constants::PROTOCOL_VERSION
-            }))
-        })
+        .then(
+            |state: SharedState, jwt_config: Arc<JwtConfig>| async move {
+                let limits = state.read().await.limits;
+                warp::reply::json(&serde_json::json!({
+                    "status": "ok",
+                    "auth_enabled": jwt_config.enabled,
+                    "version": env!("CARGO_PKG_VERSION"),
+                    "protocol_version": crate::ws::constants::PROTOCOL_VERSION,
+                    // 0 is no limit.
+                    "limits": {
+                        "participants_per_room": limits.participants_per_room,
+                        "queue_items": limits.queue_items,
+                        "rooms": limits.rooms,
+                        "rooms_per_user": limits.rooms_per_user,
+                        "idle_timeout_minutes": limits.idle_timeout.map_or(0, |t| t.as_secs() / 60),
+                    }
+                }))
+            },
+        )
         .with(cors)
 }
 
@@ -633,7 +648,11 @@ pub fn build_routes(
         jwt_config.clone(),
         allowed_origins.clone(),
     ))
-    .or(build_health_route(jwt_config, allowed_origins))
+    .or(build_health_route(
+        state.clone(),
+        jwt_config,
+        allowed_origins,
+    ))
     .or(build_metrics_route(state))
     .or(build_ready_route(tasks))
     .recover(handle_rejection)
@@ -874,6 +893,7 @@ mod tests {
     #[tokio::test]
     async fn health_reports_version_protocol_and_authentication() {
         let route = build_health_route(
+            crate::test_helpers::create_state(),
             test_jwt_config(true),
             Arc::new(vec!["http://localhost:8096".to_string()]),
         );
@@ -888,6 +908,35 @@ mod tests {
         assert_eq!(body["auth_enabled"], true);
         assert_eq!(body["version"], env!("CARGO_PKG_VERSION"));
         assert_eq!(body["protocol_version"], 1);
+        assert_eq!(
+            body["limits"],
+            serde_json::json!({
+                "participants_per_room": 20, "queue_items": 20, "rooms": 0,
+                "rooms_per_user": 0, "idle_timeout_minutes": 0
+            })
+        );
+    }
+
+    #[tokio::test]
+    async fn health_reports_the_configured_limits() {
+        let state = crate::test_helpers::create_state();
+        state.write().await.limits = crate::limits::RoomLimits {
+            participants_per_room: 3,
+            queue_items: 100,
+            rooms: 7,
+            rooms_per_user: 2,
+            idle_timeout: Some(Duration::from_secs(90 * 60)),
+        };
+        let route = build_health_route(state, test_jwt_config(true), Arc::new(Vec::new()));
+        let response = warp::test::request().path("/health").reply(&route).await;
+        let body: serde_json::Value = serde_json::from_slice(response.body()).unwrap();
+        assert_eq!(
+            body["limits"],
+            serde_json::json!({
+                "participants_per_room": 3, "queue_items": 100, "rooms": 7,
+                "rooms_per_user": 2, "idle_timeout_minutes": 90
+            })
+        );
     }
 
     fn token_with_expiration(config: &JwtConfig, expiration: u64) -> String {

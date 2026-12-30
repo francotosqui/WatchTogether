@@ -1,5 +1,6 @@
 mod admin;
 mod auth;
+mod limits;
 mod messaging;
 mod metrics;
 mod persistence;
@@ -32,6 +33,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         JwtConfig::from_env()
             .map_err(|message| io::Error::new(io::ErrorKind::InvalidInput, message))?,
     );
+    let limits = limits::RoomLimits::from_env()
+        .map_err(|message| io::Error::new(io::ErrorKind::InvalidInput, message))?;
     let allowed_origins = Arc::new(routes::get_allowed_origins());
     let ingress_config = routes::IngressConfig::from_env()
         .map_err(|message| io::Error::new(io::ErrorKind::InvalidInput, message))?;
@@ -60,6 +63,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let shutdown_store = saved_room_store.clone();
     let state: SharedState = Arc::new(RwLock::new(ServerState {
         saved_room_store,
+        limits,
         ..Default::default()
     }));
     let app_tasks = tasks::AppTasks::new();

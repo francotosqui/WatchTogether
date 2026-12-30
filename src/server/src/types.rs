@@ -12,6 +12,7 @@ pub struct ServerState {
     pub rooms: HashMap<String, Room>,
     pub saved_room_store: Option<crate::persistence::SavedRoomStore>,
     pub saved_session_operations: HashMap<String, u64>,
+    pub limits: crate::limits::RoomLimits,
 }
 
 #[derive(Debug, Clone)]
