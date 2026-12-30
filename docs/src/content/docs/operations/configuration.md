@@ -109,6 +109,8 @@ The server ignores `X-Forwarded-For` unless the direct peer address belongs to `
 TRUSTED_PROXIES=127.0.0.1/32,10.20.0.0/16
 ```
 
+Behind a proxy and without it, everyone shares the proxy's address and its `MAX_CONNECTIONS_PER_IP` connections (32): one person can use them all, and a room of more people does not fit. When the server is published on `127.0.0.1` or on Docker's bridge, a proxy on the same machine reaches it from one of Docker's networks, usually inside `172.16.0.0/12`. The guided setup sets that value in those two cases. With a proxy on another machine, set that machine's address.
+
 WebSocket messages and individual frames are capped at 64 KiB by Warp before message assembly. Connections exceeding either concurrent connection limit receive HTTP `429`; clients exceeding the application message rate or the JWT authentication deadline are closed with WebSocket policy code `1008`.
 
 ### Room limits

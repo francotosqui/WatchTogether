@@ -40,7 +40,8 @@ a Jellyfin administrator. No API key.
 
 This uses user scope and requires Docker access for that user. For system
 scope, use `sudo owpctl --scope system setup --web` and open the one-time URL
-printed in the terminal if it does not launch a browser. The URL is bound to
+printed in the terminal: with `sudo` it does not launch a browser, because other
+users of the machine could read the URL. The URL is bound to
 `127.0.0.1` and its token works once; reloading the page in the same browser
 works, also during the installation. `owpctl` keeps running until you press
 Ctrl+C. With `--dry-run` the page shows what Install would do and changes
@@ -230,7 +231,7 @@ The printed URL contains a one-time token. After opening it, reloading works in
 the same browser session. The deep plugin checks and the plugin diagnostics in
 support downloads need an administrator token: pass `--api-token-file <path>`,
 or sign in on the Setup tab. Use `--no-open` to print the URL without launching
-a browser. Press Ctrl+C in the terminal to stop it. For remote use, forward the
+a browser, as it always does with `sudo`. Press Ctrl+C in the terminal to stop it. For remote use, forward the
 printed loopback port over SSH as described above.
 
 ## Active rooms

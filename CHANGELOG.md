@@ -28,6 +28,15 @@
   why the plugin does not update by itself and how to update both parts, and
   which versions get security fixes: the latest one.
 
+### Security
+
+- Behind a proxy on the same machine, `owpctl` now sets `TRUSTED_PROXIES`, and
+  the installation commands do too. Without it all viewers counted as one
+  address, so one person without an account could use up its 32 connections and
+  keep everyone else out. An installation made by hand needs the variable added.
+- `owpctl setup --web` and `owpctl ui` no longer start the browser when they run
+  as root: other users of the machine could read the one-time link.
+
 ### Fixed
 
 - `owpctl doctor` no longer fails with "unexpected /health response" behind a

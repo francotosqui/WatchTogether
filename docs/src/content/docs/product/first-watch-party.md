@@ -66,8 +66,7 @@ installer download is for Linux x86_64; for another host platform, use the
 Run `owpctl setup --web` on the machine running Docker. This uses your user's
 configuration directory; the user needs permission to run Docker. For a
 system-wide installation, use `sudo owpctl --scope system setup --web` and
-open the one-time URL printed in the terminal yourself if the browser does not
-open. The page binds only to `127.0.0.1`. When running it over SSH, use the
+open the one-time URL printed in the terminal yourself. The page binds only to `127.0.0.1`. When running it over SSH, use the
 [remote browser access instructions](/operations/owpctl/#remote-browser-access).
 
 1. **Jellyfin**: enter the address reachable **from this machine**, usually

@@ -16,8 +16,8 @@ It asks for a Jellyfin administrator's name and password (no API key) and for
 the address viewers use, installs the plugin and the session server, gives you
 the text for your reverse proxy and checks the connection. This uses the current
 user's configuration and Docker access. For a system-wide installation, run
-`sudo owpctl --scope system setup --web` and open its printed one-time URL if
-the browser does not start. See [Guided Setup and owpctl](/operations/owpctl/#graphical-setup)
+`sudo owpctl --scope system setup --web` and open the one-time URL it prints:
+with `sudo` it does not start the browser. See [Guided Setup and owpctl](/operations/owpctl/#graphical-setup)
 for what each step asks, download verification, headless installation,
 diagnostics, upgrades and uninstall, and the [illustrated first watch-party
 tutorial](/product/first-watch-party/) for a two-person demonstration. The
@@ -75,6 +75,7 @@ docker run -d \
   --name owp-session \
   --restart unless-stopped \
   -p 127.0.0.1:3000:3000 \
+  -e TRUSTED_PROXIES="172.16.0.0/12" \
   -e ALLOWED_ORIGINS="https://jellyfin.example.com" \
   -e JWT_SECRET="$JWT_SECRET" \
   ghcr.io/francotosqui/watchtogether-session-server:0.9.2
@@ -135,6 +136,7 @@ printf 'Configure this same JWT secret in the WatchTogether plugin: %s\n' "$JWT_
 docker run -d \
   --name owp-session \
   -p 127.0.0.1:3000:3000 \
+  -e TRUSTED_PROXIES="172.16.0.0/12" \
   -e ALLOWED_ORIGINS="https://jellyfin.example.com" \
   -e JWT_SECRET="$JWT_SECRET" \
   ghcr.io/francotosqui/watchtogether-session-server:0.9.2
@@ -156,6 +158,7 @@ printf 'Configure this same JWT secret in the WatchTogether plugin: %s\n' "$JWT_
 docker run -d \
   --name owp-session \
   -p 127.0.0.1:3000:3000 \
+  -e TRUSTED_PROXIES="172.16.0.0/12" \
   -e ALLOWED_ORIGINS="https://jellyfin.example.com" \
   -e JWT_SECRET="$JWT_SECRET" \
   owp-session-server
@@ -291,6 +294,7 @@ JWT_SECRET="$(openssl rand -base64 32)"
 printf 'Configure this same JWT secret in the WatchTogether plugin: %s\n' "$JWT_SECRET"
 docker run -d \
   -p 127.0.0.1:3000:3000 \
+  -e TRUSTED_PROXIES="172.16.0.0/12" \
   -e ALLOWED_ORIGINS="https://jellyfin.example.com" \
   -e JWT_SECRET="$JWT_SECRET" \
   -e LOG_LEVEL="debug" \

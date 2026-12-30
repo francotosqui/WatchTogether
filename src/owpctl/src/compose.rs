@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::{net::IpAddr, path::Path};
 
 use anyhow::bail;
 
@@ -48,6 +48,28 @@ fn validate_yaml_value(option: &str, value: &str) -> anyhow::Result<()> {
         bail!("{option} contains characters that are not allowed in the Compose file");
     }
     Ok(())
+}
+
+/// Docker's own networks, where a proxy on this machine shows up.
+const DOCKER_NETWORKS: &str = "172.16.0.0/12";
+
+/// Whose `X-Forwarded-For` the server believes. Without it everyone behind the
+/// proxy counts as one address and shares its connection limit. On loopback or
+/// Docker's bridge only this machine and its containers can connect; anywhere
+/// else a stranger could invent the header, so it stays off.
+fn trusted_proxies(bind: IpAddr) -> &'static str {
+    let local = match bind {
+        IpAddr::V4(address) => {
+            let [first, second, ..] = address.octets();
+            address.is_loopback() || (first == 172 && (16..32).contains(&second))
+        }
+        IpAddr::V6(address) => address.is_loopback(),
+    };
+    if local {
+        DOCKER_NETWORKS
+    } else {
+        ""
+    }
 }
 
 pub fn render(
@@ -112,6 +134,7 @@ pub fn render(
       JWT_TRUST_STORE_PATH: /var/lib/openwatchparty/trust-store.json
       MAX_CONNECTIONS: "{max_connections}"
       MAX_CONNECTIONS_PER_IP: "{max_connections_per_ip}"
+      TRUSTED_PROXIES: "{trusted_proxies}"
       AUTH_TIMEOUT_SECONDS: "{auth_timeout}"
       MAX_PARTICIPANTS_PER_ROOM: "{max_participants_per_room}"
       MAX_QUEUE_ITEMS: "{max_queue_items}"
@@ -135,6 +158,7 @@ pub fn render(
         issuer = config.plugin.jwt_issuer,
         max_connections = config.session_server.max_connections,
         max_connections_per_ip = config.session_server.max_connections_per_ip,
+        trusted_proxies = trusted_proxies(config.session_server.bind_address),
         auth_timeout = config.session_server.auth_timeout_seconds,
         max_participants_per_room = config.session_server.max_participants_per_room,
         max_queue_items = config.session_server.max_queue_items,
@@ -207,6 +231,27 @@ mod tests {
         let compose = render_with(&config, "ghcr.io/example/image:1").unwrap();
         assert!(compose.contains("MAX_ROOMS: \"30\""));
         assert!(compose.contains("ROOM_IDLE_TIMEOUT_MINUTES: \"60\""));
+    }
+
+    #[test]
+    fn a_proxy_is_trusted_only_where_strangers_cannot_connect() {
+        for (bind, trusted) in [
+            ("127.0.0.1", "172.16.0.0/12"),
+            ("::1", "172.16.0.0/12"),
+            ("172.17.0.1", "172.16.0.0/12"),
+            ("0.0.0.0", ""),
+            ("::", ""),
+            ("192.168.1.10", ""),
+            ("172.32.0.1", ""),
+        ] {
+            let mut config = base_config();
+            config.session_server.bind_address = bind.parse().unwrap();
+            let compose = render_with(&config, "ghcr.io/example/image:1").unwrap();
+            assert!(
+                compose.contains(&format!("TRUSTED_PROXIES: \"{trusted}\"\n")),
+                "{bind}"
+            );
+        }
     }
 
     #[test]

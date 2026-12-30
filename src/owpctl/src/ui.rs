@@ -176,7 +176,7 @@ async fn run_async(
     };
     let url = format!("http://{address}/?token={launch_token}{fragment}");
     println!("Open the WatchTogether {page}:\n{url}\nPress Ctrl+C to stop.");
-    if !arguments.no_open {
+    if !arguments.no_open && !runs_as_root() {
         let _ = webbrowser::open(&url);
     }
     // A session nobody comes back to ends even with the page closed.
@@ -206,6 +206,19 @@ async fn run_async(
         }
     }
     Ok(())
+}
+
+/// Any user of the machine can read the address a browser was started with, and
+/// its token would hand them a page that acts as root.
+fn runs_as_root() -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        std::env::var_os("SUDO_UID").is_some()
+            || std::fs::metadata("/proc/self").is_ok_and(|process| process.uid() == 0)
+    }
+    #[cfg(not(unix))]
+    false
 }
 
 fn router(
