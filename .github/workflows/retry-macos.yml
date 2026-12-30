@@ -1,0 +1,25 @@
+name: Retry macOS
+
+# GitHub cancels a job that finds no free Mac for 15 minutes. The release is
+# published without owpctl for macOS, and this adds it once there is a Mac.
+on:
+  schedule:
+    - cron: '41 */4 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  retry:
+    name: Retry the macOS Build
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Run the job again if it found no Mac
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: infra/scripts/retry-macos-build.sh

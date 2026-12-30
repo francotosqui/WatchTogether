@@ -169,6 +169,9 @@ jobs:
       - name: Test pull request rerun command
         run: infra/scripts/tests/rerun-pr-checks.test.sh
 
+      - name: Test the retry of the macOS build
+        run: infra/scripts/tests/retry-macos-build.test.sh
+
       - name: Verify immutable dependency pins
         run: infra/scripts/verify-pins.sh
 

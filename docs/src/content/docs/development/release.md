@@ -11,7 +11,7 @@ Releases are versioned from `version.json`. The repository scripts verify the mi
 1. Update the changelog and documentation, complete the checks in [Testing](/development/testing/), and open a focused release PR.
 2. In the release branch, run `just bump X.Y.Z` (for example, `just bump 0.8.0`), inspect the files it changes, and run `infra/scripts/verify-versions.sh`. Commit and merge the version update to `main`.
 3. From the merged release commit, create and push the matching annotated tag, such as `v0.8.0`, then publish a GitHub Release for that tag. The `publish.yml` workflow verifies the tag against `version.json`.
-4. Wait for the workflow's image build and release assets to finish. Confirm the release is available on GitHub and the versioned image is available in GHCR. Verify the downloaded artifacts as described below before advising users to install or upgrade.
+4. Wait for the workflow's image build and release assets to finish. The macOS files may arrive hours later: when GitHub has no Mac free, `retry-macos.yml` tries again by itself. Confirm the release is available on GitHub and the versioned image is available in GHCR. Verify the downloaded artifacts as described below before advising users to install or upgrade.
 5. Update the production image digest manually, after the image has been published, as described in **Production image pin**. The release workflow does not update `infra/docker/prod/docker-compose.yml`.
 
 For a new version, the release branch update can be prepared with:

@@ -48,6 +48,7 @@ release:
     @infra/scripts/verify-workflow-permissions.py
     @node --test infra/scripts/tests/verdict.test.mjs infra/scripts/tests/advisories.test.mjs
     @infra/scripts/tests/changed-areas.test.sh
+    @infra/scripts/tests/retry-macos-build.test.sh
     @infra/scripts/verify-pins.sh
     @infra/scripts/tests/verify-pins.test.sh
     @infra/scripts/verify-toolchain.sh

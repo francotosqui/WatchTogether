@@ -60,6 +60,12 @@ EXPECTED = {
             "id-token": "write",
         },
         "create-release-assets": {"contents": "write"},
+        "secure-owpctl-macos": {
+            "attestations": "write",
+            "contents": "read",
+            "id-token": "write",
+        },
+        "upload-macos-assets": {"contents": "write"},
         "update-plugin-manifest": {"contents": "write"},
         "deploy-site": {"actions": "write"},
     },
@@ -78,6 +84,9 @@ EXPECTED = {
             "issues": "write",
             "pull-requests": "write",
         },
+    },
+    "retry-macos.yml": {
+        "retry": {"actions": "write", "contents": "read"},
     },
     "security.yml": {
         "secret-scan": {"contents": "read"},
