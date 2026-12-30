@@ -2,64 +2,168 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>WatchTogether diagnostics</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WatchTogether</title>
   <style>
-    :root{color-scheme:dark;--bg:#111827;--card:#1f2937;--text:#f9fafb;--hint:#9ca3af;--line:#374151;--pass:#22c55e;--warning:#f59e0b;--fail:#ef4444}
-    *{box-sizing:border-box}
-    body{margin:0;font:16px system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:var(--bg);color:var(--text)}
-    button{font:inherit}
-    .shell{width:min(960px,calc(100% - 32px));margin:auto;padding:24px 0 34px}
-    header{margin-bottom:24px}
-    .headline{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-    h1{font-size:clamp(28px,5vw,40px);line-height:1.08;letter-spacing:-.035em;margin:0}
-    .pill{padding:4px 9px;border:1px solid #4b5563;border-radius:999px;color:#d1d5db;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
-    .instance{display:flex;flex-wrap:wrap;gap:6px 10px;margin:12px 0 0;color:var(--hint);font-size:14px}
-    .instance strong{color:#d1d5db;font-weight:600}
-    .version{margin-left:auto}
-    .card{background:var(--card);border:1px solid rgba(255,255,255,.06);border-radius:16px}
-    .overall{display:flex;align-items:center;gap:18px;padding:22px 24px;margin-bottom:24px;box-shadow:0 12px 28px rgba(0,0,0,.16)}
-    .overall-mark{display:grid;place-items:center;flex:0 0 52px;height:52px;border-radius:15px;font-size:29px;font-weight:800;background:color-mix(in srgb,var(--status) 16%,transparent);color:var(--status)}
-    .overall-copy{min-width:150px}
-    .overall-copy h2{font-size:23px;line-height:1.2;margin:0 0 6px}
-    .overall-copy p{margin:0;color:var(--hint);font-size:14px}
-    .actions{display:flex;gap:10px;margin-left:auto;flex-wrap:wrap}
-    .actions button{border:1px solid #4b5563;border-radius:10px;padding:10px 14px;color:var(--text);background:#273449;font-weight:700;cursor:pointer;white-space:nowrap}
-    .actions .primary{border-color:#2563eb;background:#2563eb}
-    .actions button:hover{filter:brightness(1.12)}
-    .actions button:disabled{cursor:wait;filter:none;opacity:.65}
-    .actions button:focus-visible{outline:3px solid #93c5fd;outline-offset:2px}
-    .grid{display:grid;grid-template-columns:1fr;gap:14px}
-    .tile{position:relative;display:grid;grid-template-columns:38px 1fr;gap:13px;padding:18px 18px 17px;border-left:4px solid var(--status);overflow:hidden}
-    .tile::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,color-mix(in srgb,var(--status) 7%,transparent),transparent 48%)}
-    .tile.fail{border-color:var(--fail);box-shadow:0 0 0 1px rgba(239,68,68,.28),0 12px 26px rgba(0,0,0,.17)}
-    .mark{position:relative;z-index:1;display:grid;place-items:center;width:36px;height:36px;border-radius:10px;color:var(--status);background:color-mix(in srgb,var(--status) 14%,transparent);font-size:20px;font-weight:900}
-    .details{position:relative;z-index:1;min-width:0}
-    .details h3{font-size:17px;line-height:1.25;margin:1px 0 7px}
-    .summary{margin:0;color:#d1d5db;line-height:1.48;overflow-wrap:anywhere}
-    .id{display:block;margin-top:12px;color:var(--hint);font:12px ui-monospace,SFMono-Regular,Consolas,monospace}
-    .pass{--status:var(--pass)}.warning{--status:var(--warning)}.fail{--status:var(--fail)}
-    footer{margin-top:24px;padding:0 3px;color:var(--hint);font-size:13px;line-height:1.55}
-    code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;color:#d1d5db}
-    .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-    @media(min-width:720px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-    @media(max-width:650px){.overall{align-items:flex-start;flex-wrap:wrap}.actions{width:100%;margin:2px 0 0}.actions button{flex:1 1 190px}}
-    @media(max-width:440px){.shell{width:calc(100% - 24px);padding-top:14px}.overall{padding:18px}.version{width:100%;margin-left:0}.tile{padding:16px 14px}}
+    :root{color-scheme:dark;--bg:#11151b;--surface:#181e27;--surface-2:#202834;--border:#303a48;--text:#eef2f7;--muted:#9aa7b5;--accent:#69a7ff;--accent-strong:#3084f2;--pass:#55d187;--warn:#f0b85a;--danger:#ff7474;--radius:12px;--shadow:0 12px 32px #0005;font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+    *{box-sizing:border-box}html{background:var(--bg)}body{margin:0;color:var(--text);background:var(--bg)}
+    button,#view-setup input,#view-setup select{font:inherit}button,#view-setup a,#view-setup input,#view-setup select,#view-setup summary{outline-offset:3px}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--accent)}
+    .shell{width:min(920px,calc(100% - 40px));margin:0 auto;padding:52px 0 64px}
+    header{display:flex;align-items:flex-start;justify-content:space-between;gap:24px;margin-bottom:34px}h1{margin:0;font-size:clamp(1.65rem,5vw,2.15rem);line-height:1.12;letter-spacing:-.025em}.version{margin:.38rem 0 0;color:var(--muted);font-size:.88rem}.nav,#view-setup .tabs{display:flex;padding:3px;border:1px solid var(--border);border-radius:9px;background:#0e1319}.nav a,#view-setup .tabs button{padding:.48rem .78rem;border:0;border-radius:6px;color:var(--muted);background:transparent;text-decoration:none;font-weight:650}.nav a[aria-current=page],#view-setup .tabs button[aria-selected=true]{color:var(--text);background:var(--surface-2);box-shadow:0 1px 3px #0006}
+    #view-setup .steps{margin:0 0 26px;padding:0;display:grid;grid-template-columns:repeat(5,1fr);list-style:none}#view-setup .steps li{position:relative;min-width:0;text-align:center;color:var(--muted);font-size:.82rem}#view-setup .steps li:not(:last-child)::after{content:"";position:absolute;z-index:0;top:15px;left:calc(50% + 19px);right:calc(-50% + 19px);height:2px;background:var(--border)}#view-setup .steps li.done:not(:last-child)::after{background:var(--pass)}#view-setup .step-dot{position:relative;z-index:1;display:grid;place-items:center;width:32px;height:32px;margin:0 auto 7px;border:2px solid var(--border);border-radius:50%;background:var(--bg);font-weight:750}#view-setup .steps .done{color:var(--pass)}#view-setup .steps .done .step-dot{border-color:var(--pass)}#view-setup .steps .current{color:var(--text);font-weight:700}#view-setup .steps .current .step-dot{color:#08111d;border-color:var(--accent);background:var(--accent);box-shadow:0 0 0 4px #69a7ff22}#view-setup .mobile-progress{display:none;margin-bottom:22px}#view-setup .mobile-progress p{margin:0 0 8px;font-weight:700}#view-setup .bar{height:4px;overflow:hidden;border-radius:4px;background:var(--border)}#view-setup .bar i{display:block;height:100%;background:var(--accent);transition:width .2s ease}
+    #view-setup .card{padding:28px;border:1px solid var(--border);border-radius:var(--radius);background:linear-gradient(145deg,#1b222c,var(--surface));box-shadow:var(--shadow)}#view-setup .step-panel[hidden]{display:none}#view-setup .card h2{margin:0 0 6px;font-size:1.35rem}#view-setup .hint{margin:0 0 24px;color:var(--muted)}#view-setup .subhint,#view-setup .files{margin:.42rem 0 0;color:var(--muted);font-size:.84rem}#view-setup .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}#view-setup .field{display:grid;gap:7px;min-width:0}#view-setup .field.full{grid-column:1/-1}#view-setup label,#view-setup .legend{font-weight:680;font-size:.9rem}#view-setup .text,#view-setup select{width:100%;min-width:0;padding:.66rem .75rem;border:1px solid var(--border);border-radius:7px;color:var(--text);background:#0f141b}input:disabled{opacity:.55}#view-setup fieldset{min-width:0;margin:0;padding:0;border:0}#view-setup .choices{display:grid;gap:10px}#view-setup .choice{display:grid;grid-template-columns:auto 1fr;gap:3px 9px;padding:12px;border:1px solid var(--border);border-radius:8px;background:#141a22}#view-setup .choice input{margin-top:.28rem;accent-color:var(--accent)}#view-setup .choice .subhint{grid-column:2;margin:0}#view-setup .choice #own-address{grid-column:2;margin:6px 0 0;width:100%;box-sizing:border-box}#view-setup .inline{display:grid;grid-template-columns:minmax(180px,1fr) minmax(150px,.65fr);gap:12px}#view-setup .inline-field{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:8px}#view-setup .inline-field label{white-space:nowrap}#view-setup .actions-row{display:flex;align-items:center;gap:12px;margin-top:20px}
+    #view-setup .btn{display:inline-flex;align-items:center;justify-content:center;min-height:39px;padding:.56rem .9rem;border:1px solid transparent;border-radius:7px;font-weight:720;cursor:pointer}#view-setup .primary{color:#fff;border-color:#2563eb;background:#2563eb}#view-setup .primary:hover{filter:brightness(1.12)}#view-setup .secondary{color:var(--text);border-color:var(--border);background:var(--surface-2)}#view-setup .btn:disabled{cursor:not-allowed;color:#8290a0;background:#34404f}#view-setup .link-btn{padding:.45rem;color:var(--accent);background:none;border:0;text-decoration:underline;cursor:pointer}#view-setup .footer{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:28px;padding-top:20px;border-top:1px solid var(--border)}#view-setup .footer-right{display:flex;align-items:center;gap:8px;margin-left:auto}
+    #view-setup .tiles{display:grid;gap:8px;margin-top:18px}#view-setup .tile{display:grid;grid-template-columns:22px minmax(110px,.42fr) 1fr;gap:9px;align-items:start;padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:#121820;font-size:.88rem}#view-setup .mark{font-weight:900;text-align:center}#view-setup .tile.pass .mark{color:var(--pass)}#view-setup .tile.warn .mark{color:var(--warn)}#view-setup .tile strong{font-size:.88rem}#view-setup .tile span:last-child{color:#c8d0da}#view-setup .advanced{margin-top:18px;border:1px solid var(--border);border-radius:8px;background:#141a22}#view-setup .advanced summary{padding:11px 13px;color:var(--muted);cursor:pointer;font-weight:700}#view-setup .advanced-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;padding:0 13px 13px}
+    #view-setup .operations{margin:0;padding:0;list-style:none}#view-setup .operation{display:grid;grid-template-columns:27px 1fr;gap:9px;padding:13px 0;border-bottom:1px solid var(--border)}#view-setup .operation:first-child{padding-top:0}#view-setup .op-mark{display:grid;place-items:center;width:22px;height:22px;margin-top:1px;color:var(--muted);border:1px solid var(--border);border-radius:50%;font-size:.75rem;font-weight:900}#view-setup .complete .op-mark{color:#08140d;border-color:var(--pass);background:var(--pass)}#view-setup .operation strong{display:block}#view-setup .operation small{display:block;margin-top:2px;color:var(--muted)}#view-setup .spinner{border:2px solid #5f6c7a;border-top-color:var(--accent);animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+    #view-setup .tabs{width:max-content;margin-bottom:12px}#view-setup .tab-panel[hidden]{display:none}#view-setup .code-wrap{position:relative;min-width:0}#view-setup .copy{position:absolute;top:10px;right:10px}#view-setup .code-wrap pre{max-width:100%;margin:0;padding:58px 16px 16px;overflow-x:auto;border:1px solid #354252;border-radius:9px;color:#d7e5f7;background:#0a0e13;font:13px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre}#view-setup .proxy-note{margin-top:14px}#view-setup .banner{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px;border:1px solid #32764d;border-radius:10px;background:#153323}#view-setup .banner-title{display:flex;align-items:center;gap:10px;font-size:1.05rem;font-weight:800}#view-setup .banner time{color:#a9dabb;font-size:.84rem}#view-setup .summary{padding:13px 15px;border:1px solid var(--border);border-radius:8px;color:#cbd5df;background:#121820}.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+    @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}#view-setup .spinner{animation:none;border-color:var(--accent)}}
+    @media(max-width:720px){#view-setup .steps{display:none}#view-setup .mobile-progress{display:block}#view-setup .card{padding:22px}#view-setup .form-grid,#view-setup .advanced-grid{grid-template-columns:1fr}#view-setup .inline{grid-template-columns:1fr}#view-setup .tile{grid-template-columns:22px 1fr}#view-setup .tile span:last-child{grid-column:2}}
+    @media(max-width:375px){.shell{width:calc(100% - 24px)}header{display:block}.nav{width:max-content;margin-top:16px}#view-setup .card{padding:18px}#view-setup .footer{align-items:stretch}#view-setup .footer,#view-setup .footer-right{flex-wrap:wrap}#view-setup .footer-right{justify-content:flex-end}#view-setup .btn{min-height:42px}#view-setup .banner{align-items:flex-start;flex-direction:column}}
+  #view-setup .where{grid-column:2;display:flex;align-items:center;gap:10px;margin-top:10px;font-weight:400}#view-setup .where label{color:var(--muted);white-space:nowrap}#view-setup .where select{width:auto;flex:1;min-width:0}@media(max-width:640px){#view-setup .where{display:block}#view-setup .where select{width:100%;margin-top:6px}}
+
+    [hidden]{display:none!important}
+    h2:focus{outline:none}
+    #view-setup .tiles:empty{display:none}
+    #view-setup .operation:last-child{border-bottom:0}
+    #view-setup a.btn{text-decoration:none}
+    #view-setup a.btn.primary{color:#fff}
+    .btn:focus-visible,.link-btn:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+    #view-setup .text:disabled,#view-setup select:disabled{opacity:.55}
+    .hint,.subhint,#view-setup .files,#view-setup .summary,.tile span,.operation small,.notice{overflow-wrap:anywhere}
+    #view-setup .tile.fail .mark{color:var(--danger)}
+    #view-setup .choice{font-weight:680;font-size:.9rem}
+    #view-setup .notice{margin:0 0 18px;padding:12px 15px;border:1px solid var(--border);border-radius:8px;background:#121820}
+    #view-setup .notice.error{border-color:var(--danger);background:#2b1a1d}
+    #view-setup .notice.warning{border-color:var(--warn);background:#2b2416}
+    #view-setup .operation.complete .op-mark{color:#08140d}
+    #view-setup .operation.failed .op-mark{color:#1c0b0b;border-color:var(--danger);background:var(--danger)}
+    #view-setup .summary ul{margin:6px 0 0;padding-left:20px}
+    #view-setup .summary+.summary{margin-top:10px}
+    #summary{margin-top:18px}
+    #step-5 .banner.pending{border-color:var(--warn);background:#2b2416}
+    #step-5 .hint{margin-top:20px}
+    .actions-row{flex-wrap:wrap}
+
+    body[data-view=dashboard]{--bg:#111827;--card:#1f2937;--text:#f9fafb;--hint:#9ca3af;--line:#374151;--pass:#22c55e;--warning:#f59e0b;--fail:#ef4444;line-height:normal;min-height:100vh}
+    html:has(body[data-view=dashboard]){background:#111827}
+    body[data-view=dashboard] .shell{width:min(960px,calc(100% - 32px));padding:24px 0 34px}
+    body[data-view=dashboard] header{margin-bottom:24px}
+    #view-dashboard .instance{display:flex;flex-wrap:wrap;gap:6px 10px;margin:0 0 24px;color:var(--hint);font-size:14px}
+    #view-dashboard .instance strong{color:#d1d5db;font-weight:600}
+    #view-dashboard .card{background:var(--card);border:1px solid rgba(255,255,255,.06);border-radius:16px}
+    #view-dashboard .overall{display:flex;align-items:center;gap:18px;padding:22px 24px;margin-bottom:24px;box-shadow:0 12px 28px rgba(0,0,0,.16)}
+    #view-dashboard .overall-mark{display:grid;place-items:center;flex:0 0 52px;height:52px;border-radius:15px;font-size:29px;font-weight:800;background:color-mix(in srgb,var(--status) 16%,transparent);color:var(--status)}
+    #view-dashboard .overall-copy{min-width:150px}
+    #view-dashboard .overall-copy h2{font-size:23px;line-height:1.2;margin:0 0 6px}
+    #view-dashboard .overall-copy p{margin:0;color:var(--hint);font-size:14px}
+    #view-dashboard .actions{display:flex;gap:10px;margin-left:auto;flex-wrap:wrap}
+    #view-dashboard .actions button{border:1px solid #4b5563;border-radius:10px;padding:10px 14px;color:var(--text);background:#273449;font-weight:700;cursor:pointer;white-space:nowrap}
+    #view-dashboard .actions .primary{border-color:#2563eb;background:#2563eb}
+    #view-dashboard .actions button:hover{filter:brightness(1.12)}
+    #view-dashboard .actions button:disabled{cursor:wait;filter:none;opacity:.65}
+    #view-dashboard .actions button:focus-visible{outline:3px solid #93c5fd;outline-offset:2px}
+    #view-dashboard .grid{display:grid;grid-template-columns:1fr;gap:14px}
+    #view-dashboard .tile{position:relative;display:grid;grid-template-columns:38px 1fr;gap:13px;padding:18px 18px 17px;border-left:4px solid var(--status);overflow:hidden}
+    #view-dashboard .tile::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,color-mix(in srgb,var(--status) 7%,transparent),transparent 48%)}
+    #view-dashboard .tile.fail{border-color:var(--fail);box-shadow:0 0 0 1px rgba(239,68,68,.28),0 12px 26px rgba(0,0,0,.17)}
+    #view-dashboard .mark{position:relative;z-index:1;display:grid;place-items:center;width:36px;height:36px;border-radius:10px;color:var(--status);background:color-mix(in srgb,var(--status) 14%,transparent);font-size:20px;font-weight:900}
+    #view-dashboard .details{position:relative;z-index:1;min-width:0}
+    #view-dashboard .details h3{font-size:17px;line-height:1.25;margin:1px 0 7px}
+    #view-dashboard .summary{margin:0;color:#d1d5db;line-height:1.48;overflow-wrap:anywhere}
+    #view-dashboard .id{display:block;margin-top:12px;color:var(--hint);font:12px ui-monospace,SFMono-Regular,Consolas,monospace}
+    #view-dashboard .pass{--status:var(--pass)}#view-dashboard .warning{--status:var(--warning)}#view-dashboard .fail{--status:var(--fail)}
+    #view-dashboard footer{margin-top:24px;padding:0 3px;color:var(--hint);font-size:13px;line-height:1.55}
+    #view-dashboard code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;color:#d1d5db}
+    @media(min-width:720px){#view-dashboard .grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media(max-width:650px){#view-dashboard .overall{align-items:flex-start;flex-wrap:wrap}#view-dashboard .actions{width:100%;margin:2px 0 0}#view-dashboard .actions button{flex:1 1 190px}}
+    @media(max-width:440px){body[data-view=dashboard] .shell{width:calc(100% - 24px);padding-top:14px}#view-dashboard .overall{padding:18px}#view-dashboard .tile{padding:16px 14px}}
   </style>
 </head>
-<body>
+<body data-view="dashboard">
   <main class="shell">
-    <header>
-      <div class="headline"><h1>WatchTogether diagnostics</h1><span class="pill">Read-only</span></div>
-      <p class="instance"><span id="instance-details">Loading configuration…</span><span class="version">owpctl <span id="version">…</span></span></p>
-    </header>
-    <section id="overall" class="overall card warning" aria-live="polite">
-      <div id="overall-mark" class="overall-mark" aria-hidden="true">…</div>
-      <div class="overall-copy"><h2 id="overall-title">Running checks…</h2><p id="last-run"></p></div>
-      <div class="actions"><button id="run" class="primary" type="button" disabled>Running…</button><button id="download" type="button">Download support report</button></div>
-    </section>
-    <section><h2 class="sr-only">Diagnostic checks</h2><div id="checks" class="grid"></div></section>
-    <footer>This dashboard only reads. Run <code>owpctl doctor --bundle &lt;file&gt;</code> for the same report from the terminal.</footer>
+    <header><div><h1 id="title">WatchTogether</h1><p class="version">owpctl <span id="version">…</span></p></div><nav class="nav" aria-label="Main navigation"><a id="nav-dashboard" href="#dashboard">Dashboard</a><a id="nav-setup" href="#setup">Setup</a></nav></header>
+
+    <div id="view-dashboard" hidden>
+      <p class="instance" id="instance-details">Loading configuration…</p>
+      <section id="overall" class="overall card warning" aria-live="polite">
+        <div id="overall-mark" class="overall-mark" aria-hidden="true">…</div>
+        <div class="overall-copy"><h2 id="overall-title">Running checks…</h2><p id="last-run"></p></div>
+        <div class="actions"><button id="run" class="primary" type="button" disabled>Running…</button><button id="download" type="button">Download support report</button></div>
+      </section>
+      <section><h2 class="sr-only">Diagnostic checks</h2><div id="checks" class="grid"></div></section>
+      <footer>This tab only reads. Run <code>owpctl doctor --bundle &lt;file&gt;</code> for the same report from the terminal.</footer>
+    </div>
+
+    <div id="view-setup" hidden>
+      <p id="dry-run" class="notice warning" hidden>Dry run: nothing will be installed or changed.</p>
+      <ol class="steps" aria-label="Setup progress">
+        <li data-step="1"><span class="step-dot">1</span>Jellyfin</li><li data-step="2"><span class="step-dot">2</span>Addresses</li><li data-step="3"><span class="step-dot">3</span>Install</li><li data-step="4"><span class="step-dot">4</span>Reverse proxy</li><li data-step="5"><span class="step-dot">5</span>Done</li>
+      </ol>
+      <div class="mobile-progress"><p id="mobile-label"></p><div class="bar" aria-hidden="true"><i id="progress"></i></div></div>
+      <p id="error" class="notice error" role="alert" hidden></p>
+      <p id="note" class="notice" role="status" hidden></p>
+      <p id="announce" class="sr-only" aria-live="polite"></p>
+      <div class="card">
+        <section class="step-panel" id="step-1" hidden>
+          <h2 tabindex="-1">Jellyfin</h2><p class="hint">owpctl connects to Jellyfin from this machine to install and configure the plugin.</p>
+          <form id="connect-form" novalidate>
+            <div class="form-grid"><div class="field full"><label for="local-url">Jellyfin URL from this machine</label><input class="text" id="local-url" inputmode="url" autocomplete="off" spellcheck="false"></div><div class="field"><label for="username">Administrator username</label><input class="text" id="username" autocomplete="username" autocapitalize="none" spellcheck="false"></div><div class="field"><label for="password">Password</label><input class="text" id="password" type="password" autocomplete="current-password"></div><p class="subhint field full">Used once to sign in. owpctl keeps the session in memory, drops it after 30 minutes without use, and never writes the password or the session to disk.</p></div>
+            <div class="actions-row"><button id="connect" class="btn secondary" type="submit">Connect</button></div>
+          </form>
+          <div id="jellyfin-checks" class="tiles" aria-live="polite"></div>
+          <div class="footer"><span></span><button id="next-1" class="btn primary" type="button">Continue</button></div>
+        </section>
+
+        <section class="step-panel" id="step-2" hidden>
+          <h2 tabindex="-1">Addresses</h2><p class="hint">How viewers reach Jellyfin and the session server.</p>
+          <form id="address-form" novalidate>
+            <div class="form-grid"><div class="field full"><label for="public-url">Jellyfin address viewers use</label><input class="text" id="public-url" inputmode="url" autocomplete="off" spellcheck="false"></div>
+              <fieldset class="field full"><legend class="legend">Session server</legend><div class="choices">
+                <div class="choice"><input type="radio" name="session" id="session-proxy" value="proxy" checked><label for="session-proxy">Behind my reverse proxy, at /ws on that address</label><span class="subhint">Recommended. Viewers connect to <code id="ws-proxy"></code>.</span><span class="where"><label for="proxy-where">The proxy runs</label><select id="proxy-where"><option value="host">On this machine</option><option value="docker">In a Docker container on this machine (such as Nginx Proxy Manager)</option><option value="other">On another machine</option></select></span></div>
+                <div class="choice"><input type="radio" name="session" id="session-direct" value="direct" aria-describedby="direct-hint"><label for="session-direct">Directly, without a proxy</label><span class="subhint" id="direct-hint">For a home network, when Jellyfin is opened with http. Viewers connect to <code id="ws-direct"></code>.</span><span class="subhint" id="direct-reason" hidden>Not with an https address: browsers block ws:// from an https page.</span></div>
+                <div class="choice"><input type="radio" name="session" id="session-own" value="own"><label for="session-own">On its own address</label><input id="own-address" class="text" aria-label="Session server address" placeholder="wss://watch.example.com/ws" autocomplete="off" spellcheck="false"></div>
+              </div></fieldset>
+              <div class="field full"><div class="inline"><div class="field"><label for="jellyfin-kind">Jellyfin runs as</label><select id="jellyfin-kind"><option value="docker">Docker container</option><option value="systemd">systemd service</option><option value="external">Something else (Jellyfin restarts itself)</option></select></div><div class="field"><label for="container" id="container-label">Container name</label><input class="text" id="container" autocomplete="off" spellcheck="false"></div></div><p class="subhint">Jellyfin restarts once if the plugin has to be installed or updated.</p></div></div>
+            <details class="advanced"><summary>Advanced</summary><div class="advanced-grid"><div class="field"><label for="port">Session server port</label><input class="text" id="port" inputmode="numeric"></div><div class="field"><label for="listen">Listens on</label><input class="text" id="listen" autocomplete="off" spellcheck="false" aria-describedby="listen-hint"><span class="subhint" id="listen-hint">Chosen from where the proxy runs.</span></div><div class="field"><label for="log">Log level</label><select id="log"><option>error</option><option>warn</option><option selected>info</option><option>debug</option><option>trace</option></select></div></div></details>
+            <div id="address-checks" class="tiles" aria-live="polite"></div>
+            <div id="summary" hidden></div>
+            <div class="footer"><button id="back-2" class="btn secondary" type="button">Back</button><div class="footer-right"><button id="check-addresses" class="btn primary" type="submit">Continue</button><button id="install" class="btn primary" type="button" hidden>Install</button></div></div>
+          </form>
+        </section>
+
+        <section class="step-panel" id="step-3" hidden>
+          <h2 tabindex="-1">Install</h2><p class="hint" id="install-hint"></p>
+          <ol class="operations" id="operations"></ol>
+          <p id="install-error" class="notice error" role="alert" hidden></p>
+          <p id="backup" class="files" hidden></p>
+          <div id="direct-checks" class="tiles" aria-live="polite"></div>
+          <div class="actions-row" id="direct-row" hidden><button id="verify-direct" class="btn secondary" type="button">Check again</button></div>
+          <div class="footer"><button id="back-3" class="btn secondary" type="button">Back</button><div class="footer-right"><button id="next-3" class="btn primary" type="button">Continue</button></div></div>
+        </section>
+
+        <section class="step-panel" id="step-4" hidden>
+          <h2 tabindex="-1">Reverse proxy</h2><p class="hint" id="proxy-hint"></p>
+          <div class="tabs" role="tablist" aria-label="Reverse proxy configuration"><button type="button" id="tab-caddy" role="tab" aria-selected="true" aria-controls="panel-caddy" tabindex="0">Caddy</button><button type="button" id="tab-nginx" role="tab" aria-selected="false" aria-controls="panel-nginx" tabindex="-1">nginx</button><button type="button" id="tab-traefik" role="tab" aria-selected="false" aria-controls="panel-traefik" tabindex="-1">Traefik</button></div>
+          <div id="panel-caddy" class="tab-panel" role="tabpanel" aria-labelledby="tab-caddy"><div class="code-wrap"><button class="btn secondary copy" type="button">Copy</button><pre tabindex="0"><code id="code-caddy"></code></pre></div></div>
+          <div id="panel-nginx" class="tab-panel" role="tabpanel" aria-labelledby="tab-nginx" hidden><div class="code-wrap"><button class="btn secondary copy" type="button">Copy</button><pre tabindex="0"><code id="code-nginx"></code></pre></div></div>
+          <div id="panel-traefik" class="tab-panel" role="tabpanel" aria-labelledby="tab-traefik" hidden><div class="code-wrap"><button class="btn secondary copy" type="button">Copy</button><pre tabindex="0"><code id="code-traefik"></code></pre></div></div>
+          <p class="subhint proxy-note" id="proxy-note"></p>
+          <div class="actions-row"><button id="verify" class="btn secondary" type="button">Check the connection</button></div>
+          <div id="proxy-checks" class="tiles" aria-live="polite"></div>
+          <div class="footer"><button id="back-4" class="btn secondary" type="button">Back</button><div class="footer-right"><button id="skip" class="link-btn" type="button">Skip for now</button><button id="next-4" class="btn primary" type="button">Continue</button></div></div>
+        </section>
+
+        <section class="step-panel" id="step-5" hidden>
+          <h2 tabindex="-1">Done</h2>
+          <div class="banner" id="banner"><div class="banner-title"><span class="mark" id="banner-mark" aria-hidden="true"></span><span id="banner-title"></span></div><time id="verified-at"></time></div>
+          <p class="hint" id="done-hint"></p>
+          <p class="summary" id="done-summary"></p>
+          <div id="done-checks" class="tiles" aria-live="polite"></div>
+          <div class="actions-row" id="pending-row"><button id="retry-verify" class="btn secondary" type="button"></button></div>
+          <div class="footer"><button id="back-5" class="btn secondary" type="button">Back</button><div class="footer-right"><button id="sign-out" class="link-btn" type="button">Sign out</button><a id="open-jellyfin" class="btn secondary" target="_blank" rel="noopener noreferrer">Open Jellyfin</a><a class="btn primary" href="#dashboard">Open the dashboard</a></div></div>
+        </section>
+      </div>
+    </div>
   </main>
   <script>
     const titles={docker:"Docker",compose:"Docker Compose",jellyfin:"Jellyfin",session_server:"Session server",session_ready:"Readiness",plugin:"Plugin",versions:"Versions",authentication:"Authentication",mixed_content:"Secure WebSocket",websocket:"WebSocket",clock:"Latency and clock",installation_phase:"Installation",plugin_report:"Plugin report",configuration:"Configuration"};
@@ -110,7 +214,323 @@
       }catch(error){showFailure(status===null?"owpctl ui is not running. Run it again.":httpFailure("download the support report",status));}
       finally{button.disabled=false;}
     }
-    history.replaceState(null,"","/");el("run").addEventListener("click",runChecks);el("download").addEventListener("click",downloadBundle);runChecks();
+    el("run").addEventListener("click",runChecks);el("download").addEventListener("click",downloadBundle);
+
+    // Guided setup. What the server says goes into the page as text only, and
+    // nothing is kept in the browser.
+    const names=["Jellyfin","Addresses","Install","Reverse proxy","Done"];
+    const operationNames={docker:()=>"Check Docker and Jellyfin",plugin:v=>`Install the Jellyfin plugin ${v}`,secret:()=>"Generate the JWT secret and set it on both sides",session_server:()=>"Start the session server",verify:()=>"Check that the session server is healthy"};
+    const operationHints={plugin:()=>"Jellyfin restarts if the plugin changes",secret:()=>"Written to the plugin and to a private file for the session server",session_server:v=>`ghcr.io/francotosqui/watchtogether-session-server:${v}, pinned by digest`,verify:()=>"Asks it for its version where it listens"};
+    const checkNames={jellyfin:"Jellyfin",administrator:"Administrator",versions:"Versions",plugin:"Plugin",origins:"Origins",listen:"Listens on",mixed_content:"Secure WebSocket",websocket:"WebSocket",clock:"Latency and clock"};
+    const spoken={pass:"Pass: ",warning:"Warning: ",fail:"Failed: "},marks={pass:"✓",warning:"!",fail:"✕"};
+    // `server` is the last state owpctl sent; the rest is this page's own.
+    let server=null,override=null,busy=null,filled=false,edited=false,planned=false,sent=null,plan=null,verifiedAt=null,shown=0,timer=null;
+
+    function make(tag,className,text){const node=document.createElement(tag);if(className)node.className=className;if(text!==undefined)node.textContent=text;return node;}
+    // Replaces a region only when its content changes, so screen readers and
+    // spinners are not restarted by every poll.
+    function update(id,key,build){const node=el(id),next=JSON.stringify(key);if(node.dataset.key!==next){node.dataset.key=next;node.replaceChildren(...build());}}
+    function tiles(id,checks,titles={}){
+      update(id,[checks,titles],()=>checks.map(check=>{
+        const tile=make("div",`tile ${check.status==="warning"?"warn":check.status}`),mark=make("span","mark");
+        mark.append(make("span","sr-only",spoken[check.status]),marks[check.status]||"?");
+        tile.append(mark,make("strong",null,titles[check.id]||checkNames[check.id]||check.id),make("span",null,check.summary));
+        return tile;
+      }));
+    }
+    function say(id,text){const node=el(id);node.hidden=!text;if(node.textContent!==(text||""))node.textContent=text||"";}
+
+    async function api(path,post,body){
+      let response;
+      try{
+        response=await fetch(`/api/setup${path}`,{method:post?"POST":"GET",credentials:"same-origin",headers:{"X-OWP-CSRF":"1",...(body?{"Content-Type":"application/json"}:{})},body:body?JSON.stringify(body):undefined});
+      }catch{throw new Error("owpctl is no longer running. Start the command again.");}
+      if(response.status===403)throw new Error("This setup session has ended. Run owpctl setup --web again.");
+      const text=await response.text();let data=null;try{data=JSON.parse(text);}catch{}
+      if(response.ok&&data)return data;
+      const error=new Error(data?.error||text||`Request failed (HTTP ${response.status})`);error.status=response.status;throw error;
+    }
+    function adopt(state){
+      server=state;
+      if(state.phase==="disconnected"){override=null;planned=false;plan=null;if(!edited)filled=false;}
+    }
+    // One request at a time; every button waits for it.
+    async function act(name,work){
+      if(busy)return;
+      busy=name;say("error");say("note");draw();
+      try{await work();}
+      catch(error){
+        say("error",error.message);
+        if(error.status===409){try{adopt(await api(""));}catch{}}
+      }finally{busy=null;draw();poll();}
+    }
+    function poll(){
+      clearTimeout(timer);
+      if(server?.phase!=="installing")return;
+      timer=setTimeout(async()=>{
+        try{adopt(await api(""));say("error");}catch(error){say("error",error.message);return;}
+        draw();poll();
+      },1000);
+    }
+
+    const direct=()=>Boolean(server?.addresses&&!server.addresses.upstream);
+    const installed=()=>["installed","verified"].includes(server?.phase);
+    function phaseStep(){
+      switch(server.phase){
+        case "connected":case "planned":return 2;
+        case "installing":case "failed":return 3;
+        case "installed":return direct()?3:4;
+        case "verified":return 5;
+        default:return 1;
+      }
+    }
+    function currentStep(){
+      if(!server||server.phase==="disconnected")return 1;
+      if(server.phase==="installing")return 3;
+      return override??phaseStep();
+    }
+    function go(step){override=step;say("error");say("note");draw();}
+
+    function parsed(value){try{const url=new URL(value.trim());return ["http:","https:"].includes(url.protocol)?url:null;}catch{return null;}}
+    const choice=()=>document.querySelector('input[name="session"]:checked').value;
+    function fillAddresses(){
+      const suggested=server.suggested;
+      el("public-url").value=suggested.public_url;
+      el(`session-${suggested.session}`).checked=true;
+      el("own-address").value=suggested.own_url||"";
+      el("proxy-where").value=suggested.proxy_location;
+      el("jellyfin-kind").value=suggested.runtime;
+      el("container").value=suggested.name||"jellyfin";
+      el("port").value=suggested.port;
+      el("log").value=suggested.log_level;
+      // Left empty: owpctl chooses, unless someone types an address.
+      el("listen").value="";
+      say("listen-hint",`Chosen from where the proxy runs.${suggested.listen?` It is ${suggested.listen} now.`:""}`);
+      filled=true;
+    }
+    // Which fields apply to the choices, and the addresses they lead to.
+    function fields(){
+      const url=parsed(el("public-url").value),https=url?.protocol==="https:";
+      el("session-direct").disabled=https;
+      if(https&&choice()==="direct")el("session-proxy").checked=true;
+      el("direct-reason").hidden=!https;
+      const port=el("port").value.trim();
+      el("ws-proxy").textContent=url?`${https?"wss":"ws"}://${url.host}/ws`:"wss://your-address/ws";
+      el("ws-direct").textContent=url?`ws://${url.hostname}:${port}/ws`:`ws://your-address:${port}/ws`;
+      el("proxy-where").disabled=choice()==="direct";
+      el("own-address").disabled=choice()!=="own";
+      const kind=el("jellyfin-kind").value;
+      el("container-label").textContent=kind==="systemd"?"Unit name":"Container name";
+      el("container").disabled=kind==="external";
+    }
+    function addresses(){
+      const session=choice(),runtime=el("jellyfin-kind").value,port=Number(el("port").value.trim()),listen=el("listen").value.trim();
+      if(!Number.isInteger(port)||port<1||port>65535)throw new Error("The port must be from 1 to 65535.");
+      const body={public_url:el("public-url").value.trim(),session,proxy_location:session==="direct"?"host":el("proxy-where").value,runtime,port,log_level:el("log").value};
+      if(session==="own")body.own_url=el("own-address").value.trim();
+      if(runtime!=="external")body.name=el("container").value.trim();
+      if(listen)body.listen=listen;
+      return body;
+    }
+    function summary(){
+      const version=server.owpctl_version,present=server.jellyfin?.plugin_version===version;
+      const kind=sent.runtime==="docker"?`Jellyfin's container "${sent.name}"`:sent.runtime==="systemd"?`Jellyfin's unit "${sent.name}"`:"Jellyfin itself";
+      const lines=[
+        present?`Keep the WatchTogether plugin ${version}, already installed, and set it up`:`Add the WatchTogether plugin ${version} to Jellyfin`,
+        present?`Leave Jellyfin running: ${kind} only restarts when the plugin changes`:`Restart ${kind}: whoever is watching is interrupted`,
+        `Run the session server ${version}, listening on ${server.addresses.listen}`,
+      ];
+      const before=server.suggested.listen;
+      if(before&&!sent.listen&&!server.addresses.listen.replace(/[[\]]/g,"").startsWith(`${before}:`))lines.push(`It listens on ${before} today: type it under Advanced to keep it`);
+      return lines;
+    }
+
+    function draw(){
+      if(!server){el("step-1").hidden=false;for(const button of document.querySelectorAll("#view-setup button"))button.disabled=true;return;}
+      const step=currentStep(),phase=server.phase,version=server.owpctl_version,checks=server.verification;
+      el("version").textContent=version;
+      el("dry-run").hidden=!server.dry_run;
+      for(const item of document.querySelectorAll(".steps li")){
+        const number=Number(item.dataset.step);
+        item.className=number<step?"done":number===step?"current":"";
+        if(number===step)item.setAttribute("aria-current","step");else item.removeAttribute("aria-current");
+        item.querySelector(".step-dot").textContent=number<step?"✓":number;
+      }
+      el("mobile-label").textContent=`Step ${step} of 5 · ${names[step-1]}`;
+      el("progress").style.width=`${step*20}%`;
+      for(let number=1;number<=5;number++)el(`step-${number}`).hidden=number!==step;
+      for(const button of document.querySelectorAll("#view-setup button:not([role=tab])"))button.disabled=Boolean(busy);
+
+      // Step 1
+      const local=el("local-url");
+      if(!local.dataset.filled){local.value=server.jellyfin?.url||server.suggested.jellyfin_url;local.dataset.filled="yes";}
+      el("connect").textContent=busy==="connect"?"Connecting…":"Connect";
+      tiles("jellyfin-checks",server.jellyfin?.checks||[]);
+      el("next-1").disabled=Boolean(busy)||!server.jellyfin;
+
+      // Step 2
+      if(step===2){
+        if(!filled)fillAddresses();
+        fields();
+        const found=server.addresses,ready=planned&&Boolean(found)&&["planned","failed"].includes(phase);
+        tiles("address-checks",ready?found.checks:[],{websocket:found?.websocket_url.startsWith("wss:")?"Secure WebSocket":"WebSocket"});
+        el("summary").hidden=!ready;
+        update("summary",ready?[summary(),plan]:null,()=>{
+          if(!ready)return [];
+          const list=lines=>{const node=make("ul");node.append(...lines.map(line=>make("li",null,line)));return node;};
+          const will=make("div","summary");will.append(make("strong",null,"Install will"),list(summary()));
+          if(!plan)return [will];
+          const dry=make("div","summary");dry.append(make("strong",null,`Plan for ${plan.version} (dry run, nothing was changed)`),list([...plan.operations,plan.image]));
+          return [will,dry];
+        });
+        el("check-addresses").hidden=ready;
+        el("check-addresses").textContent=busy==="addresses"?"Checking…":"Continue";
+        el("install").hidden=!ready;
+      }
+
+      // Step 3
+      el("install-hint").textContent=`Installs WatchTogether ${version}. Your other plugin settings are kept.`;
+      update("operations",[server.operations,version],()=>server.operations.map(operation=>{
+        const item=make("li",`operation ${operation.status==="done"?"complete":operation.status}`),mark=make("span",`op-mark${operation.status==="running"?" spinner":""}`),text=make("div");
+        const state={pending:["Pending: ","○"],running:["In progress: ",""],done:["Complete: ","✓"],failed:["Failed: ","✕"]}[operation.status]||["",""];
+        mark.append(make("span","sr-only",state[0]),state[1]);
+        const detail=operation.detail||operationHints[operation.id]?.(version);
+        text.append(make("strong",null,(operationNames[operation.id]||(()=>operation.id))(version)));
+        if(detail)text.append(make("small",null,detail));
+        item.append(mark,text);return item;
+      }));
+      const running=server.operations.findIndex(operation=>operation.status==="running");
+      const progress=phase==="installing"&&running>=0?`Step ${running+1} of 5: ${operationNames[server.operations[running].id](version)}`:phase==="failed"?"The installation failed":installed()?"The installation finished":"";
+      if(el("announce").textContent!==progress)el("announce").textContent=progress;
+      say("install-error",phase==="failed"?server.error:"");
+      say("backup",server.backup&&phase!=="installing"?`Backup of what was there before: ${server.backup}`:"");
+      const byHand=direct()&&installed();
+      tiles("direct-checks",byHand?checks:[]);
+      el("direct-row").hidden=!(byHand&&phase==="installed");
+      el("verify-direct").textContent=busy==="verify"?"Checking…":"Check again";
+      el("back-3").disabled=Boolean(busy)||phase==="installing";
+      const next=el("next-3");
+      next.textContent=phase==="failed"?"Try again":phase==="installing"?"Installing…":"Continue";
+      next.disabled=Boolean(busy)||phase==="installing";
+
+      // Step 4
+      const found=server.addresses;
+      if(found?.upstream){
+        const where=sent?.proxy_location??server.suggested.proxy_location,host=new URL(found.websocket_url).host;
+        el("proxy-hint").textContent=`Send /ws and /invite on ${host} to the session server at ${found.upstream}. Keep the rest of your Jellyfin proxy as it is.`;
+        for(const proxy of ["caddy","nginx","traefik"]){const code=el(`code-${proxy}`);if(code.textContent!==found.snippets[proxy])code.textContent=found.snippets[proxy];}
+        el("proxy-note").textContent=where==="docker"?`${found.upstream.replace(/:\d+$/,"")} is this machine as its containers see it. In Nginx Proxy Manager, paste the nginx text into the Advanced tab of your Jellyfin host. owpctl does not change your proxy.`:"Paste it into the proxy yourself: owpctl does not change it.";
+      }
+      el("verify").textContent=busy==="verify"?"Checking…":"Check the connection";
+      tiles("proxy-checks",installed()?checks:[]);
+      el("next-4").disabled=Boolean(busy)||phase!=="verified";
+
+      // Step 5
+      const verified=phase==="verified";
+      el("banner").classList.toggle("pending",!verified);
+      el("banner-mark").textContent=verified?"✓":"!";
+      el("banner-title").textContent=verified?"WatchTogether is ready":"Installed. The public address is not verified yet";
+      el("verified-at").textContent=verified&&verifiedAt?`Last run ${verifiedAt}`:"";
+      el("done-hint").textContent=verified?"Open Jellyfin, start a video and use the watch party button to create a room.":direct()?"Viewers may not reach the session server yet. Check again once it can be reached.":"Viewers cannot join until your proxy sends /ws to the session server.";
+      el("done-summary").textContent=found?`Plugin ${version} · Session server ${version} · ${found.websocket_url}`:"";
+      el("pending-row").hidden=verified;
+      el("retry-verify").textContent=busy==="verify"?"Checking…":direct()?"Check again":"Back to the reverse proxy";
+      tiles("done-checks",!verified&&direct()?checks:[]);
+      const link=el("open-jellyfin"),open=parsed(sent?.public_url??server.suggested.public_url);
+      if(open)link.href=open.href;else link.removeAttribute("href");
+
+      if(shown&&shown!==step)el(`step-${step}`).querySelector("h2").focus();
+      shown=step;
+    }
+
+    function verify(stay){
+      return act("verify",async()=>{
+        adopt(await api("/verify",true));
+        verifiedAt=new Date().toLocaleTimeString([], {hourCycle:"h23"});
+        override=stay;
+      });
+    }
+    function install(){
+      return act("install",async()=>{
+        const state=await api("/install",true);
+        plan=state.plan||null;adopt(state);
+        if(!plan){override=null;verifiedAt=null;}
+      });
+    }
+    el("connect-form").addEventListener("submit",event=>{
+      event.preventDefault();
+      if(busy)return;
+      const body={url:el("local-url").value.trim(),username:el("username").value,password:el("password").value};
+      // Gone from the page whatever the answer is.
+      el("password").value="";
+      act("connect",async()=>{adopt(await api("/connect",true,body));override=1;planned=false;plan=null;if(!edited)filled=false;});
+    });
+    el("address-form").addEventListener("submit",event=>{
+      event.preventDefault();
+      act("addresses",async()=>{
+        const body=addresses();
+        adopt(await api("/addresses",true,body));
+        sent=body;planned=true;plan=null;override=2;
+      });
+    });
+    // What was checked no longer matches what is typed.
+    for(const type of ["input","change"])el("address-form").addEventListener(type,()=>{edited=true;planned=false;plan=null;draw();});
+    el("install").addEventListener("click",install);
+    el("next-1").addEventListener("click",()=>go(2));
+    el("back-2").addEventListener("click",()=>go(1));
+    el("back-3").addEventListener("click",()=>go(2));
+    el("next-3").addEventListener("click",()=>{if(server.phase==="failed")install();else go(direct()?5:4);});
+    el("verify-direct").addEventListener("click",()=>verify(null));
+    el("back-4").addEventListener("click",()=>go(3));
+    el("verify").addEventListener("click",()=>verify(4));
+    el("skip").addEventListener("click",()=>go(5));
+    el("next-4").addEventListener("click",()=>go(5));
+    el("back-5").addEventListener("click",()=>go(direct()?3:4));
+    el("retry-verify").addEventListener("click",()=>{if(direct())verify(5);else go(4);});
+    el("sign-out").addEventListener("click",()=>act("disconnect",async()=>{adopt(await api("/disconnect",true));say("note","Signed out of Jellyfin.");}));
+
+    const tabs=[...document.querySelectorAll('[role="tab"]')];
+    function selectTab(tab){for(const other of tabs){const on=other===tab;other.setAttribute("aria-selected",on);other.tabIndex=on?0:-1;el(other.getAttribute("aria-controls")).hidden=!on;}}
+    tabs.forEach((tab,index)=>{
+      tab.addEventListener("click",()=>selectTab(tab));
+      tab.addEventListener("keydown",event=>{
+        const next={ArrowLeft:index-1,ArrowRight:index+1,Home:0,End:tabs.length-1}[event.key];
+        if(next===undefined)return;
+        event.preventDefault();const target=tabs[(next+tabs.length)%tabs.length];selectTab(target);target.focus();
+      });
+    });
+    for(const button of document.querySelectorAll(".copy"))button.addEventListener("click",async()=>{
+      const code=button.nextElementSibling;
+      try{await navigator.clipboard.writeText(code.textContent);button.textContent="Copied";}
+      catch{
+        // Refused: leave the text selected for the person to copy.
+        const range=document.createRange();range.selectNodeContents(code);getSelection().removeAllRanges();getSelection().addRange(range);
+        button.textContent="Selected, copy it";
+      }
+      setTimeout(()=>button.textContent="Copy",2000);
+    });
+
+    function show(view){
+      document.body.dataset.view=view;
+      for(const name of ["dashboard","setup"]){
+        el(`view-${name}`).hidden=name!==view;
+        if(name===view)el(`nav-${name}`).setAttribute("aria-current","page");else el(`nav-${name}`).removeAttribute("aria-current");
+      }
+      el("title").textContent=document.title=view==="setup"?"WatchTogether":"WatchTogether diagnostics";
+      if(view==="dashboard")runChecks();
+    }
+    const asked=()=>({"#setup":"setup","#dashboard":"dashboard"})[location.hash];
+    async function start(){
+      // Drops the one-time token and keeps the view.
+      history.replaceState(null,"",`/${location.hash}`);
+      if(asked())show(asked());
+      try{adopt(await api(""));}catch(error){say("error",error.message);}
+      // Nothing configured yet: there is nothing to diagnose.
+      if(!asked())show(server&&!server.configured?"setup":"dashboard");
+      draw();poll();
+      addEventListener("hashchange",()=>{if(asked())show(asked());draw();});
+    }
+    start();
   </script>
 </body>
 </html>

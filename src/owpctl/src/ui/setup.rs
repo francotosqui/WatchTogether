@@ -458,6 +458,8 @@ impl SetupCoordinator {
             "operations": inner.steps,
             "verification": inner.verification,
             "dry_run": self.dry_run,
+            // A first run opens the page on the setup.
+            "configured": self.paths.config_file.exists(),
             "suggested": suggested,
         });
         if let Some(session) = &inner.session {

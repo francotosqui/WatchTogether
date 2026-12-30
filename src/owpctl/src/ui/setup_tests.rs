@@ -240,6 +240,7 @@ fn a_whole_setup_never_shows_a_secret() {
     let state = wizard.state();
     assert_eq!(state["phase"], "disconnected");
     assert_eq!(state["dry_run"], false);
+    assert_eq!(state["configured"], false);
     assert_eq!(state["suggested"]["port"], 3000);
     assert_eq!(state["operations"].as_array().unwrap().len(), 5);
 
@@ -475,7 +476,9 @@ fn the_dashboard_uses_the_signed_in_token_without_showing_it() {
     let wizard = wizard();
     wizard.planned("proxy");
     assert_eq!(wizard.post("install", json!({})).0, StatusCode::ACCEPTED);
-    assert_eq!(wizard.wait_for_job()["phase"], "installed");
+    let state = wizard.wait_for_job();
+    assert_eq!(state["phase"], "installed");
+    assert_eq!(state["configured"], true);
     let dashboard = LiveChecks {
         paths: wizard.paths.clone(),
         api_token_file: None,
