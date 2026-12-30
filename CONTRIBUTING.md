@@ -4,8 +4,8 @@ Thank you for helping improve WatchTogether. The [full contributing guide](docs/
 
 1. Search [existing issues](https://github.com/francotosqui/WatchTogether/issues) before reporting a bug or proposing a change. Use the issue templates for bugs, feature requests, or questions.
 2. For significant changes, open an issue to discuss the approach before starting work.
-3. Set up the project with `just setup` and `just up`, then make your changes on a focused branch.
-4. Run `just lint` and `just test` for code changes, update relevant documentation, and describe your testing in the pull request.
+3. Set up the project with `just setup` and `just up`, then make your changes on a focused branch created from `dev`.
+4. Run `just lint` and `just test` for code changes, update relevant documentation, and describe your testing in the pull request. Open it against `dev`.
 5. Follow the [Code of Conduct](CODE_OF_CONDUCT.md). For suspected vulnerabilities, follow [SECURITY.md](SECURITY.md) instead of opening a public issue.
 
 See the [development setup guide](docs/src/content/docs/development/setup.md) if you need help getting started.

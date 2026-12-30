@@ -4,7 +4,7 @@ title: "Features"
 
 <span id="features" class="legacy-anchor"></span>
 
-WatchTogether adds synchronized rooms to Jellyfin, with shared playback controls, guest permissions, private rooms, chat, a queue and saved sessions. It runs in Jellyfin Web; it does not add controls to Jellyfin's native mobile or TV apps.
+WatchTogether adds synchronized rooms to Jellyfin, with shared playback controls, guest permissions, private rooms, chat, a queue and saved sessions. It runs wherever Jellyfin Web does, which includes Jellium Desktop, Jellyfin Desktop and the web player of Jellyfin's official phone app; TV apps and other native clients do not show it. See [Devices and apps](/operations/compatibility/#devices-and-apps).
 
 ## Rooms and playback
 

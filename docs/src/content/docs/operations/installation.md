@@ -63,37 +63,68 @@ https://francotosqui.github.io/WatchTogether/jellyfin-plugin-repo/manifest.json
 
 The plugin includes native client-script injection. File Transformation and Custom HTML are optional compatibility fallbacks, not required installation steps.
 
-Automatic updates currently remain disabled in release metadata. See
-[plugin updates and rollback](/operations/plugin-updates/)
-for the publication prerequisites, explicit opt-in and disposable upgrade checks.
+Automatic updates are off, because Jellyfin can only update the plugin and not
+the session server. See [plugin updates and rollback](/operations/plugin-updates/)
+to update both.
 
 ### 2. Start The Session Server
 
 ```bash
 JWT_SECRET="$(openssl rand -base64 32)"
+echo "Secret for the plugin: $JWT_SECRET"
+
 docker run -d \
   --name owp-session \
   --restart unless-stopped \
   -p 127.0.0.1:3000:3000 \
+  -v owp-saved-rooms:/data/openwatchparty \
+  -e PERSISTENT_ROOMS_DIR="/data/openwatchparty" \
   -e TRUSTED_PROXIES="172.16.0.0/12" \
   -e ALLOWED_ORIGINS="https://jellyfin.example.com" \
   -e JWT_SECRET="$JWT_SECRET" \
   ghcr.io/francotosqui/watchtogether-session-server:1.0.0
 ```
 
-Keep the generated value temporarily. It must be entered in the plugin configuration in the next step.
+Copy the printed secret. You enter it in the plugin configuration in the next step.
+The two `saved-rooms` lines let the room host [save a room for another day](/product/user-guide/#saved-sessions); leave them out to turn that off.
 The `0.7.0` session-server release fixes [GHSA-fjpr-3g28-27r9](https://github.com/mhbxyz/OpenWatchParty/security/advisories/GHSA-fjpr-3g28-27r9). Updating only the Jellyfin plugin does not update or fix an older session server.
 
 ### 3. Configure And Verify
 
 1. Open **Dashboard** > **Plugins** > **WatchTogether**.
 2. Paste the same JWT secret.
-3. Set the session WebSocket URL, or explicitly trust same-host port 3000 auto-detection.
+3. Set the session server URL, for example `wss://jellyfin.example.com/ws`. Your reverse proxy must send `/ws` and `/invite` on that address to port 3000 ([Caddy example](/operations/deployment/#caddy-recommended)). Without a proxy, see [At home without a reverse proxy](#at-home-without-a-reverse-proxy).
 4. Save, reload Jellyfin Web, and open a movie.
 5. Confirm that the **Watch Party** button appears in the video player.
 
 If guests connect from another network, first configure a publicly reachable
 `wss://` URL as shown in the [remote access example](/product/first-watch-party/#4-if-your-guest-is-on-another-network). `127.0.0.1:3000` is reachable only from the server machine, not from a guest's browser.
+
+### At home without a reverse proxy
+
+This works only if people open Jellyfin with an `http://` address on your network: browsers block `ws://` from an `https://` page. Replace `192.168.1.10` with the address of your server.
+
+```bash
+JWT_SECRET="$(openssl rand -base64 32)"
+echo "Secret for the plugin: $JWT_SECRET"
+
+docker run -d \
+  --name owp-session \
+  --restart unless-stopped \
+  -p 3000:3000 \
+  -v owp-saved-rooms:/data/openwatchparty \
+  -e PERSISTENT_ROOMS_DIR="/data/openwatchparty" \
+  -e ALLOWED_ORIGINS="http://192.168.1.10:8096" \
+  -e JWT_SECRET="$JWT_SECRET" \
+  ghcr.io/francotosqui/watchtogether-session-server:1.0.0
+```
+
+- `-p 3000:3000` publishes the port on your network. Do not forward it on your router.
+- `ALLOWED_ORIGINS` is the address people type to open Jellyfin, with its port. If they use more than one, list them all, separated by commas.
+- In the plugin settings, set the session server URL to `ws://192.168.1.10:3000/ws`. The port differs from Jellyfin's, so the page asks you to confirm.
+- Do not set `TRUSTED_PROXIES`: there is no proxy to trust.
+
+This is what the guided setup does with **Directly, without a proxy**.
 
 ![WatchTogether settings reporting the plugin, client injection and session server as ready](/assets/images/plugin-diagnostics.png)
 
@@ -136,6 +167,8 @@ printf 'Configure this same JWT secret in the WatchTogether plugin: %s\n' "$JWT_
 docker run -d \
   --name owp-session \
   -p 127.0.0.1:3000:3000 \
+  -v owp-saved-rooms:/data/openwatchparty \
+  -e PERSISTENT_ROOMS_DIR="/data/openwatchparty" \
   -e TRUSTED_PROXIES="172.16.0.0/12" \
   -e ALLOWED_ORIGINS="https://jellyfin.example.com" \
   -e JWT_SECRET="$JWT_SECRET" \
@@ -158,6 +191,8 @@ printf 'Configure this same JWT secret in the WatchTogether plugin: %s\n' "$JWT_
 docker run -d \
   --name owp-session \
   -p 127.0.0.1:3000:3000 \
+  -v owp-saved-rooms:/data/openwatchparty \
+  -e PERSISTENT_ROOMS_DIR="/data/openwatchparty" \
   -e TRUSTED_PROXIES="172.16.0.0/12" \
   -e ALLOWED_ORIGINS="https://jellyfin.example.com" \
   -e JWT_SECRET="$JWT_SECRET" \
@@ -178,6 +213,8 @@ cd src/server
 cargo build --release
 ./target/release/session-server
 ```
+
+To let the host save rooms, also set `PERSISTENT_ROOMS_DIR` to a directory the server can write to before starting it, for example `export PERSISTENT_ROOMS_DIR="$HOME/watchtogether-rooms"`.
 
 ### Jellyfin Plugin
 
@@ -284,6 +321,7 @@ curl http://localhost:3000/health
 | `JWT_AUTH_MODE` | `hs256` | `hs256`, `hybrid`, or `asymmetric`; see [Configuration](/operations/configuration/#environment-variables) |
 | `ALLOW_INSECURE_NO_AUTH` | `false` | Explicit development-only override; never enable in production |
 | `LOG_LEVEL` | `info` | Logging level |
+| `PERSISTENT_ROOMS_DIR` | unset (saving off) | Where [saved rooms](/operations/configuration/#saved-room-sessions) are stored |
 
 Releases include SHA-256 checksums, Sigstore signature bundles, build attestations and SBOMs for downloadable plugin and CLI artifacts. For the session-server container, use a version tag plus the published digest rather than a floating tag. See [Plugin Updates](/operations/plugin-updates/) for upgrade checks.
 
@@ -294,6 +332,8 @@ JWT_SECRET="$(openssl rand -base64 32)"
 printf 'Configure this same JWT secret in the WatchTogether plugin: %s\n' "$JWT_SECRET"
 docker run -d \
   -p 127.0.0.1:3000:3000 \
+  -v owp-saved-rooms:/data/openwatchparty \
+  -e PERSISTENT_ROOMS_DIR="/data/openwatchparty" \
   -e TRUSTED_PROXIES="172.16.0.0/12" \
   -e ALLOWED_ORIGINS="https://jellyfin.example.com" \
   -e JWT_SECRET="$JWT_SECRET" \
@@ -309,7 +349,7 @@ Ensure these ports are accessible:
 |------|---------|-----------|
 | 80, 443 | Reverse proxy HTTP/HTTPS | Public inbound as required for certificate issuance and remote access |
 | 8096, 8920 | Jellyfin HTTP/HTTPS | Keep private behind the reverse proxy unless intentionally serving Jellyfin directly |
-| 3000 | Session server | Loopback or private proxy network only; never expose directly to the public internet |
+| 3000 | Session server | Loopback or private proxy network only (your home network if you run [without a proxy](#at-home-without-a-reverse-proxy)); never expose directly to the public internet |
 
 For remote guests, expose HTTPS/WSS on the reverse proxy and route `/ws` (and `/invite` when using invite links) to the session server. Do not open public firewall access to raw port 3000. See [deployment](/operations/deployment/#reverse-proxy-configuration).
 

@@ -345,4 +345,4 @@ System scope:
 /var/lib/openwatchparty/backups/
 ```
 
-`uninstall` removes only resources marked as owned in `state.json`. Jellyfin itself and unrelated plugin repositories are never removed.
+`uninstall` removes only resources marked as owned in `state.json`. The Docker volume with the [saved sessions](/operations/configuration/#saved-room-sessions) stays; `backup` does not copy it. Jellyfin itself and unrelated plugin repositories are never removed.

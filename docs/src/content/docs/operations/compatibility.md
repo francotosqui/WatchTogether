@@ -20,6 +20,21 @@ This page summarizes the compatibility encoded by the repository's canonical ver
 
 "Jellyfin image" is the oldest version each release was tested on. Releases before `0.9.0` are OpenWatchParty's. The [security policy](https://github.com/francotosqui/WatchTogether/blob/main/SECURITY.md#supported-versions) says which releases get fixes.
 
+## Devices and apps
+
+Rooms are part of Jellyfin Web, so an app has to run it to show them.
+
+| Device or app | Rooms |
+|---------------|-------|
+| Jellyfin Web in a computer browser | Yes |
+| Jellium Desktop and Jellyfin Desktop | Yes |
+| Jellyfin's official Android app | Yes, with the web player: in the app's own settings, choose **Web player** under **Video player type** |
+| Jellyfin's official iPhone and iPad app | Yes, with the web player: the native video player option must stay off |
+| TV apps and other native clients without Jellyfin Web (Android TV, Roku, Apple TV and similar) | No |
+| Phone browsers | Not tested yet |
+
+A device where rooms do not work can still use Jellyfin as usual.
+
 ## Tested Jellyfin versions
 
 Every change runs the browser tests on Jellyfin **12.1**, the oldest supported version, and on **12.4**, the newest one tested. Versions in between are expected to work. A newer Jellyfin 12 will usually install the plugin too, because the target ABI `12.0.0.0` allows it, but that is not a promise until it is listed here.

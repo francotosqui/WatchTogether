@@ -19,9 +19,9 @@ Thank you for your interest in contributing to WatchTogether!
    just setup   # Install client dependencies and configure Git hooks
    just up
    ```
-4. **Create a branch**:
+4. **Create a branch from `dev`** (`main` holds releases):
    ```bash
-   git checkout -b feature/your-feature-name
+   git checkout -b feature/your-feature-name origin/dev
    ```
 
 ## Code Style
@@ -117,7 +117,7 @@ docs: update installation instructions
 - [ ] Tests pass (`just test`)
 - [ ] Documentation updated
 - [ ] Commit messages are clear
-- [ ] Branch is up to date with main
+- [ ] Branch is up to date with `dev`
 - [ ] The [Code of Conduct](https://github.com/francotosqui/WatchTogether/blob/main/CODE_OF_CONDUCT.md) has been reviewed
 
 For staged GitHub Actions workflows, the pre-commit hook requires both
@@ -135,7 +135,7 @@ conversion only for that Docker call, preserving the container's `/repo` path.
    git push origin feature/your-feature-name
    ```
 
-2. Open PR on GitHub
+2. Open a PR on GitHub against `dev` (GitHub proposes `main`, so change the base branch)
 
 3. Fill out the PR template:
    - Description of changes
@@ -157,13 +157,6 @@ conversion only for that Docker call, preserving the container's `/repo` path.
 - Delete branch after merge
 
 ## What to Contribute
-
-### Good First Issues
-
-Look for issues labeled `good first issue`:
-- Documentation improvements
-- Bug fixes with clear reproduction steps
-- Small feature additions
 
 ### Needed Contributions
 

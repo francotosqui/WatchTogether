@@ -3,7 +3,7 @@
     "guid": "0f2fd0fd-09ff-4f49-9f1c-4a8f421a4b7d",
     "name": "WatchTogether",
     "description": "Watch movies together in sync with friends on Jellyfin",
-    "overview": "Synchronized watch parties for Jellyfin. Create or join rooms to watch content together with friends, perfectly in sync.",
+    "overview": "Shared rooms to watch films and shows together in Jellyfin Web, with chat, a queue and private invites. It also needs the WatchTogether session server, a small Docker container: https://francotosqui.github.io/WatchTogether/#install",
     "owner": "francotosqui",
     "category": "General",
     "versions": [

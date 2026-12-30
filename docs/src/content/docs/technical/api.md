@@ -145,7 +145,7 @@ plugin configuration page. Only Jellyfin administrators may call it
 The token has the session claims plus `"typ": "admin"`, is signed like session
 tokens (HS256 secret or the active RS256 pairing key) and lasts 300 seconds.
 The session server accepts it only for administrator connections (see
-[Active rooms for administrators](/technical/protocol/#active-rooms-for-administrators-186));
+[Active rooms for administrators](/technical/protocol/#active-rooms-for-administrators));
 it cannot be used to join rooms, and session tokens cannot be used as
 administrator tokens.
 

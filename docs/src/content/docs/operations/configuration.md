@@ -74,15 +74,22 @@ services:
     image: ghcr.io/francotosqui/watchtogether-session-server:1.0.0
     ports:
       - "127.0.0.1:3000:3000"
+    volumes:
+      - saved-rooms:/data/openwatchparty
     environment:
       - ALLOWED_ORIGINS=https://jellyfin.example.com
       - JWT_SECRET=${JWT_SECRET}
+      - PERSISTENT_ROOMS_DIR=/data/openwatchparty
+      - TRUSTED_PROXIES=172.16.0.0/12
       - ALLOW_INSECURE_NO_AUTH=false
       - LOG_LEVEL=info
     restart: unless-stopped
+
+volumes:
+  saved-rooms:
 ```
 
-This example publishes the session server only on loopback for a reverse proxy on the same host. If the proxy runs in the same Compose network, omit `ports` and route to the service name. Never expose the unauthenticated development mode or raw port 3000 to an untrusted network.
+This example publishes the session server only on loopback for a reverse proxy on the same host, and trusts that proxy (see [Reverse Proxy Trust](#reverse-proxy-trust)). If the proxy runs in the same Compose network, omit `ports` and route to the service name. Never expose the unauthenticated development mode or raw port 3000 to an untrusted network.
 
 ### CORS Configuration
 
@@ -125,7 +132,7 @@ With none of these variables set, a room takes 20 people and 20 queue items, any
 
 ### Room queue and lifecycle
 
-The host's optional media queue holds at most 20 Jellyfin items by default (`MAX_QUEUE_ITEMS`). Queue messages are sent only when the client and server negotiate the `media_queue` capability; older clients can still join and follow the room's current item but do not receive queue controls or queue state. The host can reorder upcoming items and start or cancel a 10-second up-next countdown. The queue, countdown and room are held in server memory; a server restart closes rooms and discards queues. If an eligible authenticated host disconnects, the server holds the host role for 10 seconds so the same user can reclaim it. After that, the role transfers to an eligible participant or the room closes if none can take over. An explicit Leave transfers the role immediately when possible; Close for everyone closes the room. There is no queue persistence or multi-instance synchronization.
+The host's optional media queue holds at most 20 Jellyfin items by default (`MAX_QUEUE_ITEMS`). Queue messages are sent only when the client and server negotiate the `media_queue` capability; older clients can still join and follow the room's current item but do not receive queue controls or queue state. The host can reorder upcoming items and start or cancel a 10-second up-next countdown. The queue, countdown and room are held in server memory; a server restart closes rooms and discards their queues. A queue is kept only in a [saved session](#saved-room-sessions), which the host makes on purpose. If an eligible authenticated host disconnects, the server holds the host role for 10 seconds so the same user can reclaim it. After that, the role transfers to an eligible participant or the room closes if none can take over. An explicit Leave transfers the role immediately when possible; Close for everyone closes the room. Open rooms are not saved automatically, and there is no multi-instance synchronization.
 
 See the [threat model](/operations/security/#threat-model) for the proxy misconfiguration threat and the explicit [per-IP limits verdict](/operations/security/#per-ip-limits-verdict), and [Trust Only Your Reverse Proxy](/operations/deployment/#7-trust-only-your-reverse-proxy) for deployment guidance.
 
@@ -216,11 +223,18 @@ services:
     image: ghcr.io/francotosqui/watchtogether-session-server:1.0.0
     ports:
       - "127.0.0.1:3000:3000"  # Only localhost
+    volumes:
+      - saved-rooms:/data/openwatchparty
     environment:
       - ALLOWED_ORIGINS=https://jellyfin.example.com
       - JWT_SECRET=${JWT_SECRET}
+      - PERSISTENT_ROOMS_DIR=/data/openwatchparty
+      - TRUSTED_PROXIES=172.16.0.0/12  # the proxy on this host
       - LOG_LEVEL=warn
     restart: unless-stopped
+
+volumes:
+  saved-rooms:
 ```
 
 Plugin settings:
@@ -239,6 +253,8 @@ services:
     image: ghcr.io/francotosqui/watchtogether-session-server:1.0.0
     environment:
       - ALLOWED_ORIGINS=https://jellyfin1.example.com,https://jellyfin2.example.com
+      - JWT_SECRET=${JWT_SECRET}
+      - TRUSTED_PROXIES=172.16.0.0/12  # a proxy in a Docker network
 ```
 
 Every Jellyfin instance must use the same JWT audience and issuer. In HS256 mode, each plugin must use the same shared secret; in asymmetric mode, pair each plugin signing key with the session server. The session server stores rooms and queues in memory. This configuration shares one session-server across Jellyfin instances; it is not high availability. Do not run replicas against independent in-memory state and expect rooms to synchronize. A server restart clears all rooms and queues.
@@ -280,9 +296,11 @@ Expected response:
 - [Deployment](/operations/deployment/) - Production deployment
 - [Troubleshooting](/operations/troubleshooting/) - Common issues
 
-### Saved room sessions (#178)
+<span id="saved-room-sessions-178" class="legacy-anchor"></span>
 
-Saved sessions are opt-in. Set `PERSISTENT_ROOMS_DIR` to a writable persistent
+### Saved room sessions
+
+The documented `docker run` commands, the repository's production Compose file and `owpctl` have saved sessions on (`owpctl` does it in versions after 1.0.0). The server itself has them off: to turn them off, leave `PERSISTENT_ROOMS_DIR` out. To turn them on, set `PERSISTENT_ROOMS_DIR` to a writable persistent
 server directory and keep JWT authentication enabled. The SQLite database
 `saved-rooms.sqlite3` belongs to this server instance and must be included in
 backups; mount the directory outside the container's disposable filesystem.

@@ -36,6 +36,8 @@ WatchTogether has two parts, and it needs both: a **Jellyfin plugin**, which add
 
 You need Jellyfin 12+, Docker and administrator access.
 
+**Where it works:** Jellyfin in a computer browser, Jellium Desktop, Jellyfin Desktop, and Jellyfin's official phone app when it plays with its web player. Not on TV apps. [Details](https://francotosqui.github.io/WatchTogether/operations/compatibility/#devices-and-apps).
+
 **The short way:** `owpctl setup --web` opens a page that installs both parts, connects them and checks that it works. [Download it and see how](https://francotosqui.github.io/WatchTogether/operations/owpctl/#download).
 
 **By hand:**
@@ -56,13 +58,15 @@ You need Jellyfin 12+, Docker and administrator access.
      --name owp-session \
      --restart unless-stopped \
      -p 127.0.0.1:3000:3000 \
+     -v owp-saved-rooms:/data/openwatchparty \
+     -e PERSISTENT_ROOMS_DIR="/data/openwatchparty" \
      -e TRUSTED_PROXIES="172.16.0.0/12" \
      -e ALLOWED_ORIGINS="https://jellyfin.example.com" \
      -e JWT_SECRET="$JWT_SECRET" \
      ghcr.io/francotosqui/watchtogether-session-server:1.0.0
    ```
 
-3. **Connect the two.** Paste the secret in the plugin's settings and set the server's address. The [install guide](https://francotosqui.github.io/WatchTogether/operations/installation/) explains it, and what to do for friends outside your network.
+3. **Connect the two.** Paste the secret in the plugin's settings and set the server's address, for example `wss://jellyfin.example.com/ws`. Your reverse proxy must send `/ws` and `/invite` to port 3000 ([Caddy example](https://francotosqui.github.io/WatchTogether/operations/deployment/#caddy-recommended)). At home without a proxy, [follow these steps instead](https://francotosqui.github.io/WatchTogether/operations/installation/#at-home-without-a-reverse-proxy).
 4. Open a film and press **Watch Party**.
 
 ## Coming from OpenWatchParty

@@ -4,7 +4,7 @@ title: "Overview"
 
 <span id="overview" class="legacy-anchor"></span>
 
-WatchTogether is a Jellyfin plugin for watching the same movie or TV episode together in Jellyfin Web. The room host controls seeking; every participant can play or pause for the whole room. Clients use clock synchronization and drift correction to keep playback aligned.
+WatchTogether is a Jellyfin plugin for watching the same movie or TV episode together in Jellyfin Web, and in apps that run it ([devices and apps](/operations/compatibility/#devices-and-apps)). Every participant can play or pause for the whole room; seeking is the host's unless the host allows guests. Clients use clock synchronization and drift correction to keep playback aligned.
 
 ## How a watch party works
 
@@ -18,7 +18,7 @@ Each participant needs an account on the Jellyfin server and access to the media
 ## What you can do
 
 - Create and join rooms, see who's watching and chat in real time.
-- Share play and pause control while keeping seek control with the host.
+- Share play and pause; the host decides whether guests can also seek.
 - Invite guests with an expiring, room-specific link.
 - Watch a series with a shared episode queue and synchronized up-next countdown.
 - Check participant playback status, recover the host role after a short reconnect, and optionally adjust your own sync as a guest.

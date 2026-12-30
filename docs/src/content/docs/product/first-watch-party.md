@@ -57,9 +57,8 @@ server; do not run `just up` against your existing Jellyfin.
 ### 1. Download the installer
 
 Download and verify `owpctl` using the commands in
-[Guided Setup and owpctl](/operations/owpctl/#download). The documented
-installer download is for Linux x86_64; for another host platform, use the
-[manual installation alternatives](/operations/installation/#manual-installation).
+[Guided Setup and owpctl](/operations/owpctl/#download). There are builds for
+Linux (x86_64 and arm64), macOS (Apple silicon and Intel) and Windows (x86_64).
 
 ### 2. Run the guided setup
 

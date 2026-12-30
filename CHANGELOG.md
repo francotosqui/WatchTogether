@@ -2,6 +2,27 @@
 
 ## [Unreleased]
 
+### Added
+
+- Saved sessions are on in new installations: `owpctl`, the production Compose
+  file and the documented commands keep them in a Docker volume. `owpctl
+  uninstall` leaves that volume in place.
+- `owpctl --help` explains every command and option.
+- The guides say on which devices and apps the rooms work, how to install at
+  home without a reverse proxy, what a room Administrator can do and how to
+  save a session and resume it.
+
+### Changed
+
+- A release no longer waits for a free Mac at GitHub. The macOS programs are
+  added when there is one, with automatic retries.
+
+### Fixed
+
+- The guides' Docker examples set `TRUSTED_PROXIES`, the nginx example sends
+  the viewer's address, and the troubleshooting page names the real containers
+  and log messages.
+
 ## [1.0.0] - 2026-12-30
 
 A guided installation, configurable room limits and minutes in the chat that

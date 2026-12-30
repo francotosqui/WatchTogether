@@ -36,7 +36,7 @@ services:
 
 Check health status:
 ```bash
-docker inspect --format='{{.State.Health.Status}}' session-server
+docker inspect --format='{{.State.Health.Status}}' owp-session
 ```
 
 ### Jellyfin Plugin Health
@@ -71,14 +71,16 @@ environment:
 **Docker logs:**
 ```bash
 # View logs
-docker logs session-server
+docker logs owp-session
 
 # Follow logs
-docker logs -f session-server
+docker logs -f owp-session
 
 # Last 100 lines
-docker logs --tail 100 session-server
+docker logs --tail 100 owp-session
 ```
+
+`owp-session` is the name the documented `docker run` command gives the container. With the repository's Compose files it is `owp-session-server`. For an `owpctl` install, use `owpctl logs`. Use the same name in the commands and container metrics below.
 
 **Log format:**
 ```
@@ -208,7 +210,7 @@ sum by (reason) (increase(owp_websocket_closes_total[1h]))
 
 **Docker stats:**
 ```bash
-docker stats session-server
+docker stats owp-session
 ```
 
 **cAdvisor:**
@@ -334,7 +336,7 @@ Combine the session server metrics with container metrics:
       "title": "Container CPU",
       "targets": [
         {
-          "expr": "rate(container_cpu_usage_seconds_total{name='session-server'}[5m])"
+          "expr": "rate(container_cpu_usage_seconds_total{name='owp-session'}[5m])"
         }
       ]
     },
@@ -342,7 +344,7 @@ Combine the session server metrics with container metrics:
       "title": "Container Memory",
       "targets": [
         {
-          "expr": "container_memory_usage_bytes{name='session-server'}"
+          "expr": "container_memory_usage_bytes{name='owp-session'}"
         }
       ]
     }
@@ -450,13 +452,11 @@ See the [fuzzing instructions](https://github.com/francotosqui/WatchTogether/tre
 
 **Current limitations:**
 - Single instance (stateful)
-- In-memory storage
-- No persistence
+- Open rooms are kept in memory; only [saved sessions](/operations/configuration/#saved-room-sessions) reach disk
 
 **Future improvements:**
 - Redis-backed state
 - Horizontal scaling
-- Persistent rooms
 
 ### Connection Limits
 
@@ -488,12 +488,12 @@ services:
 
 2. Check container logs:
    ```bash
-   docker logs session-server
+   docker logs owp-session
    ```
 
 3. Test from inside container:
    ```bash
-   docker exec session-server curl localhost:3000/health
+   docker exec owp-session curl localhost:3000/health
    ```
 
 ### No Logs Appearing

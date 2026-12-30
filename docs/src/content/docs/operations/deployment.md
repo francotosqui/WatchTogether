@@ -50,9 +50,13 @@ services:
   session-server:
     image: ghcr.io/francotosqui/watchtogether-session-server:1.0.0
     container_name: owp-session
+    volumes:
+      - saved-rooms:/data/openwatchparty
     environment:
       - ALLOWED_ORIGINS=https://jellyfin.example.com
       - JWT_SECRET=${JWT_SECRET}
+      - PERSISTENT_ROOMS_DIR=/data/openwatchparty
+      - TRUSTED_PROXIES=172.16.0.0/12  # Caddy, on the Compose network
       - ALLOW_INSECURE_NO_AUTH=false
       - LOG_LEVEL=warn
     restart: unless-stopped
@@ -79,6 +83,7 @@ networks:
 volumes:
   caddy_data:
   caddy_config:
+  saved-rooms:
 ```
 
 The session-server example names the release version tag; add `@sha256:<digest>` from the published release to pin it. Every release since 0.7.0 includes the fix for [GHSA-fjpr-3g28-27r9](https://github.com/mhbxyz/OpenWatchParty/security/advisories/GHSA-fjpr-3g28-27r9). Do not use a floating `latest` tag for production. The immutable `v0.7.0` source tag still contains a Compose file pointing to the 0.6.0 image; if deploying from that checkout, update the image reference to the 0.7.0 release and verify the effective Compose configuration before pulling.
@@ -94,6 +99,8 @@ JWT_SECRET=<generated-base64-value>
 ## Reverse Proxy Configuration
 
 Whatever proxy you use, route both `/ws` (WebSocket) and `/invite` (HTTP `POST` for invite links) to the session server. The client derives `/invite` from the configured Session Server URL. If the session server has its own hostname and all paths on that hostname go to it, no extra route is needed.
+
+The session server also needs `TRUSTED_PROXIES` set to the proxy's address or network, or it counts everyone as one person for its connection limit. See [Reverse Proxy Trust](/operations/configuration/#reverse-proxy-trust).
 
 Check the route with `curl -X POST https://jellyfin.example.com/invite`: it must reach the session server and return a 4xx response about the request body, not Jellyfin's 404.
 
@@ -158,6 +165,7 @@ server {
         proxy_set_header Connection "upgrade";
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_read_timeout 86400;
     }
 
@@ -213,6 +221,8 @@ services:
       - "traefik.http.services.jellyfin.loadbalancer.server.port=8096"
 
   session-server:
+    environment:
+      - TRUSTED_PROXIES=172.16.0.0/12  # Traefik, on a Docker network
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.owp-ws.rule=Host(`jellyfin.example.com`) && (PathPrefix(`/ws`) || Path(`/invite`))"
@@ -250,6 +260,7 @@ services:
     environment:
       - ALLOWED_ORIGINS=https://jellyfin.example.com
       - JWT_SECRET=${JWT_SECRET}
+      - TRUSTED_PROXIES=172.16.0.0/12  # cloudflared, on a Docker network
     networks:
       - internal
 ```
@@ -404,10 +415,11 @@ services:
 2. **Plugin config** - Part of Jellyfin config
 3. **Docker Compose files** - Your deployment configuration
 4. **Environment files** - `.env` with secrets
+5. **Saved sessions** - the `saved-rooms` volume, if saving is on (see [Durable saved-session storage](#durable-saved-session-storage))
 
 ### What NOT to Backup
 
-- Session server state (ephemeral, in-memory)
+- Open rooms (they live in memory)
 - Cache directories
 
 ### Example Backup Script
@@ -467,7 +479,7 @@ rm "$archive" "$archive.sha256"
 docker compose up -d
 ```
 
-The session server keeps rooms, participants and queues in memory. Restarting or replacing it closes active rooms and discards their queues, so schedule the server update between watch parties and tell participants to create a new room afterward.
+The session server keeps open rooms, participants and queues in memory. Restarting or replacing it closes active rooms and discards their queues (saved sessions stay on their volume), so schedule the server update between watch parties and tell participants to create a new room afterward.
 
 ### 5. Verify
 
@@ -490,9 +502,11 @@ See [Monitoring Guide](/operations/monitoring/) for observability setup.
 Saved sessions require a writable persistent directory and JWT authentication.
 For the server image, mount a named volume or a private bind directory at
 `/data/openwatchparty`, owned by container user 1000, and set
-`PERSISTENT_ROOMS_DIR=/data/openwatchparty`. The feature is disabled by default.
-The development compose includes a named `saved-rooms` volume but still requires
-the environment opt-in.
+`PERSISTENT_ROOMS_DIR=/data/openwatchparty`. The documented
+commands, the repository's production Compose file and `owpctl` (in versions
+after 1.0.0) do this. To
+turn saving off, leave the variable out. The development Compose file includes a
+named `saved-rooms` volume but still needs the variable.
 
 Back up the directory together with configuration before upgrades. Stop the
 session server for a filesystem copy, or use a proper SQLite backup procedure
@@ -500,4 +514,4 @@ if it is running. Keep that backup on rollback; an older server can run with
 persistence disabled while the new database is preserved for a later upgrade.
 Never overwrite an unsupported newer schema with an empty database. Ordinary
 room closure/departure does not create a checkpoint; the Owner must explicitly
-choose Save and close.
+choose **Save and close this room**.

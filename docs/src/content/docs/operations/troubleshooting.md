@@ -136,8 +136,8 @@ The reverse proxy is not routing `/invite` to the session server. Configure both
 
 - Queue controls are available to the host in a room only when the server and client negotiate the `media_queue` capability. Confirm both sides are current and compatible; older clients can still follow the current room item but do not receive queue state.
 - A queue can contain up to 20 Jellyfin items. Episode autofill applies to the host's episodic item; it does not create a queue for a movie.
-- Only the host can change the queue. The countdown is 10 seconds and is canceled by a pause, the host seeking back before the credits, removing the next item, or changing the room item.
-- Rooms and queues live in memory. A server restart closes the room and clears its queue; reconnect by creating a new room.
+- The host and the room Administrator manage the queue; guests only when the host allows it. The countdown is 10 seconds and is canceled by a pause, the host seeking back before the credits, removing the next item, or changing the room item.
+- Open rooms and their queues live in memory. A server restart closes the room and clears its queue; create a new room, or resume a [saved session](/product/user-guide/#saved-sessions) if the host saved one.
 
 See [Configuration: Room queue and lifecycle](/operations/configuration/#room-queue-and-lifecycle) for the persistence and capability details.
 
@@ -155,7 +155,7 @@ See [Configuration: Room queue and lifecycle](/operations/configuration/#room-qu
    - Host's computer went to sleep
 
 2. **Server restart**
-   - Rooms, participant lists, queues and countdowns are in-memory (ephemeral)
+   - Open rooms, participant lists, queues and countdowns are in memory; only sessions the host saved survive
    - Check if server was restarted
 
 3. **Network issues**
@@ -226,7 +226,7 @@ Releases for Jellyfin 12 send the modern `Authorization` header. Older plugin re
 
 **Symptoms:**
 - The WatchTogether panel loads but never joins a room
-- The session server logs `Client connected: …` immediately followed by `Auth failed for …: Invalid token: InvalidSignature`
+- The session server logs `Client connected client_id=…` followed by `Auth failed client_id=… error="Invalid token: InvalidSignature"`
 - The plugin diagnostics may report `authentication_configuration` as passing
 
 **Cause:**
@@ -371,7 +371,7 @@ HLS (HTTP Live Streaming) breaks video into small segments (typically 2-10 secon
 3. **Debugging rate limits**
    ```bash
    # Check server logs for rate limit messages
-   docker logs session-server 2>&1 | grep -i "rate"
+   docker logs owp-session 2>&1 | grep -i "rate"
 
    # Token endpoint logs "Token rate limit exceeded"; the session server logs "Rate limited"
    ```
@@ -406,23 +406,28 @@ HLS (HTTP Live Streaming) breaks video into small segments (typically 2-10 secon
 
 ```bash
 # Docker logs
-docker logs session-server
+docker logs owp-session
 
 # Follow logs
-docker logs -f session-server
+docker logs -f owp-session
 ```
+
+`owp-session` is the name the documented `docker run` command gives the container. With the repository's Compose files it is `owp-session-server`. For an `owpctl` install, use `owpctl logs`.
 
 **What to look for:**
 
 | Log Message | Meaning |
 |-------------|---------|
 | `Client connected` | New WebSocket connection |
-| `Client disconnected` | Connection closed |
-| `Room created` | New room started |
-| `Room closed` | Room ended |
+| `Disconnecting client` | Connection closed |
+| `Creating room` | New room started |
+| `Client joining room` | Someone is joining a room |
+| `Closing room` | Room ended |
 | `SECURITY: Wildcard origin` | CORS warning |
+| `Rejected connection from origin` | The address is missing from `ALLOWED_ORIGINS` |
 | `Message too large` | Size limit exceeded |
-| `Invalid token` | Authentication failure |
+| `Rate limited` | A connection sent too many messages |
+| `Auth failed` | Authentication failure |
 
 ### Jellyfin Logs
 
@@ -442,16 +447,16 @@ Location varies by installation:
 
 1. Press F12 to open Developer Tools
 2. Go to Console tab
-3. Filter by "OWP" or "OpenWatchParty"
+3. Filter by "OWP" or "OpenWatchParty" (the client logs under its original name)
 
 **Common messages:**
 
 | Message | Meaning |
 |---------|---------|
-| `[OWP] Loaded` | Client initialized |
-| `[OWP] Connected` | WebSocket connected |
-| `[OWP] Disconnected` | WebSocket closed |
-| `[OWP] Room joined` | Successfully joined room |
+| `WatchTogether Plugin Loaded (OSD Mode)` | Client initialized |
+| `[OpenWatchParty] Connecting to WebSocket:` | Trying this session server address |
+| `[OpenWatchParty] WebSocket connected` | WebSocket connected |
+| `[OpenWatchParty] WebSocket closed:` | WebSocket closed, with its code and reason |
 
 ## Network Debugging
 
@@ -460,7 +465,7 @@ Location varies by installation:
 In browser console:
 ```javascript
 // Check if connected
-console.log(OWP.state.ws?.readyState);
+console.log(OpenWatchParty.state.ws?.readyState);
 // 0 = CONNECTING, 1 = OPEN, 2 = CLOSING, 3 = CLOSED
 ```
 
@@ -559,7 +564,7 @@ When reporting issues, include:
 
 ```bash
 # Restart session server (clears all rooms)
-docker restart session-server
+docker restart owp-session
 ```
 
 ### Reset Plugin Configuration

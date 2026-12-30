@@ -15,6 +15,9 @@ Yes, WatchTogether is open source and free to use.
 ### Does it work with Plex or Emby?
 No, WatchTogether is designed specifically for Jellyfin. It uses Jellyfin's plugin API and web interface.
 
+### Which devices and apps does it work on?
+Jellyfin in a computer browser, Jellium Desktop, Jellyfin Desktop, and Jellyfin's official phone app when it plays with its web player. On Android, choose **Web player** under **Video player type** in the app's own settings; on iPhone and iPad, leave the native video player option off. TV apps and other native clients without Jellyfin Web (Android TV, Roku, Apple TV and similar) do not show rooms, though they still use Jellyfin as usual. Phone browsers are not tested yet. See [Devices and apps](/operations/compatibility/#devices-and-apps).
+
 ### Do all participants need Jellyfin accounts?
 Yes, everyone needs access to the same Jellyfin server and the media library.
 
@@ -35,10 +38,10 @@ No in the supported Jellyfin environment. WatchTogether includes native client i
 ## Usage
 
 ### Who controls playback?
-The host controls seeking. Play and pause are shared: a guest can pause or resume playback for everyone, including the host.
+Play and pause are shared: a guest can pause or resume playback for everyone, including the host. Seeking is the host's, unless the host allows guests to seek or names a [room Administrator](/product/user-guide/#room-administrator).
 
 ### Can participants control playback?
-Play and pause, yes: a guest's pause pauses the whole room, the host included, and anyone's play resumes everyone. Seeking stays with the host.
+Play and pause, yes: a guest's pause pauses the whole room, the host included, and anyone's play resumes everyone. Seeking is the host's, unless the host allows it for guests.
 
 ### What happens if the host leaves or disconnects?
 On a compatible session server, another participant using a compatible client can become host when the host leaves. If the host briefly disconnects, the server holds the host role for 10 seconds so the same signed-in user can reconnect. If no compatible participant can take over, the room closes. The host can also choose **Close for everyone**.

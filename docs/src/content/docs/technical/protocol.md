@@ -1321,7 +1321,9 @@ feature clients receive an extra boolean `approval` on each entry; legacy
 clients receive exactly the previous schema. Only authenticated clients receive
 lists. Changes to room access rebroadcast lists, including appearance/removal.
 
-## Persistent room sessions (#178)
+<span id="persistent-room-sessions-178" class="legacy-anchor"></span>
+
+## Persistent room sessions
 
 The optional `persistent_rooms` feature is advertised only when the server has
 configured storage and JWT authentication is enabled. Every operation is private
@@ -1363,7 +1365,9 @@ payload. This acknowledgement lets the client leave an existing room before
 requesting resume without treating local UI reset as proof of server departure.
 Legacy clients receive no new departure acknowledgement.
 
-## Active rooms for administrators (#186)
+<span id="active-rooms-for-administrators-186" class="legacy-anchor"></span>
+
+## Active rooms for administrators
 
 The plugin page shows Jellyfin administrators the open rooms and lets them close
 any of them. It uses the same `/ws` endpoint as the players, so it works behind

@@ -113,9 +113,17 @@ The leave confirmation names the participant who will take over before you
 leave. The promoted participant then sees the **Owner** badge in the room's
 participant list.
 
+### Room Administrator
+
+The **Owner** badge marks the host of the room. The host can name one other person as **Administrator** to help run it: open **Participants** (people icon), select the **...** button beside the person, choose **Make administrator** and confirm. The same menu has **Remove administrator role**.
+
+The Administrator can seek, manage the queue (add, move and remove items, go to another one, accept or dismiss suggestions, cancel the up-next countdown), start a waiting room right away, and remove or block guests. Inviting, guest permissions, room access, join requests, appointing an Administrator, saving the room and closing it for everyone stay with the host. If the host leaves, the Administrator is the first in line to take over.
+
+The role belongs to the person's Jellyfin account, so it stays if they rejoin the room. It needs a session server and clients that support it.
+
 ### Removing someone
 
-The host can open **Participants**, select the three-dot button beside a person, and choose **Remove** or **Block**. Remove takes only that browser out of the room; the person sees why they were removed and can join again immediately. Block removes every connection signed in with that Jellyfin account, hides the room from that account, and prevents it from rejoining until the room closes. There is no unblock action for a live room.
+The host, or the [room Administrator](#room-administrator), can open **Participants**, select the three-dot button beside a person, and choose **Remove** or **Block**. Remove takes only that browser out of the room; the person sees why they were removed and can join again immediately. Block removes every connection signed in with that Jellyfin account, hides the room from that account, and prevents it from rejoining until the room closes. There is no unblock action for a live room.
 
 The three-dot controls appear only when the server and host client support moderation. In insecure mode, blocking uses the `user_id` declared by the client, so it holds only while clients continue to declare that same id.
 
@@ -133,13 +141,26 @@ The chat says, as **SERVER**, who the room waits for and why, who got ready and 
 
 This needs a session server and clients with the feature. With an older client or server, a play waits for the others for 2 seconds at most, without a countdown.
 
+## Saved sessions
+
+The host can save a room, close it and continue another day. This needs a session server with saving turned on and signed sessions (a JWT secret or paired key); the documented Docker commands turn it on, and so does the guided setup in versions after 1.0.0. When it is off, the **Saved sessions** button (bookmark icon) does not appear.
+
+**Save:** in the room, select **Saved sessions**, then **Save and close this room** and confirm. The room ends for everyone. The save keeps what is playing, the position, the queue and the room's settings. Only the host can save.
+
+**Resume:** open the panel, select **Saved sessions**, then **Resume** on the one you want. A new room opens paused at the saved position, with you as host, and the others join it as usual. If you are in another room, you are asked to leave it first. Saving the resumed room again updates the same entry; closing it without saving keeps the earlier save.
+
+- Only the Jellyfin account that saved a session sees it.
+- While its room is open, a session shows **In progress** and cannot be resumed or discarded.
+- The **X** on a session discards it.
+- Sessions are kept until you discard them, unless the administrator sets an expiry. The default limits are 20 per account and 1000 on the server; at the limit, a new save is refused and nothing is removed. See [Saved room sessions](/operations/configuration/#saved-room-sessions).
+
 ## Participant Experience
 
 As a participant, Play and Pause are shared: your pause pauses the whole room, the host included, and anyone's play resumes everyone. Only while the room waits for the host's stream (after a track change, for example) is the play control dimmed and does nothing.
 
 ### Guest controls
 
-Open **Participants** to see the room's guest controls. The host can allow guests to seek (the timeline, chapters, rewind and fast-forward), change what is playing from the room queue, and remove or reorder upcoming queue items. Changes take effect immediately for everyone. Previous/Next item controls in Jellyfin itself remain host-only, as do adding items, cancelling the up-next countdown, invites, host transfer and closing the room.
+Open **Participants** to see the room's guest controls. The host can allow guests to seek (the timeline, chapters, rewind and fast-forward), change what is playing from the room queue, and remove or reorder upcoming queue items. Changes take effect immediately for everyone. Previous/Next item controls in Jellyfin itself remain host-only, as do invites, host transfer and closing the room. Adding items and cancelling the up-next countdown are for the host and the [room Administrator](#room-administrator).
 
 Guests see **What guests can do** with a Yes/No value for each permission. Without seek permission, the timeline and seeking controls stay dimmed and seek keys are ignored. Without either queue permission, the queue remains read-only. Rooms on an older client or server keep the previous host-only behavior and do not show this section.
 
@@ -368,7 +389,7 @@ long it has been open.
 
 **Close room** asks for confirmation, then closes that room without restarting
 the session server. The people inside leave it and see "The server
-administrator closed the room". A saved session (Owner's **Save and close**) is not
+administrator closed the room". A saved session (the host's **Save and close this room**) is not
 deleted; a room that is being saved at that moment stays open until the save
 ends.
 
