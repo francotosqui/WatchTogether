@@ -193,7 +193,9 @@ async fn run_async(
     });
     tokio::select! {
         served = axum::serve(listener, app) => served?,
-        () = crate::interrupt::wait() => {
+        // From here on Ctrl+C no longer kills the process: the session is
+        // ended first.
+        Ok(()) = tokio::signal::ctrl_c() => {
             let session = coordinator.take_session();
             let sign_out = tokio::task::spawn_blocking(move || {
                 setup::SetupCoordinator::end(session);

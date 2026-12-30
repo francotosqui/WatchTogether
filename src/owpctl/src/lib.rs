@@ -5,7 +5,6 @@ pub mod compose;
 pub mod config;
 pub mod diagnostics;
 pub mod installer;
-mod interrupt;
 pub mod jellyfin;
 pub mod maintenance;
 pub mod output;
