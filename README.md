@@ -21,8 +21,12 @@
 
 <table>
 <tr>
+<td width="50%"><img src="docs/public/assets/images/watch-party-invite.png" alt="People online, with an Invite button"><br><strong>Invite whoever is online</strong><br>See who has Jellyfin open and invite them. They press Join and they are in.</td>
 <td width="50%"><img src="docs/public/assets/images/watch-party-panel-closeup.png" alt="Room chat"><br><strong>Talk beside the film</strong><br>Chat with mentions and emoji. Latecomers can read what they missed.</td>
-<td width="50%"><img src="docs/public/assets/images/watch-party-up-next.png" alt="Room queue"><br><strong>Line up the next one</strong><br>Episodes queue themselves. Guests can suggest films from your library.</td>
+</tr>
+<tr>
+<td><img src="docs/public/assets/images/watch-party-away.png" alt="Notice that a guest will be right back"><br><strong>Step away for a minute</strong><br>The film pauses for everyone and waits for you.</td>
+<td><img src="docs/public/assets/images/watch-party-up-next.png" alt="Room queue"><br><strong>Line up the next one</strong><br>Episodes queue themselves and guests can suggest films. Getting late? Make this one the last.</td>
 </tr>
 <tr>
 <td><img src="docs/public/assets/readme/audio-subtitles.png" alt="Audio and subtitles of each person"><br><strong>Keep your own language</strong><br>Each person picks audio and subtitles.</td>

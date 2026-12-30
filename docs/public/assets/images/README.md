@@ -8,8 +8,9 @@ The setup captures show `owpctl` **0.9.2**, built from the source that became
 1.0.0, installing on a disposable Jellyfin **12.2.0**. The queue, up-next, host transfer, host role, participant status and
 chat closeup images are crops of captured UI at twice the page scale, to keep
 the controls readable. The numbered markers on the player button capture were
-drawn over the real page before the capture. There are no generated or simulated
-interface images here.
+drawn over the real page before the capture. The invitation and
+be-right-back images show WatchTogether **1.1.0** on Jellyfin 12.1. There are no
+generated or simulated interface images here.
 
 | Image | UI shown |
 | --- | --- |
@@ -22,6 +23,8 @@ interface images here.
 | `tutorial-guest-join.png` | Guest room join flow |
 | `tutorial-guest-sync.png`, `watch-party-panel.png`, `watch-party-sync.png` | Room participant list, Owner badge, sync status and guest permissions |
 | `watch-party-panel-closeup.png` | Room bar and chat, with a message from each account |
+| `watch-party-invite.png` | Share menu with the room link and the people online, one of them already invited |
+| `watch-party-away.png` | Paused room, with the notice that a guest will be right back |
 | `watch-party-queue.png` | Current and automatically queued episodes |
 | `watch-party-up-next.png` | Real up-next countdown with Cancel and Next controls above the live queue |
 | `watch-party-host-transfer.png` | Host leave confirmation naming the eligible next host |
