@@ -66,11 +66,7 @@ fn wizard_with(dry_run: bool, idle_limit: Duration) -> Wizard {
     let root = tempfile::tempdir().unwrap();
     let paths = Paths::resolve(crate::cli::ScopeArg::User, Some(root.path())).unwrap();
     let (jellyfin, data) = jellyfin();
-    let port = TcpListener::bind("0.0.0.0:0")
-        .unwrap()
-        .local_addr()
-        .unwrap()
-        .port();
+    let port = crate::testing::free_port();
     let proxy = TcpListener::bind("127.0.0.1:0").unwrap();
     let proxy_port = proxy.local_addr().unwrap().port();
     session_server(proxy);
@@ -360,6 +356,33 @@ fn one_job_at_a_time_and_a_failure_can_be_retried() {
     assert_eq!(state["phase"], "installed", "{state}");
     assert!(state["backup"].is_string());
     assert_eq!(wizard.data.lock().unwrap().downloads, 1);
+}
+
+#[test]
+fn a_wrong_container_or_unit_name_is_refused_before_installing() {
+    let wizard = wizard();
+    assert_eq!(wizard.connect().0, StatusCode::OK);
+    for (runtime, name, failing, expected) in [
+        ("docker", "other", "container inspect other", "no container"),
+        ("systemd", "other.service", "cat other.service", "no unit"),
+    ] {
+        *wizard.docker.failing.lock().unwrap() = Some(failing);
+        let mut addresses = wizard.addresses("proxy");
+        addresses["runtime"] = json!(runtime);
+        addresses["name"] = json!(name);
+        let (status, state) = wizard.post("addresses", addresses);
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert!(
+            state["error"].as_str().unwrap().contains(expected),
+            "{state}"
+        );
+        assert_eq!(
+            wizard.post("install", json!({})).0,
+            StatusCode::CONFLICT,
+            "{runtime}"
+        );
+    }
+    assert!(!wizard.paths.config_file.exists());
 }
 
 #[test]

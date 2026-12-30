@@ -576,7 +576,12 @@ fn require_command(
         .run(command, arguments)
         .with_context(|| format!("cannot execute {command}"))?;
     if !succeeded {
-        bail!("{command} {} failed", arguments.join(" "));
+        // Its own words went to the terminal, which the guided setup's page
+        // does not show.
+        bail!(
+            "{command} {} failed: the terminal running owpctl shows why",
+            arguments.join(" ")
+        );
     }
     Ok(())
 }

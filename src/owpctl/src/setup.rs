@@ -420,6 +420,31 @@ fn upstream(
     Ok(Some(SocketAddr::new(address, port).to_string()))
 }
 
+/// Whether what has to be restarted exists. A wrong name would otherwise stop
+/// the installation halfway, with the plugin already downloaded.
+pub fn check_runtime(runtime: &JellyfinRuntime, runner: &dyn CommandRunner) -> anyhow::Result<()> {
+    let found = |program: &str, arguments: &[&str]| {
+        runner
+            .read(program, arguments)
+            .map(|output| output.is_some())
+            .with_context(|| format!("cannot execute {program}"))
+    };
+    match runtime {
+        JellyfinRuntime::Docker { container } => {
+            if !found("docker", &["container", "inspect", container])? {
+                bail!("Docker shows owpctl no container named \"{container}\": look for its name with docker ps");
+            }
+        }
+        JellyfinRuntime::Systemd { unit, .. } => {
+            if !found("systemctl", &["cat", unit])? {
+                bail!("systemd has no unit named \"{unit}\"");
+            }
+        }
+        JellyfinRuntime::External => {}
+    }
+    Ok(())
+}
+
 /// Checks the choices and derives the configuration, keeping everything they
 /// do not ask about. `state` says what owpctl already installed here.
 pub fn plan(

@@ -281,6 +281,13 @@ impl SetupCoordinator {
                 state.as_ref(),
             )
         });
+        let draft = draft.and_then(|draft| {
+            crate::setup::check_runtime(
+                &draft.config.jellyfin.runtime,
+                self.machine.runner.as_ref(),
+            )?;
+            Ok(draft)
+        });
         match draft {
             Ok(draft) => {
                 self.finish(generation, |inner| {
