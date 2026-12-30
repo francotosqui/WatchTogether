@@ -7,8 +7,6 @@ use crate::types::{Client, QueueDetails, QueueSuggestionDetails, QueueUnavailabl
 use serde::Serialize;
 use std::collections::{HashMap, HashSet};
 
-/// Items kept per room, watched ones included.
-pub(crate) const MAX_QUEUE_ITEMS: usize = 20;
 pub(crate) const MAX_SUGGESTIONS: usize = 10;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -72,17 +70,25 @@ impl MediaQueue {
         self.position(id).is_some()
     }
 
-    /// Appends the items that aren't queued yet. A full queue drops its oldest
-    /// watched item for each new one; items that still don't fit are ignored.
+    /// Appends the items that aren't queued yet, up to `max` in all, watched
+    /// ones included. A full queue drops its oldest watched item for each new
+    /// one; items that still don't fit are ignored.
     /// Returns whether the queue changed.
-    pub(crate) fn add(&mut self, items: Vec<QueueItem>, media_id: Option<&str>) -> bool {
+    pub(crate) fn add(
+        &mut self,
+        items: Vec<QueueItem>,
+        media_id: Option<&str>,
+        max: usize,
+    ) -> bool {
         let mut changed = false;
         for item in items {
             if self.contains(&item.id) {
                 continue;
             }
-            if self.items.len() >= MAX_QUEUE_ITEMS {
-                if self.current(media_id).unwrap_or(0) == 0 {
+            if self.items.len() >= max {
+                // Over the limit (saved while it was higher): nothing is
+                // dropped to make room.
+                if self.items.len() > max || self.current(media_id).unwrap_or(0) == 0 {
                     break;
                 }
                 self.items.remove(0);
@@ -271,6 +277,8 @@ impl MediaQueue {
 mod tests {
     use super::*;
 
+    const MAX_QUEUE_ITEMS: usize = 20;
+
     fn item(id: &str) -> QueueItem {
         QueueItem {
             id: id.to_string(),
@@ -304,10 +312,14 @@ mod tests {
     #[test]
     fn add_appends_new_items_once() {
         let mut queue = queue(&["a"]);
-        assert!(queue.add(vec![item("b"), item("a"), item("b"), item("c")], Some("a")));
+        assert!(queue.add(
+            vec![item("b"), item("a"), item("b"), item("c")],
+            Some("a"),
+            MAX_QUEUE_ITEMS
+        ));
         assert_eq!(ids(&queue), ["a", "b", "c"]);
         assert_eq!(queue.last_added.as_deref(), Some("c"));
-        assert!(!queue.add(vec![item("c")], Some("a")));
+        assert!(!queue.add(vec![item("c")], Some("a"), MAX_QUEUE_ITEMS));
     }
 
     #[test]
@@ -315,15 +327,15 @@ mod tests {
         let names: Vec<String> = (0..MAX_QUEUE_ITEMS).map(|i| i.to_string()).collect();
         let mut full = queue(&names.iter().map(String::as_str).collect::<Vec<_>>());
         let mut queue = queue(&["a"]);
-        assert!(queue.add(vec![item("b"), item("c")], Some("a")));
+        assert!(queue.add(vec![item("b"), item("c")], Some("a"), MAX_QUEUE_ITEMS));
         assert!(queue.remove("c", Some("a")));
         assert_eq!(queue.last_added.as_deref(), Some("c"));
 
         // Items already queued, or that don't fit, don't move it.
-        assert!(!queue.add(vec![item("b")], Some("a")));
+        assert!(!queue.add(vec![item("b")], Some("a"), MAX_QUEUE_ITEMS));
         assert_eq!(queue.last_added.as_deref(), Some("c"));
         full.last_added = Some("19".to_string());
-        assert!(!full.add(vec![item("new")], Some("0")));
+        assert!(!full.add(vec![item("new")], Some("0"), MAX_QUEUE_ITEMS));
         assert_eq!(full.last_added.as_deref(), Some("19"));
     }
 
@@ -332,7 +344,11 @@ mod tests {
         let names: Vec<String> = (0..MAX_QUEUE_ITEMS).map(|i| i.to_string()).collect();
         let mut queue = queue(&names.iter().map(String::as_str).collect::<Vec<_>>());
 
-        assert!(queue.add(vec![item("new1"), item("new2"), item("new3")], Some("2")));
+        assert!(queue.add(
+            vec![item("new1"), item("new2"), item("new3")],
+            Some("2"),
+            MAX_QUEUE_ITEMS
+        ));
         assert_eq!(queue.items.len(), MAX_QUEUE_ITEMS);
         assert_eq!(&ids(&queue)[..1], ["2"]);
         assert_eq!(&ids(&queue)[MAX_QUEUE_ITEMS - 2..], ["new1", "new2"]);
@@ -344,8 +360,8 @@ mod tests {
         let names: Vec<String> = (0..MAX_QUEUE_ITEMS).map(|i| i.to_string()).collect();
         let mut queue = queue(&names.iter().map(String::as_str).collect::<Vec<_>>());
 
-        assert!(!queue.add(vec![item("new")], Some("0")));
-        assert!(!queue.add(vec![item("new")], None));
+        assert!(!queue.add(vec![item("new")], Some("0"), MAX_QUEUE_ITEMS));
+        assert!(!queue.add(vec![item("new")], None, MAX_QUEUE_ITEMS));
         assert_eq!(queue.items.len(), MAX_QUEUE_ITEMS);
         assert!(!queue.contains("new"));
     }
@@ -450,11 +466,11 @@ mod tests {
         let names: Vec<String> = (0..MAX_QUEUE_ITEMS).map(|i| i.to_string()).collect();
         let mut queue = queue(&names.iter().map(String::as_str).collect::<Vec<_>>());
         assert!(queue.suggest(suggestion("new", "ana")));
-        assert!(!queue.add(vec![item("new")], Some("0")));
+        assert!(!queue.add(vec![item("new")], Some("0"), MAX_QUEUE_ITEMS));
         assert_eq!(queue.suggestions[0].id, "new");
 
         assert!(queue.remove("0", None));
-        assert!(queue.add(vec![item("new")], None));
+        assert!(queue.add(vec![item("new")], None, MAX_QUEUE_ITEMS));
         assert!(queue.suggestions.is_empty());
     }
 
@@ -598,5 +614,20 @@ mod tests {
         let details = queue.details("ana-client", &clients, &members);
         assert!(details.unavailable[0].you);
         assert_eq!(details.unavailable[0].names, ["Bob"]);
+    }
+
+    #[test]
+    fn a_configured_limit_is_where_the_queue_stops() {
+        let mut queue = queue(&["a", "b", "c"]);
+        assert!(!queue.add(vec![item("d")], Some("a"), 3));
+        assert_eq!(ids(&queue), ["a", "b", "c"]);
+    }
+
+    #[test]
+    fn a_queue_over_a_lowered_limit_keeps_its_items_and_takes_no_more() {
+        let mut queue = queue(&["a", "b", "c", "d", "e"]);
+        // "c" is current, so there are watched items it could drop.
+        assert!(!queue.add(vec![item("f")], Some("c"), 3));
+        assert_eq!(ids(&queue), ["a", "b", "c", "d", "e"]);
     }
 }

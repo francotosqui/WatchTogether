@@ -13,7 +13,9 @@ use crate::utils::now_ms;
 use serde::Deserialize;
 use std::collections::{HashMap, HashSet};
 
-const MAX_AVAILABILITY_IDS: usize = 30;
+/// The largest queue there can be, and its suggestions.
+const MAX_AVAILABILITY_IDS: usize =
+    crate::limits::QUEUE_ITEMS_CEILING + crate::room::MAX_SUGGESTIONS;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -154,6 +156,8 @@ pub(in crate::ws) async fn handle_queue_suggestions(
         {
             None => Err((ErrorCode::NotInRoom, "Client is not in a room")),
             Some(room) => {
+                // Availability is reported by the client on its own.
+                let by_member = !matches!(command, Command::Availability(_));
                 let changed = match command {
                     Command::Suggest(item) => room.queue.suggest(Suggestion {
                         id: item.id,
@@ -174,6 +178,9 @@ pub(in crate::ws) async fn handle_queue_suggestions(
                     }
                 };
                 if changed {
+                    if by_member {
+                        room.touch();
+                    }
                     send_queue_details(room, clients, None);
                 }
                 Ok(())
@@ -273,6 +280,18 @@ mod tests {
         ] {
             assert!(Command::parse(&parsed).is_none(), "{parsed:?}");
         }
+    }
+
+    #[test]
+    fn availability_covers_the_largest_queue_and_its_suggestions() {
+        let parse = |count: usize| {
+            Command::parse(&message(
+                ClientMessageType::QueueAvailability,
+                serde_json::json!({ "missing": vec![A; count] }),
+            ))
+        };
+        assert!(parse(110).is_some());
+        assert!(parse(111).is_none());
     }
 
     #[test]
@@ -428,6 +447,7 @@ mod tests {
                     series: None,
                 }],
                 None,
+                20,
             );
         }
         let availability = message(

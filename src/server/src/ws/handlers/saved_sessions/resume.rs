@@ -93,6 +93,9 @@ pub(super) async fn handle_resume(
             {
                 return Err(ErrorCode::SavedSessionBusy);
             }
+            if let Some((code, _)) = super::super::create::room_limit_reached(client_id, locked) {
+                return Err(code);
+            }
             let snapshot = snapshot.map_err(storage_code)?;
             let room = restore(snapshot, client_id, now_ms()).map_err(storage_code)?;
             let room_id = room.room_id.clone();
@@ -334,6 +337,115 @@ mod tests {
         );
         assert!(state.read().await.rooms.is_empty());
         assert!(store.get("foreign", &id, 101).await.is_ok());
+        tasks.cancel();
+        tasks.wait().await;
+        store.shutdown().await.unwrap();
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod limit_tests {
+    use super::super::tests::{message, state};
+    use super::super::*;
+    use crate::{limits::RoomLimits, test_helpers, types::ClientMessageType};
+
+    #[tokio::test]
+    async fn resuming_counts_against_the_room_limits() {
+        for (limits, host_account, code) in [
+            (
+                RoomLimits {
+                    rooms: 1,
+                    ..Default::default()
+                },
+                "someone",
+                "ROOM_LIMIT_REACHED",
+            ),
+            (
+                RoomLimits {
+                    rooms_per_user: 1,
+                    ..Default::default()
+                },
+                "owner",
+                "USER_ROOM_LIMIT_REACHED",
+            ),
+        ] {
+            let (state, dir, mut rx) = state().await;
+            let store = state.read().await.saved_room_store.clone().unwrap();
+            let snapshot = test_helpers::saved_room("owner");
+            let id = snapshot.id.clone();
+            store.put(snapshot, 100).await.unwrap();
+            {
+                let mut locked = state.write().await;
+                locked.limits = limits;
+                let (host, _rx) =
+                    test_helpers::create_client_with_rx(host_account, "Other tab", true);
+                locked.clients.insert("other-tab".into(), host);
+                locked.rooms.insert(
+                    "open".into(),
+                    test_helpers::create_room("open", "other-tab"),
+                );
+            }
+            let tasks = crate::tasks::AppTasks::new();
+            handle_saved_sessions(
+                "owner",
+                &message(ClientMessageType::ResumeSavedSession, Some(&id)),
+                &state,
+                &tasks,
+            )
+            .await;
+            let refusal = test_helpers::recv_msg(&mut rx).unwrap();
+            assert_eq!(refusal.msg_type, ServerMessageType::SavedSessionError);
+            assert_eq!(refusal.payload.unwrap()["code"], code);
+            {
+                let locked = state.read().await;
+                assert_eq!(locked.rooms.len(), 1);
+                assert!(locked.clients["owner"].room_id.is_none());
+                assert!(locked.saved_session_operations.is_empty());
+            }
+            tasks.cancel();
+            tasks.wait().await;
+            store.shutdown().await.unwrap();
+            std::fs::remove_dir_all(dir).unwrap();
+        }
+    }
+
+    #[tokio::test]
+    async fn a_saved_queue_longer_than_the_limit_resumes_whole() {
+        let (state, dir, _rx) = state().await;
+        state.write().await.limits.queue_items = 3;
+        let store = state.read().await.saved_room_store.clone().unwrap();
+        let mut snapshot = test_helpers::saved_room("owner");
+        snapshot.items = (0..8)
+            .map(|n| crate::persistence::SavedQueueItem {
+                id: format!("{n:032}"),
+                title: format!("Episode {n}"),
+                series: None,
+            })
+            .collect();
+        let id = snapshot.id.clone();
+        store.put(snapshot, 100).await.unwrap();
+        let tasks = crate::tasks::AppTasks::new();
+        handle_saved_sessions(
+            "owner",
+            &message(ClientMessageType::ResumeSavedSession, Some(&id)),
+            &state,
+            &tasks,
+        )
+        .await;
+        assert_eq!(
+            state
+                .read()
+                .await
+                .rooms
+                .values()
+                .next()
+                .unwrap()
+                .queue
+                .items
+                .len(),
+            8
+        );
         tasks.cancel();
         tasks.wait().await;
         store.shutdown().await.unwrap();

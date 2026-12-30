@@ -14,7 +14,7 @@ use super::super::pending_play::{schedule_pending_play, send_waiting, shows_star
 use super::super::validation::{is_valid_media_id, sanitize_name};
 use super::join::room_state_message;
 use crate::messaging::{broadcast_room_list, send_message, send_to_senders};
-use crate::room::{Countdown, QueueItem, MAX_QUEUE_ITEMS};
+use crate::room::{Countdown, QueueItem};
 use crate::tasks::AppTasks;
 use crate::types::{
     Client, ClientMessageType, IncomingMessage, PendingPlay, PlayState, PlaybackState, Room,
@@ -111,13 +111,17 @@ pub(super) fn validated_item(
     })
 }
 
+/// The host's client adds the episodes to come in one message, whatever the
+/// room's limit: `MediaQueue::add` leaves out the ones that don't fit.
+const MIN_ITEMS_PER_ADD: usize = 20;
+
 impl QueueCommand {
-    fn parse(parsed: &IncomingMessage) -> Option<Self> {
+    fn parse(parsed: &IncomingMessage, max_items: usize) -> Option<Self> {
         let payload = parsed.payload.clone()?;
         let command = match parsed.msg_type {
             ClientMessageType::QueueAdd => {
                 let AddPayload { items } = serde_json::from_value(payload).ok()?;
-                if items.is_empty() || items.len() > MAX_QUEUE_ITEMS {
+                if items.is_empty() || items.len() > max_items.max(MIN_ITEMS_PER_ADD) {
                     return None;
                 }
                 let items = items
@@ -220,10 +224,11 @@ fn apply(
     command: QueueCommand,
     current_ts: u64,
     now: Instant,
+    max_items: usize,
 ) -> Outcome {
     let media_id = room.media_id.as_deref();
     let changed = match command {
-        QueueCommand::Add(items) => room.queue.add(items, media_id),
+        QueueCommand::Add(items) => room.queue.add(items, media_id, max_items),
         QueueCommand::Remove(id) => room.queue.remove(&id, media_id),
         QueueCommand::Move(id, to) => room.queue.move_to(&id, to, media_id),
         QueueCommand::Advance(id) => {
@@ -391,7 +396,8 @@ pub(in crate::ws) async fn handle_queue(
         .await;
         return;
     }
-    let Some(command) = QueueCommand::parse(parsed) else {
+    let max_items = state.read().await.limits.queue_items;
+    let Some(command) = QueueCommand::parse(parsed, max_items) else {
         send_error(
             client_id,
             state,
@@ -424,25 +430,31 @@ pub(in crate::ws) async fn handle_queue(
                     "Only the room host can change the queue",
                 ))
             }
-            Some(room) => match apply(room, clients, command, now_ms(), Instant::now()) {
-                Outcome::Unchanged => Ok(None),
-                Outcome::Changed => {
-                    send_queue_state(room, clients, None);
-                    Ok(None)
+            Some(room) => {
+                let outcome = apply(room, clients, command, now_ms(), Instant::now(), max_items);
+                if outcome != Outcome::Unchanged {
+                    room.touch();
                 }
-                Outcome::Advanced(generation) => {
-                    announce_advance(room, clients);
-                    Ok(Some(FollowUp::PendingPlay(
-                        room.room_id.clone(),
-                        generation,
-                        wait_ms(clients, &room.host_id),
-                    )))
+                match outcome {
+                    Outcome::Unchanged => Ok(None),
+                    Outcome::Changed => {
+                        send_queue_state(room, clients, None);
+                        Ok(None)
+                    }
+                    Outcome::Advanced(generation) => {
+                        announce_advance(room, clients);
+                        Ok(Some(FollowUp::PendingPlay(
+                            room.room_id.clone(),
+                            generation,
+                            wait_ms(clients, &room.host_id),
+                        )))
+                    }
+                    Outcome::CountdownStarted(generation) => {
+                        send_queue_state(room, clients, None);
+                        Ok(Some(FollowUp::Countdown(room.room_id.clone(), generation)))
+                    }
                 }
-                Outcome::CountdownStarted(generation) => {
-                    send_queue_state(room, clients, None);
-                    Ok(Some(FollowUp::Countdown(room.room_id.clone(), generation)))
-                }
-            },
+            }
         }
     };
     match result {
@@ -531,10 +543,13 @@ mod tests {
 
     #[test]
     fn parse_validates_ids_titles_and_shape() {
-        let parsed = QueueCommand::parse(&message(
-            ClientMessageType::QueueAdd,
-            serde_json::json!({ "items": [{ "id": A, "title": "  Pilot\u{7}  " }] }),
-        ));
+        let parsed = QueueCommand::parse(
+            &message(
+                ClientMessageType::QueueAdd,
+                serde_json::json!({ "items": [{ "id": A, "title": "  Pilot\u{7}  " }] }),
+            ),
+            20,
+        );
         assert_eq!(
             parsed,
             Some(QueueCommand::Add(vec![QueueItem {
@@ -544,14 +559,17 @@ mod tests {
             }]))
         );
         assert_eq!(
-            QueueCommand::parse(&message(
-                ClientMessageType::QueueMove,
-                serde_json::json!({ "id": B, "to": 2 }),
-            )),
+            QueueCommand::parse(
+                &message(
+                    ClientMessageType::QueueMove,
+                    serde_json::json!({ "id": B, "to": 2 }),
+                ),
+                20
+            ),
             Some(QueueCommand::Move(B.to_string(), 2))
         );
 
-        let too_many: Vec<_> = (0..=MAX_QUEUE_ITEMS)
+        let too_many: Vec<_> = (0..=20)
             .map(|_| serde_json::json!({ "id": A, "title": "x" }))
             .collect();
         for (msg_type, payload) in [
@@ -589,7 +607,7 @@ mod tests {
             ),
         ] {
             assert_eq!(
-                QueueCommand::parse(&message(msg_type, payload.clone())),
+                QueueCommand::parse(&message(msg_type, payload.clone()), 20),
                 None,
                 "{payload}"
             );
@@ -908,19 +926,19 @@ mod tests {
     #[test]
     fn parse_reads_the_series_and_the_queue_never_sends_it() {
         let Some(QueueCommand::Add(items)) =
-            QueueCommand::parse(&add_with_series(&[(A, Some(SERIES)), (B, None)]))
+            QueueCommand::parse(&add_with_series(&[(A, Some(SERIES)), (B, None)]), 20)
         else {
             panic!("a valid add");
         };
         assert_eq!(items[0].series.as_deref(), Some(SERIES));
         assert_eq!(items[1].series, None);
         assert_eq!(
-            QueueCommand::parse(&add_with_series(&[(A, Some("not-hex"))])),
+            QueueCommand::parse(&add_with_series(&[(A, Some("not-hex"))]), 20),
             None
         );
 
         let mut queue = crate::room::MediaQueue::default();
-        queue.add(items, Some(A));
+        queue.add(items, Some(A), 20);
         let payload = queue.payload(Some(A));
         assert!(payload["items"]
             .as_array()
@@ -1103,14 +1121,17 @@ mod tests {
     #[test]
     fn parse_reads_the_countdown_command() {
         assert_eq!(
-            QueueCommand::parse(&countdown(true)),
+            QueueCommand::parse(&countdown(true), 20),
             Some(QueueCommand::Countdown(true))
         );
         assert_eq!(
-            QueueCommand::parse(&message(
-                ClientMessageType::QueueCountdown,
-                serde_json::json!({ "start": "yes" }),
-            )),
+            QueueCommand::parse(
+                &message(
+                    ClientMessageType::QueueCountdown,
+                    serde_json::json!({ "start": "yes" }),
+                ),
+                20
+            ),
             None
         );
     }
@@ -1351,5 +1372,29 @@ mod tests {
             state.read().await.rooms["room"].media_id.as_deref(),
             Some(B)
         );
+    }
+
+    #[tokio::test]
+    async fn the_queue_takes_as_many_items_as_the_limit() {
+        for limit in [3, 100] {
+            let (state, mut receivers) = room_with_members().await;
+            state.write().await.limits.queue_items = limit;
+            let ids: Vec<String> = (0..=limit.max(20)).map(|n| format!("{n:032x}")).collect();
+            let ids: Vec<&str> = ids.iter().map(String::as_str).collect();
+            let tasks = AppTasks::new();
+
+            handle_queue("host", &add(&ids), &state, &tasks).await;
+            assert_eq!(
+                drain(&mut receivers[0])[0].payload.as_ref().unwrap()["code"],
+                "INVALID_QUEUE_PAYLOAD"
+            );
+            // More than fits isn't an error: the first ones go in.
+            handle_queue("host", &add(&ids[1..]), &state, &tasks).await;
+            assert!(drain(&mut receivers[0])
+                .iter()
+                .all(|message| message.msg_type != ServerMessageType::Error));
+            handle_queue("host", &add(&ids[..1]), &state, &tasks).await;
+            assert_eq!(state.read().await.rooms["room"].queue.items.len(), limit);
+        }
     }
 }

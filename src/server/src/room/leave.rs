@@ -501,6 +501,7 @@ mod tests {
                 series: None,
             }],
             None,
+            20,
         );
         room.queue.report_availability(
             "guest-1",
@@ -665,6 +666,7 @@ mod tests {
                     series: None,
                 }],
                 None,
+                20,
             );
             room.queue.report_availability(
                 "guest",
@@ -712,6 +714,7 @@ mod tests {
                     series: None,
                 }],
                 None,
+                20,
             );
             room.queue
                 .report_availability("host", std::collections::HashSet::from([ITEM.to_string()]));

@@ -146,6 +146,9 @@ fn remove_from_room(
         crate::room::send_room_administrator(room, &state.clients, None);
     }
     let ServerState { clients, rooms, .. } = state;
+    if let Some(room) = rooms.get_mut(&room_id) {
+        room.touch();
+    }
     let mut removed = Vec::new();
     for target_id in target_ids {
         let sender = clients.get(&target_id).map(|client| client.sender.clone());

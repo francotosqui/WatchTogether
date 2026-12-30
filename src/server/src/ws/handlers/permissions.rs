@@ -50,6 +50,7 @@ pub(in crate::ws) async fn handle_set_room_permissions(
             Some(room) if room.permissions == permissions => None,
             Some(room) => {
                 room.permissions = permissions;
+                room.touch();
                 crate::room::send_room_permissions(room, clients, None);
                 None
             }

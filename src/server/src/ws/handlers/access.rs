@@ -169,6 +169,7 @@ pub(crate) async fn handle_access(
             };
             let release = room.access.approval && !access.approval;
             room.access = access;
+            room.touch();
             if release {
                 admissions = std::mem::take(&mut room.join_requests);
             }
@@ -181,6 +182,7 @@ pub(crate) async fn handle_access(
                 return;
             };
             let request = room.join_requests.remove(index);
+            room.touch();
             if answer.admit {
                 admissions.push(request);
             } else {
@@ -715,9 +717,7 @@ mod tests {
         {
             let mut locked = state.write().await;
             let room = locked.rooms.get_mut("room").unwrap();
-            room.clients = (0..super::super::super::constants::MAX_CLIENTS_PER_ROOM)
-                .map(|i| format!("member-{i}"))
-                .collect();
+            room.clients = (0..20).map(|i| format!("member-{i}")).collect();
         }
         access(
             &state,

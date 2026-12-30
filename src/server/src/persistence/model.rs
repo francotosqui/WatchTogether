@@ -64,7 +64,7 @@ impl SavedRoom {
             || self
                 .expires_at_ms
                 .is_some_and(|v| v > i64::MAX as u64 || v <= self.saved_at_ms)
-            || self.items.len() > 20
+            || self.items.len() > crate::limits::QUEUE_ITEMS_CEILING
             || unique.len() != self.items.len()
             || self.items.iter().any(|item| {
                 !media_id(&item.id)
@@ -82,5 +82,33 @@ impl SavedRoom {
             return Err(StorageError::CorruptData);
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn with_items(count: usize) -> SavedRoom {
+        let mut saved = crate::test_helpers::saved_room("owner");
+        saved.items = (0..count)
+            .map(|n| SavedQueueItem {
+                id: format!("{n:032x}"),
+                // The longest title the queue keeps, in four-byte characters.
+                title: "\u{1F600}".repeat(100),
+                series: Some("b".repeat(32)),
+            })
+            .collect();
+        saved
+    }
+
+    #[test]
+    fn a_saved_queue_may_be_as_long_as_the_ceiling_and_still_fits() {
+        let full = with_items(crate::limits::QUEUE_ITEMS_CEILING);
+        assert!(full.validate().is_ok());
+        assert!(serde_json::to_string(&full).unwrap().len() <= MAX_SNAPSHOT_BYTES);
+        assert!(with_items(crate::limits::QUEUE_ITEMS_CEILING + 1)
+            .validate()
+            .is_err());
     }
 }

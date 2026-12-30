@@ -9,6 +9,7 @@ use crate::types::{Client, Room};
 pub(crate) use close::close_room;
 pub(crate) use close::close_room_in_state;
 pub(crate) use close::close_room_parts;
+pub(crate) use close::close_room_with_reason;
 pub(crate) use close::{close_room_as_admin, AdminCloseError};
 pub use leave::{handle_disconnect, handle_leave, send_leave_notification};
 pub(crate) use leave::{handle_disconnect_if, handle_replaced_if};
@@ -20,7 +21,7 @@ pub(crate) use participants::{
     reset_room_permissions_for_host, send_participant_list, send_room_participant_list,
     send_room_permissions, ParticipantListNotification,
 };
-pub(crate) use queue::{Countdown, MediaQueue, QueueItem, Suggestion, MAX_QUEUE_ITEMS};
+pub(crate) use queue::{Countdown, MediaQueue, QueueItem, Suggestion, MAX_SUGGESTIONS};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum RoomRole {

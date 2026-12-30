@@ -94,6 +94,8 @@ pub(super) enum ErrorCode {
     RoomSaveInProgress,
     AdminPermissionRequired,
     AdminConnectionRestricted,
+    RoomLimitReached,
+    UserRoomLimitReached,
 }
 
 pub(super) fn error_message(
@@ -710,6 +712,8 @@ mod tests {
                 ErrorCode::AdminConnectionRestricted,
                 "ADMIN_CONNECTION_RESTRICTED",
             ),
+            (ErrorCode::RoomLimitReached, "ROOM_LIMIT_REACHED"),
+            (ErrorCode::UserRoomLimitReached, "USER_ROOM_LIMIT_REACHED"),
         ];
         for (code, expected) in cases {
             assert_eq!(serde_json::to_value(code).unwrap(), expected);

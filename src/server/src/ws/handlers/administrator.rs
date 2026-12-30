@@ -79,6 +79,7 @@ pub(in crate::ws) async fn handle_set_room_administrator(
                         ))
                     } else {
                         room.administrator_user_id = None;
+                        room.touch();
                         crate::room::send_room_administrator(room, clients, None);
                         None
                     }
@@ -142,6 +143,7 @@ pub(in crate::ws) async fn handle_set_room_administrator(
                         Some(target) => {
                             room.administrator_user_id =
                                 payload.enabled.then(|| target.user_id.clone());
+                            room.touch();
                             crate::room::send_room_administrator(room, clients, None);
                             None
                         }

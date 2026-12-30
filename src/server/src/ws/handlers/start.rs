@@ -147,6 +147,7 @@ pub(in crate::ws) async fn handle_start_now(
                 ))
             }
             Some(room) => {
+                room.touch();
                 // Nothing waits any more (it started or was paused): no error.
                 start_pending_play(room, clients);
                 None

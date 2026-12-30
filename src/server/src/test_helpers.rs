@@ -85,6 +85,8 @@ pub fn create_room(room_id: &str, host_id: &str) -> Room {
         not_ready: HashMap::new(),
         countdown_pending: false,
         chat_history: Default::default(),
+        last_activity: tokio::time::Instant::now(),
+        entered_users: HashSet::new(),
     }
 }
 

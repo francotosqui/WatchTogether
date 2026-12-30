@@ -25,29 +25,37 @@ pub(crate) async fn close_room_as_admin(
     room_id: &str,
     state: &crate::types::SharedState,
 ) -> Result<(), AdminCloseError> {
-    {
-        let mut locked = state.write().await;
-        match locked.rooms.get(room_id) {
-            None => return Err(AdminCloseError::NotFound),
-            Some(room) if crate::room::is_saving(room) => return Err(AdminCloseError::Saving),
-            Some(_) => {}
-        }
-        let senders = close_room_in_state(room_id, &mut locked).ok_or(AdminCloseError::NotFound)?;
-        let now = crate::utils::now_ms();
-        crate::messaging::send_to_senders(
-            &senders,
-            &crate::types::WsMessage {
-                msg_type: crate::types::ServerMessageType::RoomClosed,
-                room: Some(room_id.to_string()),
-                client: None,
-                payload: Some(serde_json::json!({ "reason": ADMIN_CLOSED_REASON })),
-                ts: now,
-                server_ts: Some(now),
-            },
-            "room closed",
-        );
-    }
+    close_room_with_reason(room_id, &mut *state.write().await, ADMIN_CLOSED_REASON)?;
     crate::messaging::broadcast_room_list(state).await;
+    Ok(())
+}
+
+/// Closes a room that isn't being saved and tells its members why. The caller
+/// sends the new room list.
+pub(crate) fn close_room_with_reason(
+    room_id: &str,
+    state: &mut ServerState,
+    reason: &str,
+) -> Result<(), AdminCloseError> {
+    match state.rooms.get(room_id) {
+        None => return Err(AdminCloseError::NotFound),
+        Some(room) if crate::room::is_saving(room) => return Err(AdminCloseError::Saving),
+        Some(_) => {}
+    }
+    let senders = close_room_in_state(room_id, state).ok_or(AdminCloseError::NotFound)?;
+    let now = crate::utils::now_ms();
+    crate::messaging::send_to_senders(
+        &senders,
+        &crate::types::WsMessage {
+            msg_type: crate::types::ServerMessageType::RoomClosed,
+            room: Some(room_id.to_string()),
+            client: None,
+            payload: Some(serde_json::json!({ "reason": reason })),
+            ts: now,
+            server_ts: Some(now),
+        },
+        "room closed",
+    );
     Ok(())
 }
 

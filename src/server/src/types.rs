@@ -139,6 +139,13 @@ pub struct Room {
     /// created paused, or moved to another item that doesn't go on a series).
     #[serde(skip)]
     pub countdown_pending: bool,
+    /// When a member last did something (see `tasks::close_idle_rooms`).
+    #[serde(skip)]
+    pub last_activity: Instant,
+    /// Who has been in the room: coming back isn't activity. Not
+    /// `admitted_users`, which a saved session brings back filled.
+    #[serde(skip)]
+    pub entered_users: HashSet<String>,
 }
 
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
@@ -764,6 +771,25 @@ impl Room {
             not_ready: HashMap::new(),
             countdown_pending: true,
             chat_history: Default::default(),
+            last_activity: Instant::now(),
+            entered_users: HashSet::new(),
+        }
+    }
+
+    /// Someone did something in the room: it isn't unused.
+    pub(crate) fn touch(&mut self) {
+        self.last_activity = Instant::now();
+    }
+
+    /// Only an account's first entry is activity, not its reconnections.
+    pub(crate) fn enter(&mut self, client_id: &str, user_id: &str) {
+        let account = if user_id.is_empty() {
+            client_id
+        } else {
+            user_id
+        };
+        if self.entered_users.insert(account.to_string()) {
+            self.touch();
         }
     }
 }

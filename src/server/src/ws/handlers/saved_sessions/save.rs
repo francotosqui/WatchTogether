@@ -277,6 +277,7 @@ mod tests {
                 series: None,
             }],
             room.media_id.as_deref(),
+            20,
         );
         locked.clients.get_mut("owner").unwrap().room_id = Some("room".into());
         locked.rooms.insert("room".into(), room);
@@ -429,6 +430,7 @@ mod tests {
                     series: None,
                 }],
                 room.media_id.as_deref(),
+                20,
             );
             room.queue.countdown = Some(crate::room::Countdown {
                 until: now_ms() + 5,

@@ -101,6 +101,8 @@ fn description(code: ErrorCode) -> &'static str {
         ErrorCode::SavedSessionAlreadyInRoom => {
             "Leave your current room before resuming a saved session"
         }
+        ErrorCode::RoomLimitReached => "The server has reached its limit of open rooms",
+        ErrorCode::UserRoomLimitReached => "You have reached your limit of open rooms",
         _ => "Saved session storage is unavailable",
     }
 }

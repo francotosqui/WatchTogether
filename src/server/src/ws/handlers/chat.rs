@@ -195,6 +195,7 @@ pub(in crate::ws) async fn handle_chat_message(
                     crate::messaging::send_to_senders(senders, message, "chat message");
                 }
                 let room = locked.rooms.get_mut(room_id).expect("room checked");
+                room.touch();
                 remember(room, &delivery[0].1, &user_id, &username, chat_text);
                 Ok(())
             } else {

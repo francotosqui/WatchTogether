@@ -353,6 +353,13 @@ pub(in crate::ws) async fn handle_playback(
                 let current_ts = now_ms();
                 let now = Instant::now();
                 let action = message.action();
+                // Buffering and position updates come from the player alone.
+                if matches!(
+                    action,
+                    Some(PlaybackAction::Play | PlaybackAction::Pause | PlaybackAction::Seek)
+                ) {
+                    room.touch();
+                }
                 let from_guest = room.host_id != client_id;
                 if from_guest {
                     message.set_room_playback(

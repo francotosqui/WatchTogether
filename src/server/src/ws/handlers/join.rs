@@ -1,4 +1,3 @@
-use super::super::constants::MAX_CLIENTS_PER_ROOM;
 use super::super::dispatch::{error_message, is_authenticated, send_error, ErrorCode};
 use super::super::validation::requested_name;
 use crate::auth::{InviteTicketError, JwtConfig};
@@ -62,6 +61,7 @@ fn add_client_to_room(
         if !client.user_id.is_empty() {
             room.admitted_users.insert(client.user_id.clone());
         }
+        room.enter(client_id, &client.user_id);
         client.room_id = Some(room.room_id.clone());
         if let Some(ref name) = payload_name {
             client.user_name = name.clone();
@@ -354,7 +354,7 @@ pub(super) async fn join_room(
                 room.clients.len() + usize::from(room.pending_host_reconnect.is_some());
             let full = !reclaims_host
                 && !room.clients.iter().any(|id| id == client_id)
-                && reserved_size >= MAX_CLIENTS_PER_ROOM;
+                && reserved_size >= state.limits.participants_per_room;
             // Checked under the same lock as the join, so a block that lands
             // while the join is on its way still holds. It also refuses a
             // reclaim and an invite ticket.
@@ -1223,6 +1223,7 @@ mod tests {
                         })
                         .to_vec(),
                     None,
+                    20,
                 );
                 // The host removed the item it added last: a reloaded page
                 // or a new host still fills the queue on from it.
@@ -1552,9 +1553,7 @@ mod tests {
         {
             let mut locked = state.write().await;
             let mut full_room = test_helpers::create_room("full", "full-host");
-            full_room.clients = (0..MAX_CLIENTS_PER_ROOM)
-                .map(|index| format!("member-{index}"))
-                .collect();
+            full_room.clients = (0..20).map(|index| format!("member-{index}")).collect();
             locked.rooms.insert("full".to_string(), full_room);
         }
 
@@ -1568,9 +1567,7 @@ mod tests {
         let state = test_helpers::create_state();
         let (client, mut rx) = test_helpers::create_client_with_rx("guest", "Guest", true);
         let mut room = test_helpers::create_room("full", "host");
-        room.clients = (0..MAX_CLIENTS_PER_ROOM)
-            .map(|index| format!("member-{index}"))
-            .collect();
+        room.clients = (0..20).map(|index| format!("member-{index}")).collect();
         {
             let mut locked = state.write().await;
             locked.clients.insert("guest".to_string(), client);

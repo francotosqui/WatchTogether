@@ -1,4 +1,4 @@
-use crate::types::{ServerMessageType, SharedState, WsMessage};
+use crate::types::{PlayState, ServerMessageType, SharedState, WsMessage};
 use crate::utils::now_ms;
 use log::{debug, info, warn};
 use std::collections::HashMap;
@@ -231,6 +231,40 @@ pub fn spawn_admin_rooms(state: SharedState, tasks: &AppTasks) -> JoinHandle<()>
     })
 }
 
+/// `room_closed` reason of a room nobody used.
+pub const IDLE_CLOSED_REASON: &str = "The room was closed because nobody used it";
+
+/// Closes the paused rooms nobody has used for `timeout`.
+pub(crate) async fn close_idle_rooms(state: &SharedState, timeout: Duration) {
+    let closed = {
+        let mut locked = state.write().await;
+        let now = Instant::now();
+        let mut idle = Vec::new();
+        for room in locked.rooms.values_mut() {
+            // Watching is use, and so is a start that is on its way.
+            if room.state.play_state == PlayState::Playing
+                || room.pending_play.is_some()
+                || room.queue.countdown.is_some()
+            {
+                room.touch();
+            } else if !crate::room::is_saving(room)
+                && crate::utils::elapsed_saturating(now, room.last_activity) >= timeout
+            {
+                idle.push(room.room_id.clone());
+            }
+        }
+        for room_id in &idle {
+            info!("Closing unused room room_id={room_id}");
+            // Checked above, under this same lock: it can't fail.
+            let _ = crate::room::close_room_with_reason(room_id, &mut locked, IDLE_CLOSED_REASON);
+        }
+        !idle.is_empty()
+    };
+    if closed {
+        crate::messaging::broadcast_room_list(state).await;
+    }
+}
+
 /// Removes a session that missed the heartbeat. Its connection task then
 /// ends with the `heartbeat_timeout` close reason. The sweep picks zombies
 /// under a read lock; one that answered since then is kept.
@@ -249,6 +283,8 @@ pub fn spawn_zombie_cleanup(state: SharedState, tasks: &AppTasks) -> JoinHandle<
     let cancellation = tasks.cancellation_token();
     let app_tasks = tasks.clone();
     tasks.spawn(async move {
+        // Set at startup; without it rooms are never looked at.
+        let idle_timeout = state.read().await.limits.idle_timeout;
         loop {
             tokio::select! {
                 biased;
@@ -276,6 +312,9 @@ pub fn spawn_zombie_cleanup(state: SharedState, tasks: &AppTasks) -> JoinHandle<
                     return;
                 }
                 remove_zombie(&id, &state, &app_tasks).await;
+            }
+            if let Some(timeout) = idle_timeout {
+                close_idle_rooms(&state, timeout).await;
             }
         }
     })

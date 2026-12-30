@@ -90,7 +90,7 @@ pub const SERVER_MESSAGE_TYPES: [&str; 33] = [
 ];
 
 /// Error codes the server sends, plus `other` for anything not listed.
-pub const ERROR_CODES: [&str; 42] = [
+pub const ERROR_CODES: [&str; 44] = [
     "AUTHENTICATION_REQUIRED",
     "AUTHENTICATION_FAILED",
     "AUTHENTICATION_EXPIRED",
@@ -132,6 +132,8 @@ pub const ERROR_CODES: [&str; 42] = [
     "ROOM_SAVE_IN_PROGRESS",
     "ADMIN_PERMISSION_REQUIRED",
     "ADMIN_CONNECTION_RESTRICTED",
+    "ROOM_LIMIT_REACHED",
+    "USER_ROOM_LIMIT_REACHED",
     "other",
 ];
 

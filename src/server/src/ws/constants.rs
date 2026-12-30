@@ -28,9 +28,6 @@ pub(super) const RATE_LIMIT_WINDOW_MS: u64 = 1000; // Window size in ms
 pub(super) const POLICY_VIOLATION_CLOSE_CODE: u16 = 1008;
 pub(crate) const GOING_AWAY_CLOSE_CODE: u16 = 1001;
 
-// Resource limits
-pub(super) const MAX_CLIENTS_PER_ROOM: usize = 20; // Max clients in a room
-
 // Payload validation
 pub(super) const MAX_POSITION_SECONDS: f64 = 86400.0; // 24 hours max
 pub(crate) const MAX_MESSAGE_SIZE: usize = 64 * 1024; // 64 KiB max assembled message size

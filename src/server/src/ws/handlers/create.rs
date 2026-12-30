@@ -1,4 +1,4 @@
-use super::super::dispatch::{is_authenticated, send_error, ErrorCode};
+use super::super::dispatch::{error_message, is_authenticated, send_error, ErrorCode};
 use super::super::validation::{is_valid_media_id, is_valid_position, requested_name};
 use crate::messaging::{broadcast_room_list, send_message, send_to_senders, ClientSender};
 use crate::room::close_room_in_state;
@@ -8,7 +8,7 @@ use crate::room::{
 };
 #[cfg(test)]
 use crate::types::PlayState;
-use crate::types::{IncomingMessage, Room, ServerMessageType, SharedState, WsMessage};
+use crate::types::{IncomingMessage, Room, ServerMessageType, ServerState, SharedState, WsMessage};
 use crate::utils::now_ms;
 use log::info;
 
@@ -70,6 +70,7 @@ pub(super) fn insert_and_notify(
         if !client.user_id.is_empty() {
             room.admitted_users.insert(client.user_id.clone());
         }
+        room.enter(client_id, &client.user_id);
     }
     locked_rooms.insert(room_id.clone(), room.clone());
     crate::metrics::metrics().room_created();
@@ -98,6 +99,43 @@ pub(super) fn insert_and_notify(
             server_ts: Some(now_ms()),
         },
     )
+}
+
+/// Why the server's room limits refuse `client_id` another room, if they do.
+/// The room it hosts doesn't count: opening another one closes it.
+pub(super) fn room_limit_reached(
+    client_id: &str,
+    state: &ServerState,
+) -> Option<(ErrorCode, &'static str)> {
+    let limits = state.limits;
+    let others = || {
+        state
+            .rooms
+            .values()
+            .filter(|room| room.host_id != client_id)
+    };
+    if limits.rooms > 0 && others().count() >= limits.rooms {
+        return Some((
+            ErrorCode::RoomLimitReached,
+            "The server has reached its limit of open rooms",
+        ));
+    }
+    // Without a signed session everyone may share a user id.
+    let account = state
+        .clients
+        .get(client_id)
+        .filter(|client| client.session_expires_at.is_some() && !client.user_id.is_empty())?;
+    let hosted = others().filter(|room| {
+        let host = match &room.pending_host_reconnect {
+            Some(pending) => Some(&pending.user_id),
+            None => state.clients.get(&room.host_id).map(|host| &host.user_id),
+        };
+        host == Some(&account.user_id)
+    });
+    (limits.rooms_per_user > 0 && hosted.count() >= limits.rooms_per_user).then_some((
+        ErrorCode::UserRoomLimitReached,
+        "You have reached your limit of open rooms",
+    ))
 }
 
 pub(in crate::ws) async fn handle_create_room(
@@ -152,6 +190,13 @@ pub(in crate::ws) async fn handle_create_room(
     {
         let mut state = state.write().await;
         if crate::room::reject_saving(client_id, parsed.room.as_deref(), &state) {
+            return;
+        }
+        // Before leaving or closing anything: a refusal changes nothing.
+        if let Some((code, message)) = room_limit_reached(client_id, &state) {
+            let sender = state.clients.get(client_id).map(|c| c.sender.clone());
+            let error = error_message(client_id, None, code, message);
+            send_message(sender, &error, Some(client_id));
             return;
         }
         let should_leave_guest_room = state
@@ -548,5 +593,226 @@ mod access_tests {
         let locked = state.read().await;
         assert_eq!(locked.rooms.values().next().unwrap().name, "Guest's room");
         assert_eq!(locked.clients["c"].user_name, "Guest");
+    }
+}
+
+#[cfg(test)]
+mod limit_tests {
+    use super::super::join::handle_join_room;
+    use super::*;
+    use crate::limits::RoomLimits;
+    use crate::test_helpers;
+    use crate::types::{ClientMessageType, PendingHostReconnect};
+    use std::sync::Arc;
+    use tokio::sync::mpsc::Receiver;
+
+    type Messages = Receiver<crate::messaging::OutboundMessage>;
+
+    async fn connect(state: &SharedState, id: &str, user: &str) -> Messages {
+        let (mut client, rx) = test_helpers::create_client_with_rx(user, user, true);
+        client.session_expires_at = Some(u64::MAX / 1000);
+        client.supports_host_transfer = true;
+        state.write().await.clients.insert(id.to_string(), client);
+        rx
+    }
+
+    async fn limited(limits: RoomLimits) -> SharedState {
+        let state = test_helpers::create_state();
+        state.write().await.limits = limits;
+        state
+    }
+
+    fn message(msg_type: ClientMessageType, room: Option<&str>) -> IncomingMessage {
+        IncomingMessage {
+            msg_type,
+            room: room.map(str::to_string),
+            client: None,
+            payload: Some(serde_json::json!({})),
+            ts: 0,
+            server_ts: None,
+        }
+    }
+
+    async fn create(state: &SharedState, id: &str) {
+        handle_create_room(id, &message(ClientMessageType::CreateRoom, None), state).await;
+    }
+
+    async fn join(state: &SharedState, id: &str, room: &str) {
+        let config = Arc::new(crate::auth::JwtConfig {
+            secret: String::new(),
+            audience: "test".to_string(),
+            issuer: "test".to_string(),
+            enabled: false,
+        });
+        let request = message(ClientMessageType::JoinRoom, Some(room));
+        handle_join_room(id, &request, state, &config).await;
+    }
+
+    fn error_code(rx: &mut Messages) -> Option<String> {
+        std::iter::from_fn(|| test_helpers::recv_msg(rx))
+            .find(|msg| msg.msg_type == ServerMessageType::Error)
+            .map(|msg| msg.payload.unwrap()["code"].as_str().unwrap().to_string())
+    }
+
+    async fn room_of(state: &SharedState, id: &str) -> Option<String> {
+        state.read().await.clients[id].room_id.clone()
+    }
+
+    #[tokio::test]
+    async fn the_participant_limit_refuses_the_next_person_but_not_the_returning_host() {
+        let state = limited(RoomLimits {
+            participants_per_room: 2,
+            ..Default::default()
+        })
+        .await;
+        let _host = connect(&state, "host", "ana").await;
+        let _guest = connect(&state, "guest", "bea").await;
+        let mut third = connect(&state, "third", "cris").await;
+        create(&state, "host").await;
+        let room = room_of(&state, "host").await.unwrap();
+        join(&state, "guest", &room).await;
+        join(&state, "third", &room).await;
+        assert_eq!(error_code(&mut third).as_deref(), Some("ROOM_FULL"));
+
+        // The host drops: its place is held, and it takes it back.
+        {
+            let mut locked = state.write().await;
+            let held = locked.rooms.get_mut(&room).unwrap();
+            held.clients.retain(|id| id != "host");
+            held.pending_host_reconnect = Some(PendingHostReconnect {
+                user_id: "ana".into(),
+                user_name: "ana".into(),
+                generation: 1,
+            });
+        }
+        let mut back = connect(&state, "back", "ana").await;
+        join(&state, "back", &room).await;
+        assert_eq!(error_code(&mut back), None);
+        assert_eq!(state.read().await.rooms[&room].host_id, "back");
+    }
+
+    #[tokio::test]
+    async fn a_full_server_refuses_a_new_room_and_changes_nothing() {
+        let state = limited(RoomLimits {
+            rooms: 2,
+            ..Default::default()
+        })
+        .await;
+        let _a = connect(&state, "a", "ana").await;
+        let _b = connect(&state, "b", "bea").await;
+        let mut guest = connect(&state, "guest", "cris").await;
+        create(&state, "a").await;
+        create(&state, "b").await;
+        let room = room_of(&state, "a").await.unwrap();
+        join(&state, "guest", &room).await;
+        while test_helpers::recv_msg(&mut guest).is_some() {}
+
+        create(&state, "guest").await;
+
+        let refusal = test_helpers::recv_msg(&mut guest).unwrap();
+        let payload = refusal.payload.unwrap();
+        assert_eq!(payload["code"], "ROOM_LIMIT_REACHED");
+        assert_eq!(
+            payload["message"],
+            "The server has reached its limit of open rooms"
+        );
+        assert!(test_helpers::recv_msg(&mut guest).is_none());
+        let locked = state.read().await;
+        assert_eq!(locked.rooms.len(), 2);
+        assert_eq!(locked.clients["guest"].room_id.as_ref(), Some(&room));
+        assert!(locked.rooms[&room].clients.contains(&"guest".to_string()));
+    }
+
+    #[tokio::test]
+    async fn a_host_replaces_its_room_on_a_full_server() {
+        let state = limited(RoomLimits {
+            rooms: 1,
+            rooms_per_user: 1,
+            ..Default::default()
+        })
+        .await;
+        let mut a = connect(&state, "a", "ana").await;
+        create(&state, "a").await;
+        let first = room_of(&state, "a").await.unwrap();
+
+        create(&state, "a").await;
+
+        assert_eq!(error_code(&mut a), None);
+        assert_ne!(room_of(&state, "a").await.unwrap(), first);
+        assert_eq!(state.read().await.rooms.len(), 1);
+    }
+
+    #[tokio::test]
+    async fn an_account_at_its_limit_cannot_open_another_room() {
+        let state = limited(RoomLimits {
+            rooms_per_user: 1,
+            ..Default::default()
+        })
+        .await;
+        let _first = connect(&state, "tab-1", "ana").await;
+        let mut second = connect(&state, "tab-2", "ana").await;
+        let mut other = connect(&state, "b", "bea").await;
+        create(&state, "tab-1").await;
+
+        create(&state, "tab-2").await;
+        let payload = std::iter::from_fn(|| test_helpers::recv_msg(&mut second))
+            .find(|msg| msg.msg_type == ServerMessageType::Error)
+            .unwrap()
+            .payload
+            .unwrap();
+        assert_eq!(payload["code"], "USER_ROOM_LIMIT_REACHED");
+        assert_eq!(
+            payload["message"],
+            "You have reached your limit of open rooms"
+        );
+        create(&state, "b").await;
+        assert_eq!(error_code(&mut other), None);
+        assert_eq!(state.read().await.rooms.len(), 2);
+    }
+
+    #[tokio::test]
+    async fn a_room_waiting_for_its_host_counts_for_that_account() {
+        let state = limited(RoomLimits {
+            rooms_per_user: 1,
+            ..Default::default()
+        })
+        .await;
+        let mut again = connect(&state, "again", "ana").await;
+        {
+            let mut locked = state.write().await;
+            let mut room = test_helpers::create_room("held", "gone");
+            room.clients.clear();
+            room.pending_host_reconnect = Some(PendingHostReconnect {
+                user_id: "ana".into(),
+                user_name: "ana".into(),
+                generation: 1,
+            });
+            locked.rooms.insert("held".into(), room);
+        }
+
+        create(&state, "again").await;
+
+        assert_eq!(
+            error_code(&mut again).as_deref(),
+            Some("USER_ROOM_LIMIT_REACHED")
+        );
+    }
+
+    #[tokio::test]
+    async fn without_a_signed_session_there_is_no_limit_per_user() {
+        let state = limited(RoomLimits {
+            rooms_per_user: 1,
+            ..Default::default()
+        })
+        .await;
+        let _first = connect(&state, "a", "ana").await;
+        let mut second = connect(&state, "b", "ana").await;
+        for client in state.write().await.clients.values_mut() {
+            client.session_expires_at = None;
+        }
+        create(&state, "a").await;
+        create(&state, "b").await;
+        assert_eq!(error_code(&mut second), None);
+        assert_eq!(state.read().await.rooms.len(), 2);
     }
 }
