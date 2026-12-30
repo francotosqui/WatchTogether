@@ -381,3 +381,36 @@ fn a_token_held_in_memory_runs_the_plugin_checks() {
         request.path == "/OpenWatchParty/Info" && request.authorization.contains("memory-token")
     }));
 }
+
+#[test]
+fn an_address_that_never_answers_is_given_up_on() {
+    // Accepts the connection, then says nothing.
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    for scheme in ["ws", "wss"] {
+        let url = url::Url::parse(&format!("{scheme}://127.0.0.1:{port}/ws")).unwrap();
+        let request = url.as_str().into_client_request().unwrap();
+        let failure = open_websocket(&url, request, Duration::from_millis(200)).unwrap_err();
+        assert_eq!(
+            failure,
+            WebSocketFailure::Connection(format!("nothing answered at 127.0.0.1:{port}")),
+            "{scheme}"
+        );
+    }
+}
+
+#[test]
+fn a_refused_connection_keeps_its_message() {
+    let port = std::net::TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port();
+    let url = url::Url::parse(&format!("ws://127.0.0.1:{port}/ws")).unwrap();
+    let request = url.as_str().into_client_request().unwrap();
+    let failure = open_websocket(&url, request, Duration::from_secs(5)).unwrap_err();
+    assert_eq!(
+        failure,
+        WebSocketFailure::Connection(format!("URL error: Unable to connect to {url}"))
+    );
+}

@@ -1,11 +1,12 @@
 use std::{
+    net::TcpStream,
     path::Path,
     process::Command,
-    time::{Duration, SystemTime, UNIX_EPOCH},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
 use serde::{Deserialize, Serialize};
-use tungstenite::{client::IntoClientRequest, Message};
+use tungstenite::{client::IntoClientRequest, stream::MaybeTlsStream, Message, WebSocket};
 
 use crate::{
     config::DesiredConfig,
@@ -64,6 +65,9 @@ struct SessionHealth {
     version: String,
     protocol_version: u64,
 }
+
+/// How long to wait for a WebSocket address to take the connection.
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct WebSocketMeasurement {
@@ -495,10 +499,7 @@ fn websocket_measurement(
         },
     )?;
     request.headers_mut().insert("Origin", origin_header);
-    let (mut socket, _) = tungstenite::connect(request).map_err(|error| match error {
-        tungstenite::Error::Http(response) => WebSocketFailure::Http(response.status().as_u16()),
-        other => WebSocketFailure::Connection(other.to_string()),
-    })?;
+    let mut socket = open_websocket(url, request, CONNECT_TIMEOUT)?;
     set_socket_timeout(socket.get_mut(), Duration::from_secs(5))
         .map_err(|error| WebSocketFailure::Connection(error.to_string()))?;
     let sent_ms = unix_time_ms().map_err(WebSocketFailure::Exchange)?;
@@ -568,6 +569,77 @@ fn websocket_measurement(
         }
     }
     Err(WebSocketFailure::Timeout)
+}
+
+/// `tungstenite::connect` waits as long as the system does: minutes, when the
+/// packets to an address are dropped. `limit` covers connecting, over all the
+/// host's addresses, and each read and write of the handshake.
+fn open_websocket(
+    url: &url::Url,
+    request: tungstenite::handshake::client::Request,
+    limit: Duration,
+) -> Result<WebSocket<MaybeTlsStream<TcpStream>>, WebSocketFailure> {
+    let failure = |error: tungstenite::Error| match error {
+        tungstenite::Error::Http(response) => WebSocketFailure::Http(response.status().as_u16()),
+        other => WebSocketFailure::Connection(other.to_string()),
+    };
+    let silent = || {
+        WebSocketFailure::Connection(format!(
+            "nothing answered at {}:{}",
+            url.host_str().unwrap_or_default(),
+            url.port_or_known_default().unwrap_or_default()
+        ))
+    };
+    let timed_out = |error: &std::io::Error| {
+        matches!(
+            error.kind(),
+            std::io::ErrorKind::TimedOut | std::io::ErrorKind::WouldBlock
+        )
+    };
+    let addresses = url
+        .socket_addrs(|| None)
+        .map_err(|error| failure(error.into()))?;
+    let deadline = Instant::now() + limit;
+    let mut stream = None;
+    let mut waited = false;
+    for address in addresses {
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        if remaining.is_zero() {
+            waited = true;
+            break;
+        }
+        match TcpStream::connect_timeout(&address, remaining) {
+            Ok(connected) => {
+                stream = Some(connected);
+                break;
+            }
+            Err(error) => waited |= timed_out(&error),
+        }
+    }
+    let Some(stream) = stream else {
+        return Err(if waited {
+            silent()
+        } else {
+            failure(tungstenite::Error::Url(
+                tungstenite::error::UrlError::UnableToConnect(url.to_string()),
+            ))
+        });
+    };
+    stream
+        .set_read_timeout(Some(limit))
+        .and_then(|()| stream.set_write_timeout(Some(limit)))
+        .map_err(|error| failure(error.into()))?;
+    match tungstenite::client_tls(request, stream) {
+        Ok((socket, _)) => Ok(socket),
+        // A read that times out leaves the handshake unfinished.
+        Err(tungstenite::HandshakeError::Interrupted(_)) => Err(silent()),
+        Err(tungstenite::HandshakeError::Failure(tungstenite::Error::Io(error)))
+            if timed_out(&error) =>
+        {
+            Err(silent())
+        }
+        Err(tungstenite::HandshakeError::Failure(error)) => Err(failure(error)),
+    }
 }
 
 fn unix_time_ms() -> Result<u64, String> {
