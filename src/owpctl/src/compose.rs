@@ -122,6 +122,7 @@ pub fn render(
       - "{bind}:{published}:3000"
 {secret_environment}    volumes:
       - {trust_directory}:/var/lib/openwatchparty:ro
+      - saved-rooms:/data/openwatchparty
     environment:
       HOST: 0.0.0.0
       PORT: 3000
@@ -132,6 +133,7 @@ pub fn render(
       JWT_ISSUER: {issuer}
       JWT_AUTH_MODE: {auth_mode}
       JWT_TRUST_STORE_PATH: /var/lib/openwatchparty/trust-store.json
+      PERSISTENT_ROOMS_DIR: /data/openwatchparty
       MAX_CONNECTIONS: "{max_connections}"
       MAX_CONNECTIONS_PER_IP: "{max_connections_per_ip}"
       TRUSTED_PROXIES: "{trusted_proxies}"
@@ -149,6 +151,8 @@ pub fn render(
       start_period: 5s
     labels:
       org.openwatchparty.managed-by: owpctl
+volumes:
+  saved-rooms:
 "#,
         bind = config.session_server.bind_address,
         published = config.session_server.published_port,
@@ -197,6 +201,23 @@ mod tests {
         assert!(compose.contains("/var/lib/openwatchparty:ro"));
         assert!(!compose.contains("trust-store.json:/var/lib"));
         assert!(!compose.contains("JWT_SECRET="));
+    }
+
+    #[test]
+    fn saved_rooms_are_kept_in_a_named_volume() {
+        for auth_mode in ["hs256", "asymmetric"] {
+            let mut config = base_config();
+            config.session_server.auth_mode = auth_mode.to_string();
+            let compose = render_with(&config, "ghcr.io/example/image:1").unwrap();
+            for line in [
+                "\n      - saved-rooms:/data/openwatchparty\n",
+                "\n      PERSISTENT_ROOMS_DIR: /data/openwatchparty\n",
+                "\nvolumes:\n  saved-rooms:\n",
+                ":/var/lib/openwatchparty:ro\n",
+            ] {
+                assert!(compose.contains(line), "{auth_mode}: {line:?}");
+            }
+        }
     }
 
     #[test]

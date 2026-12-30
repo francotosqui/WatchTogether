@@ -9,6 +9,7 @@ services:
       - /tmp:size=16m,mode=1777
     volumes:
       - ${OWP_TRUST_STORE_DIR:-./trust}:/var/lib/openwatchparty:ro
+      - saved-rooms:/data/openwatchparty
     cap_drop:
       - ALL
     security_opt:
@@ -24,6 +25,7 @@ services:
       - JWT_AUTH_MODE=${JWT_AUTH_MODE:-hs256}
       - JWT_TRUST_STORE_PATH=${JWT_TRUST_STORE_PATH:-/var/lib/openwatchparty/trust-store.json}
       - ALLOW_INSECURE_NO_AUTH=false
+      - PERSISTENT_ROOMS_DIR=/data/openwatchparty
       - JWT_AUDIENCE=${JWT_AUDIENCE:-OpenWatchParty}
       - JWT_ISSUER=${JWT_ISSUER:-Jellyfin}
       - MAX_CONNECTIONS=${MAX_CONNECTIONS:-256}
@@ -61,3 +63,6 @@ services:
       - HOME=/tmp
       - DOTNET_CLI_HOME=/tmp/.dotnet
     command: dotnet publish -c Release -p:RestoreLockedMode=true -o /workspace/OpenWatchParty/dist OpenWatchPartyPlugin.csproj
+
+volumes:
+  saved-rooms:
