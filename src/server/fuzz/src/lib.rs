@@ -5,6 +5,8 @@
 mod admin;
 #[path = "../../src/auth.rs"]
 mod auth;
+#[path = "../../src/limits.rs"]
+mod limits;
 #[path = "../../src/messaging.rs"]
 mod messaging;
 #[path = "../../src/metrics.rs"]
