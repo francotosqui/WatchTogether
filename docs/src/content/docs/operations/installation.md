@@ -6,15 +6,22 @@ title: "Installation Guide"
 
 ## Recommended: Guided Setup
 
-For screenshots of every step, including a two-person demonstration, follow
-the [illustrated first watch-party tutorial](/product/first-watch-party/).
-Download `owpctl` and run the local graphical assistant:
+Download `owpctl` and run the local page:
 
 ```bash
 owpctl setup --web
 ```
 
-This uses the current user's configuration and Docker access. For a system-wide installation, run `sudo owpctl --scope system setup --web` and open its printed one-time URL if the browser does not start. See [Guided Setup and owpctl](/operations/owpctl/) for download verification, headless installation, diagnostics, upgrades and uninstall. The remaining sections on this page are manual and advanced alternatives.
+It asks for a Jellyfin administrator's name and password (no API key) and for
+the address viewers use, installs the plugin and the session server, gives you
+the text for your reverse proxy and checks the connection. This uses the current
+user's configuration and Docker access. For a system-wide installation, run
+`sudo owpctl --scope system setup --web` and open its printed one-time URL if
+the browser does not start. See [Guided Setup and owpctl](/operations/owpctl/#graphical-setup)
+for what each step asks, download verification, headless installation,
+diagnostics, upgrades and uninstall, and the [illustrated first watch-party
+tutorial](/product/first-watch-party/) for a two-person demonstration. The
+remaining sections on this page are manual and advanced alternatives.
 
 ## Prerequisites
 

@@ -26,9 +26,6 @@ interface images here.
 | `watch-party-host-role.png` | Participant list after the real host transfer, with the promoted account marked Owner |
 | `plugin-diagnostics.png` | Plugin settings after **Run diagnostics**, with the plugin, client injection and session server ready |
 | `plugin-configuration.png` | Web Client controls, guest sync adjustment ticked, and room appearance controls |
-| `tutorial-setup-form.png` | Actual 0.9.0 setup form with the local demo URL and blank API token; captured before Preview |
-| `tutorial-setup-preview.png` | Actual 0.9.0 dry-run plan for the local Jellyfin demo; Install was not selected |
-| `tutorial-api-keys.png` | Jellyfin 12.1 API Keys page with the New API Key button marked |
 
 In the demo, Jellyfin shares the session server's network namespace, so
 `localhost:3000` reaches the session server both from the browser and from

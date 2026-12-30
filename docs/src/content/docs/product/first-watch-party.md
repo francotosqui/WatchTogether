@@ -51,53 +51,39 @@ in another as `testclient1`, both with the development-only password
 You need an administrator account on a compatible Jellyfin server, Docker and
 Docker Compose on the machine that will run the session server, and a movie accessible to both
 participants. Check the [compatibility matrix](/operations/compatibility/)
-before installing. The guided installer takes care of the plugin and session
+before installing. The guided setup takes care of the plugin and session
 server; do not run `just up` against your existing Jellyfin.
 
-### 1. Download the installer and create a temporary API key
+### 1. Download the installer
 
 Download and verify `owpctl` using the commands in
-[Guided Setup and owpctl](/operations/owpctl/#download). Log into Jellyfin
-as an administrator and open **Dashboard → Advanced → API Keys → New API Key**.
-Give the key a name such as `WatchTogether setup`. Copy it for the next step;
-remove the key from Jellyfin after setup and diagnostics. The documented
+[Guided Setup and owpctl](/operations/owpctl/#download). The documented
 installer download is for Linux x86_64; for another host platform, use the
 [manual installation alternatives](/operations/installation/#manual-installation).
 
-![Jellyfin Dashboard API Keys page, with the New API Key button marked 1](/assets/images/tutorial-api-keys.png)
-
-**1:** Create the temporary key here. Do not put its value into a screenshot,
-documentation file or terminal command history.
-
-### 2. Preview and install
+### 2. Run the guided setup
 
 Run `owpctl setup --web` on the machine running Docker. This uses your user's
 configuration directory; the user needs permission to run Docker. For a
 system-wide installation, use `sudo owpctl --scope system setup --web` and
 open the one-time URL printed in the terminal yourself if the browser does not
-open. The assistant binds only to `127.0.0.1` and expires after 30 minutes.
-Open the printed link once and keep that page open: refreshing or reopening
-it returns **Invalid or consumed setup token**. If that happens before
-installation, stop and rerun the setup command for a fresh link. When running
-the installer over SSH, use the [remote browser access instructions](/operations/owpctl/#remote-browser-access).
+open. The page binds only to `127.0.0.1`. When running it over SSH, use the
+[remote browser access instructions](/operations/owpctl/#remote-browser-access).
 
-Enter the Jellyfin address reachable **from the installer's machine**.
-For a local-only test this can be `http://localhost:8096`; if guests will use
-`https://jellyfin.example.com`, make that address reachable before running
-the assistant (the Jellyfin proxy site below is one option), then enter the
-public HTTPS address here so the installer's allowed browser origin matches.
-Paste the temporary API key, select **Preview plan**, and read the operations.
-Select **Install** only when the URL and plan are correct. Keep the terminal
-open until installation and checks complete. For the full installer options,
-see [Guided Setup and owpctl](/operations/owpctl/).
+1. **Jellyfin**: enter the address reachable **from this machine**, usually
+   `http://localhost:8096`, and your administrator name and password. Select
+   **Connect**, then **Continue**.
+2. **Addresses**: enter the address **viewers** open, for example
+   `https://jellyfin.example.com` if guests are on another network, and choose
+   how they reach the session server and how Jellyfin runs. Select
+   **Continue**, read the summary, and select **Install**. Jellyfin restarts.
+3. **Install**: wait for the five steps.
+4. **Reverse proxy**: paste the text into your proxy and select **Check the
+   connection** (see [step 4](#4-if-your-guest-is-on-another-network) below).
+   Without a proxy this step does not appear.
 
-The screenshots show the actual 0.9.0 setup form and a preview against the
-isolated local demo server. The API token field is blank. Your plan lists the
-work `owpctl` intends to perform; previewing does not install anything.
-
-![The 0.9.0 owpctl setup form with the local Jellyfin demo URL and an empty temporary API token field](/assets/images/tutorial-setup-form.png)
-
-![The real owpctl 0.9.0 preview plan for validation, plugin setup, authentication configuration, session server deployment and health checks](/assets/images/tutorial-setup-preview.png)
+[What each step asks](/operations/owpctl/#graphical-setup) explains the choices,
+the backup and what to do if something fails.
 
 ### 3. Verify the installation
 
@@ -105,9 +91,7 @@ In Jellyfin, open **Dashboard → Plugins → WatchTogether** and run diagnostic
 The plugin, client injection and session server should all report **Ready**.
 If a check is blocked, follow the [installation guide](/operations/installation/#verification)
 and [troubleshooting guide](/operations/troubleshooting/) before inviting
-anyone. For remote guests, complete the network configuration below and rerun
-the checks. Keep the temporary key until that configuration is complete;
-then delete it from Jellyfin. If Jellyfin runs in a container, `localhost`
+anyone. If Jellyfin runs in a container, `localhost`
 in a server-side diagnostic means that container, not the Docker host: the
 configured destination must be reachable from Jellyfin as well as from each
 participant's browser.
@@ -122,50 +106,39 @@ opacity and text size.
 
 ### 4. If your guest is on another network
 
-The installer defaults to a session server bound to `127.0.0.1:3000` on its
-machine. A guest's browser cannot connect to **your** `localhost`. Publish
-the WebSocket securely before following the guest steps. Here is one complete
-example with Caddy running on the same host as Jellyfin and the session
-server. It assumes Jellyfin is reachable there on `127.0.0.1:8096`.
+A guest's browser cannot connect to **your** `localhost`: Jellyfin and the
+session server have to be reachable over HTTPS. In step 2 of the setup, give
+the public `https://` address of Jellyfin and keep **Behind my reverse proxy**.
+Here is one complete example with Caddy running on the same host as Jellyfin
+and the session server. It assumes Jellyfin is reachable there on
+`127.0.0.1:8096`.
 
-1. Point DNS for `jellyfin.example.com` and `party.example.com` to your
-   server. Open inbound TCP 80 and 443 for Caddy, and install Caddy on the
-   host. The `jellyfin.example.com` site must be working **before** you use
-   its HTTPS URL in the assistant above; the `party.example.com` site becomes
-   useful once the session server is installed. Keep port 3000 bound only to
-   `127.0.0.1`.
-2. Add these site blocks to your Caddyfile (adapt hostnames and Jellyfin's
-   local port):
+1. Point DNS for `jellyfin.example.com` to your server. Open inbound TCP 80
+   and 443 for Caddy, and install Caddy on the host.
+2. Add the Jellyfin site to your Caddyfile (adapt the hostname and Jellyfin's
+   local port), with the two routes that step 4 of the setup shows:
 
    ```caddyfile
    jellyfin.example.com {
+       handle /ws {
+           reverse_proxy 127.0.0.1:3000
+       }
+       handle /invite {
+           reverse_proxy 127.0.0.1:3000
+       }
        reverse_proxy 127.0.0.1:8096
-   }
-
-   party.example.com {
-       reverse_proxy 127.0.0.1:3000
    }
    ```
 
    Caddy obtains TLS certificates and proxies WebSocket upgrades. Reload it
    after validating the configuration. The proxy must run on the host, or
    the upstream addresses must be adjusted to its container network.
-3. In **Dashboard → Plugins → WatchTogether**, set **Session Server URL** to
-   `wss://party.example.com/ws`. The session server's `ALLOWED_ORIGINS` must
-   contain `https://jellyfin.example.com`; this is why the public Jellyfin
-   address must be used in the installer above when guests are remote. Keep
-   the same authentication configuration on both sides. If `owpctl` manages
-   this installation, set the public URL with
-   `owpctl configure --set session.public-url=wss://party.example.com/ws --api-token-file /path/to/temporary-token-file`
-   (include `--scope system` if installed system-wide). This updates its
-   managed plugin configuration; the token file must be readable only by you.
-4. From **the guest's network**, confirm
-   `https://jellyfin.example.com/web/` loads and
-   `https://party.example.com/health` returns JSON with `"status":"ok"`.
-   Reload Jellyfin Web and check that the Watch Party panel says **Online**.
+3. Select **Check the connection** in the setup. From **the guest's network**,
+   confirm that `https://jellyfin.example.com/web/` loads, reload it and check
+   that the Watch Party panel says **Online**.
 
-Only the two HTTPS hostnames need to be public. The Jellyfin and session
-server ports remain local to the host. See [Deployment](/operations/deployment/)
+Only the HTTPS hostname needs to be public. The Jellyfin and session server
+ports remain local to the host. See [Deployment](/operations/deployment/)
 for containerized proxies and other topologies.
 
 ## The first time Jellyfin opens

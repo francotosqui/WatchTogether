@@ -4,6 +4,14 @@
 
 ### Added
 
+- A guided setup in `owpctl setup --web`: it signs in to Jellyfin with an
+  administrator's name and password (no API key), asks how viewers reach it,
+  installs the plugin and the session server with their progress shown, gives
+  the text for Caddy, nginx or Traefik and checks the public address. It works
+  with a proxy in a Docker container and without a proxy, backs up an existing
+  installation first and does not take over one made by hand. The session
+  server it sets up also accepts the Jellyfin address used in the house, besides
+  the public one. It is a tab next to the dashboard of `owpctl ui`.
 - A time such as `1:12` in the chat can now be clicked to take the whole room
   there, after a confirmation. The host, a room administrator and guests who
   may seek see it as a link. Based on the work of Aman Singh (amansingh498).
@@ -13,6 +21,15 @@
   too, and `GET /health` reports them. A session saved with more than 20 queue
   items can't be resumed by an older server. The plugin's diagnostics show the
   limits the session server is using.
+
+### Fixed
+
+- `owpctl doctor` no longer fails with "unexpected /health response" behind a
+  reverse proxy: a session server that `owpctl` runs is asked where it listens.
+- An installation no longer takes an unreachable Jellyfin plugin for a missing
+  one.
+- Checking a public address that drops the connection gives up after 10
+  seconds instead of several minutes.
 
 ## [0.9.2] - 2026-12-29
 
