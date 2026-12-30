@@ -22,6 +22,12 @@
   items can't be resumed by an older server. The plugin's diagnostics show the
   limits the session server is using.
 
+### Changed
+
+- The documentation says which Jellyfin versions are tested (12.1 and 12.4),
+  why the plugin does not update by itself and how to update both parts, and
+  which versions get security fixes: the latest one.
+
 ### Fixed
 
 - `owpctl doctor` no longer fails with "unexpected /health response" behind a

@@ -7,8 +7,8 @@ title: "Your First Watch Party: Illustrated Walkthrough"
 This walkthrough takes you from a working Jellyfin server to a room with two
 people watching together. Follow **one** setup path, then continue with the
 shared host-and-guest steps. The walkthrough screenshots show Jellyfin 12.1
-with WatchTogether 0.9.0. The plugin targets Jellyfin ABI 12.0.0.0 and is
-intended for Jellyfin 12. Check the [compatibility matrix](/operations/compatibility/)
+with WatchTogether 0.9.0, and the setup ones Jellyfin 12.2 with 0.9.2. The
+plugin is for Jellyfin 12. Check the [compatibility matrix](/operations/compatibility/)
 before installing on another server version.
 
 ## Choose a setup path
@@ -73,14 +73,22 @@ open. The page binds only to `127.0.0.1`. When running it over SSH, use the
 1. **Jellyfin**: enter the address reachable **from this machine**, usually
    `http://localhost:8096`, and your administrator name and password. Select
    **Connect**, then **Continue**.
+
+   ![First step of the setup, connected to Jellyfin, with the version, administrator and plugin checks](/assets/images/tutorial-setup-connect.png)
+
 2. **Addresses**: enter the address **viewers** open, for example
    `https://jellyfin.example.com` if guests are on another network, and choose
    how they reach the session server and how Jellyfin runs. Select
    **Continue**, read the summary, and select **Install**. Jellyfin restarts.
+
+   ![Addresses step: Jellyfin's public address, how viewers reach the session server, and the name of Jellyfin's container](/assets/images/tutorial-setup-addresses.png)
+
 3. **Install**: wait for the five steps.
 4. **Reverse proxy**: paste the text into your proxy and select **Check the
    connection** (see [step 4](#4-if-your-guest-is-on-another-network) below).
    Without a proxy this step does not appear.
+
+   ![Reverse proxy step with the nginx text to copy and the button that checks the connection](/assets/images/tutorial-setup-proxy.png)
 
 [What each step asks](/operations/owpctl/#graphical-setup) explains the choices,
 the backup and what to do if something fails.

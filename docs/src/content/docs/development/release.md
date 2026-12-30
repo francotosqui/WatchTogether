@@ -39,15 +39,13 @@ gh release create "v$VERSION" --title "v$VERSION" --notes-file release-notes.md
 
 Replace `release-notes.md` with the reviewed notes for that release. Creating a GitHub Release publishes it and triggers the workflow; do not create it until the tagged commit is on `main`.
 
-For example, the source tag `v0.7.0` contains a production Compose file that still referenced `ghcr.io/mhbxyz/owp-session-server:0.6.0@sha256:d4b425ef7915ab2c40a0195c49d02297571806f1987535e6a7360b6b84289ed3`. That stale Compose reference does not describe the published `0.7.0` registry image: its source attestation identifies the correct 0.7 source commit `82f5658`, and the image reports server version 0.7. The bounded 92-byte pong check also passed against that image. Main commit `6f60744` later corrected the production Compose reference to `ghcr.io/mhbxyz/owp-session-server:0.7.0@sha256:8e925305e4fc750ad08c1bf50318ea4fa45996c6130a63486cbaf4a9d4b41c20`. Keep these two facts separate: the release image was correct, while the immutable source tag retained an older Compose pin.
-
 ## Automated publication
 
 Publishing a GitHub Release builds a multi-platform (`linux/amd64`, `linux/arm64`) session-server image and pushes version, major/minor, and `latest` tags. The workflow builds the plugin archive and cross-platform `owpctl` binaries, generates SPDX and CycloneDX SBOMs, creates Sigstore signatures and GitHub provenance attestations, verifies them, and attaches the release assets. It also updates the Jellyfin plugin repository manifest on `main` after publication. The project site is deployed last, once the manifest lists the new version; until then, a push to `main` with a new version leaves the published site as it was.
 
 Pushes to `main` that change server or image build inputs publish the `beta` image. This development image is separate from a versioned release.
 
-The verified 0.7 release image is available as `ghcr.io/mhbxyz/owp-session-server:0.7.0`; its source attestation identifies commit `82f5658`. The project version tag in Compose and the digest pin must both match the built release image.
+The project version tag in Compose and the digest pin must both match the built release image.
 
 ## Production image pin
 
@@ -57,7 +55,7 @@ After the release workflow reports a successful image build and the image is ava
 image: ghcr.io/francotosqui/watchtogether-session-server:0.9.0@sha256:<digest-from-the-successful-release-build>
 ```
 
-Commit the Compose pin update, then run `infra/scripts/verify-pins.sh` and review the pinned digest against the successful release build. For the 0.7 source after the follow-up update, the reference is `ghcr.io/mhbxyz/owp-session-server:0.7.0@sha256:8e925305e4fc750ad08c1bf50318ea4fa45996c6130a63486cbaf4a9d4b41c20`. Production Compose keeps JWT authentication required (`ALLOW_INSECURE_NO_AUTH=false`); coordinate server and plugin JWT configuration as described in [deployment](/operations/deployment/) and [configuration](/operations/configuration/).
+Commit the Compose pin update, then run `infra/scripts/verify-pins.sh` and review the pinned digest against the successful release build. Production Compose keeps JWT authentication required (`ALLOW_INSECURE_NO_AUTH=false`); coordinate server and plugin JWT configuration as described in [deployment](/operations/deployment/) and [configuration](/operations/configuration/).
 
 ## Artifact verification
 
@@ -94,11 +92,11 @@ gh attestation verify oci://ghcr.io/francotosqui/watchtogether-session-server@sh
 
 The workflow performs these checks during publication; maintainers should independently verify the published assets and image before announcing availability. Inspect the attached SBOMs if dependency inventory is needed.
 
-## Plugin update readiness
+## Automatic plugin updates
 
-`version.json` controls the packaged `meta.json` field `jellyfinPluginAutoUpdate`. It remains `false` unless the project has agreed on official Jellyfin publication and verified the upgrade path in the [plugin update guide](/operations/plugin-updates/). This local metadata field is separate from the self-hosted `manifest.json`; manual installation and the self-hosted repository remain supported.
+`version.json` sets `jellyfinPluginAutoUpdate`, which ends up in the packaged `meta.json`. It stays `false`: Jellyfin would update the plugin and not the session server. The [update guide](/operations/plugin-updates/) explains it to administrators. Do not change installed manifests during plugin startup or overwrite an administrator's choice.
 
-Before enabling automatic updates, confirm the official catalog entry uses the same plugin GUID, compatible ABI, correct release URL and checksum, and complete client assets. Then set the flag in a reviewed release commit, package and validate it, and run disposable upgrade and rollback checks. Do not change installed manifests during plugin startup or overwrite an administrator's opt-out.
+After a release, move its row in the [compatibility matrix](/operations/compatibility/) to "Superseded" when the next one is prepared, and bring the versions in `SECURITY.md` up to date.
 
 ## Version and packaging checks
 
@@ -108,7 +106,7 @@ The package script uses the repository's pinned .NET SDK 10.0.401 container, tar
 
 ## Release tags and artifacts
 
-The publish workflow creates the GHCR tags `X.Y.Z`, `X.Y`, and `latest` for a release; a `main` push that changes image inputs publishes `beta`. The versioned, digest-pinned Compose reference belongs in the production configuration. The 0.7 production image reference after the follow-up update is `ghcr.io/mhbxyz/owp-session-server:0.7.0@sha256:8e925305e4fc750ad08c1bf50318ea4fa45996c6130a63486cbaf4a9d4b41c20`.
+The publish workflow creates the GHCR tags `X.Y.Z`, `X.Y`, and `latest` for a release; a `main` push that changes image inputs publishes `beta`. The versioned, digest-pinned Compose reference belongs in the production configuration.
 
 The plugin archive is `dist/OpenWatchParty-vX.Y.Z.zip` when built locally. CI publishes the plugin archive, platform-specific `owpctl` binaries, image/plugin/binary SBOMs, SHA-256 checksums for the plugin and binaries, Cosign signature bundles, and provenance bundles. Use the release download and verification commands above before pointing users to an artifact.
 

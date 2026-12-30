@@ -7,8 +7,7 @@ title: "User Guide"
 New here? Start with the [illustrated first watch-party tutorial](/product/first-watch-party/)
 for installation, screenshots and a complete two-user example.
 
-WatchTogether targets Jellyfin ABI 12.0.0.0 and is validated on Jellyfin
-12.1. See the [compatibility matrix](/operations/compatibility/)
+WatchTogether is for Jellyfin 12 and is tested on Jellyfin 12.1 and 12.4. See the [compatibility matrix](/operations/compatibility/)
 for other release lines. The Jellyfin plugin and session server are separate
 components: update both to the same version.
 

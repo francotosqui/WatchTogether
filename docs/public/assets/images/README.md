@@ -4,16 +4,18 @@ The Jellyfin UI captures in this directory were taken with Playwright in
 Chromium, with Jellyfin in English, against a disposable Jellyfin **12.1.0**
 with the WatchTogether plugin **0.9.0** installed from a local copy of the
 plugin catalog, and the session server **0.9.0** built from the same source.
-The setup wizard captures show the `owpctl` **0.9.0** preview targeting that
-Jellyfin. The queue, up-next, host transfer, host role, participant status and
+The setup captures show `owpctl` **0.9.2**, built from the source that became
+1.0.0, installing on a disposable Jellyfin **12.2.0**. The queue, up-next, host transfer, host role, participant status and
 chat closeup images are crops of captured UI at twice the page scale, to keep
-the controls readable. The numbered markers on the player button and API keys
-captures were drawn over the real page before the capture. There are no generated or simulated
+the controls readable. The numbered markers on the player button capture were
+drawn over the real page before the capture. There are no generated or simulated
 interface images here.
 
 | Image | UI shown |
 | --- | --- |
 | `tutorial-first-run.png` | First-use Watch Party panel and help |
+| `tutorial-setup-connect.png`, `tutorial-setup-proxy.png` | First and fourth steps of `owpctl setup --web` |
+| `tutorial-setup-addresses.png` | Second step, cropped above its checks |
 | `tutorial-player-button.png` | Jellyfin player header and Watch Party button |
 | `tutorial-lobby.png` | Online room list and Create Room control |
 | `tutorial-guest-home.png`, `watch-parties-home.png` | Guest home and active host room card, with the card's Join button shown |
@@ -38,8 +40,8 @@ setting, not a verified guest-side manual adjustment. Guest-side manual
 adjustment and host reconnect have no separate capture. The up-next
 screenshot shows seven seconds remaining in the normal ten-second countdown.
 
-Screenshots use harmless demo room and account names. The setup preview's
-temporary API token field is blank. The plugin's JWT field is masked in the
+Screenshots use harmless demo room and account names. The setup's
+password field is blank. The plugin's JWT field is masked in the
 admin captures, and no secret was captured or included in these images.
 
 ## Media credits

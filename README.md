@@ -36,6 +36,10 @@ WatchTogether has two parts, and it needs both: a **Jellyfin plugin**, which add
 
 You need Jellyfin 12+, Docker and administrator access.
 
+**The short way:** `owpctl setup --web` opens a page that installs both parts, connects them and checks that it works. [Download it and see how](https://francotosqui.github.io/WatchTogether/operations/owpctl/#download).
+
+**By hand:**
+
 1. **Install the plugin.** In Jellyfin, open **Dashboard > Plugins > Repositories** and add this address. Then install **WatchTogether** from the catalog and restart Jellyfin.
 
    ```text

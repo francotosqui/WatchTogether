@@ -2,17 +2,23 @@
 
 ## Supported Versions
 
-| Version | Supported |
+| Version | Security fixes |
 | --- | --- |
-| 0.8.x (Jellyfin 12) | Yes |
-| 0.7.x (Jellyfin 12) | Yes |
-| 0.4.x (Jellyfin 12) | Yes |
-| 0.3.4 (Jellyfin 10.11) | Yes |
-| 0.3.3 and older | No |
+| 1.0.x (Jellyfin 12) | Yes |
+| 0.9.x (Jellyfin 12) | No: update to 1.0, which keeps your settings |
+| OpenWatchParty (0.8.0 and older) | No: published by the [original project](https://github.com/mhbxyz/OpenWatchParty) |
+
+Fixes go into a new release; earlier ones are not patched. Update the plugin
+and the session server together, as the
+[update guide](https://francotosqui.github.io/WatchTogether/operations/plugin-updates/)
+explains.
+
+There is no WatchTogether release for Jellyfin 10.11. OpenWatchParty `0.3.4` is
+the last plugin that runs on it, and it gets no fixes here.
 
 ## Session-server security upgrade
 
-[GHSA-fjpr-3g28-27r9](https://github.com/mhbxyz/OpenWatchParty/security/advisories/GHSA-fjpr-3g28-27r9) affects every session-server release `>=0.1.0,<0.7.0`; session-server `0.7.0` contains the published fix. Upgrade the session server to `0.7.0` or newer independently of the Jellyfin plugin version. For example, an installation that must keep plugin `0.3.4` for Jellyfin 10.11 still needs to upgrade its session server. This upgrade guidance does not change the supported-version policy above or assert backports to earlier server releases. See the [operations security guide](docs/src/content/docs/operations/security.md#published-session-server-advisory) for details.
+[GHSA-fjpr-3g28-27r9](https://github.com/mhbxyz/OpenWatchParty/security/advisories/GHSA-fjpr-3g28-27r9) affects every session-server release `>=0.1.0,<0.7.0`; session-server `0.7.0` contains the published fix. Upgrade the session server to `0.7.0` or newer independently of the Jellyfin plugin version. For example, an installation that must keep plugin `0.3.4` for Jellyfin 10.11 still needs to upgrade its session server. See the [operations security guide](docs/src/content/docs/operations/security.md#published-session-server-advisory) for details.
 
 ## Reporting a Vulnerability
 

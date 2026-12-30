@@ -33,8 +33,8 @@ remaining sections on this page are manual and advanced alternatives.
 ### Version Selection
 
 - **WatchTogether `0.9.2`** targets Jellyfin ABI `12.0.0.0`
-- **Jellyfin 10.11 line**: use the compatible `0.3.4` plugin release; do not install the Jellyfin 12 plugin on that line
-- **Validated environment**: Jellyfin packages `12.0.0` and image `12.1`
+- **Jellyfin 10.11**: not supported; OpenWatchParty `0.3.4` is the last plugin that runs on it
+- **Tested on**: Jellyfin image `12.1` (the oldest supported) and `12.4`; built against packages `12.0.0`
 - **Session protocol**: version `1`; it is independent of the plugin ABI
 - **Source builds**: Rust `1.100.1` or newer for the session server and `owpctl`
 

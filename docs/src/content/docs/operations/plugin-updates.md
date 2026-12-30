@@ -4,10 +4,28 @@ title: "Plugin Updates and Rollback"
 
 <span id="plugin-updates-and-rollback" class="legacy-anchor"></span>
 
-WatchTogether's release metadata currently keeps automatic plugin updates
-disabled. Official listing is still pending; the
-[self-hosted repository](/operations/installation/#1-install-the-jellyfin-plugin)
-and manual ZIP installation remain available.
+WatchTogether has two parts, the plugin and the session server, and both should
+be the same version. Jellyfin can only update the plugin, so automatic updates
+are **off** on purpose: they would leave a new plugin talking to an old server.
+Updating both takes a few minutes and closes the open rooms, so do it when
+nobody is watching. Your settings are kept.
+
+## Update WatchTogether
+
+With an installation made by `owpctl`, download the new `owpctl` and run
+`owpctl setup --web` again: it backs up what is there, then updates the plugin
+and the session server. [`owpctl upgrade`](/operations/owpctl/#maintenance) does
+it from the terminal.
+
+By hand:
+
+1. In Jellyfin, open **Dashboard** > **Plugins** > **WatchTogether** and install
+   the new version.
+2. Change the session server's image to the same version, for example
+   `ghcr.io/francotosqui/watchtogether-session-server:X.Y.Z`, and recreate its
+   container with the same settings.
+3. Restart Jellyfin, and reload Jellyfin in the browsers that had it open.
+4. In the plugin's settings, select **Run diagnostics**: it shows both versions.
 
 The session-server update is separate from the Jellyfin plugin update. Version
 `0.7.0` fixes [GHSA-fjpr-3g28-27r9](https://github.com/mhbxyz/OpenWatchParty/security/advisories/GHSA-fjpr-3g28-27r9), which affects session-server versions `>=0.1.0,<0.7.0`. Upgrade the server image to `0.7.0` or newer even if you must keep an older plugin compatible with Jellyfin 10.11; updating only the plugin does not fix the server. The WebSocket protocol remains version `1`.
@@ -36,56 +54,12 @@ superseded. When installing by hand instead, replace the contents of the
 existing plugin folder: two versions of the plugin in separate folders with
 different names would both be loaded.
 
-## How Jellyfin Finds Updates
+## Automatic updates
 
-Jellyfin compares an installed plugin's GUID/version/ABI with versions in its
-configured repositories. `autoUpdate` belongs to the installed plugin's
-`meta.json`; it is **not** a catalog `manifest.json` property. Jellyfin 12.2
-[skips automatic updates for a local opt-out](https://github.com/jellyfin/jellyfin/blob/v12.2/Emby.Server.Implementations/Updates/InstallationManager.cs)
-and [preserves packaged local metadata during installation](https://github.com/jellyfin/jellyfin/blob/v12.2/Emby.Server.Implementations/Plugins/PluginManager.cs).
-
-After the project enables the release flag, new packages can participate in
-Jellyfin's scheduled plugin-update task. A plugin update still needs a Jellyfin
-restart to load the new assembly. The session-server container is a separate
-component and is not updated by Jellyfin; check the compatibility matrix before
-changing either component.
-
-Older/manual/preview installations with `autoUpdate: false` do not become
-automatic just because a later release sets it to true. Keep previews opted
-out. For an administrator who chooses to opt in, stop Jellyfin, back up the
-plugin folder and configuration, and change only the `autoUpdate` boolean in
-the installed WatchTogether `meta.json` to `true`, then restart. Alternatively,
-explicitly install a stable package whose metadata enables updates. Do not
-change the GUID, version or ABI to trick the updater into accepting a package.
-
-## Verify an Update on a Disposable Instance
-
-Before enabling the release flag, test an isolated Jellyfin instance with its
-own configuration/plugins, empty media library and a test repository. Never
-use production credentials or its configuration volume for this check.
-
-1. Install an older compatible **stable** WatchTogether package. Confirm its
-   version in Dashboard > Plugins and record the injected
-   `/OpenWatchParty/ClientScript?v=<hash>` URL. Save a copy of its plugin folder
-   and `plugins/configurations/OpenWatchPartyPlugin.xml` (use the actual
-   configuration filename shown on that instance).
-2. With the old local manifest opted out, configure a test catalog containing
-   a newer compatible version with the same GUID and the exact ZIP checksum.
-   Run Jellyfin's scheduled plugin-update task and confirm nothing is updated.
-3. Explicitly enable the old package's local auto-update flag on this test
-   instance, restart, and run the scheduled plugin-update task. Confirm the
-   new package is installed and Jellyfin requests a restart. Check that the
-   newly packaged metadata carries the intended update policy.
-4. Restart Jellyfin. Confirm the new plugin loads and its configuration is
-   preserved. When the bundled client content changed, confirm the injected
-   `ClientScript?v=` hash changed and the current loader/modules are served.
-   The hash follows content, so a version-only bump need not change it.
-5. Restore the old package/configuration using the rollback steps below and
-   confirm the old version/hash loads again.
-
-For the final official-publication check, repeat with the **actual** official
-repository and released packages. A test catalog proves update behavior; it
-does not prove that Jellyfin has accepted or published the plugin.
+Jellyfin decides from the `autoUpdate` value in the installed plugin's own
+`meta.json`, which WatchTogether ships as `false`. Changing it by hand is not
+worth it: Jellyfin takes the value that comes with each new version, so the
+next update turns it off again.
 
 ## Roll Back
 
