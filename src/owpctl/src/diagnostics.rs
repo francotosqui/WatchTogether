@@ -232,6 +232,21 @@ pub fn run(
     }
 }
 
+/// The doctor's check of the public address alone: the plugin's token, sent
+/// through the WebSocket URL viewers use.
+pub(crate) fn public_checks(config: &DesiredConfig, token: &str) -> Vec<DiagnosticCheck> {
+    let origin = &config.jellyfin.public_origin;
+    let url = &config.session_server.public_websocket_url;
+    let issued = JellyfinClient::new(config.jellyfin.base_url.clone())
+        .and_then(|client| client.with_token(token).openwatchparty_token());
+    let mut checks = vec![mixed_content_check(origin, url)];
+    match issued {
+        Ok(token) => checks.extend(websocket_checks(origin, url, &token, None)),
+        Err(error) => checks.push(fail("plugin", error.to_string())),
+    }
+    checks
+}
+
 fn fetch_text(client: &reqwest::blocking::Client, url: url::Url) -> anyhow::Result<(u16, String)> {
     let response = client.get(url).send()?;
     let status = response.status().as_u16();

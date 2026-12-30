@@ -205,7 +205,7 @@ fn diagnostics(
 
 fn setup(paths: &Paths, arguments: crate::cli::SetupArgs, json: bool) -> anyhow::Result<()> {
     if arguments.web {
-        return crate::web::run(paths.clone(), arguments.dry_run);
+        return crate::ui::run_setup(paths.clone(), arguments.dry_run);
     }
     let config = if let Some(path) = arguments.config {
         crate::storage::read_toml(&path)?

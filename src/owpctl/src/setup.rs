@@ -65,8 +65,9 @@ impl AdminSession {
         Ok(JellyfinClient::new(self.url.clone())?.with_token(&self.token))
     }
 
-    /// What connecting found, one line each.
-    pub fn checks(&self) -> Vec<DiagnosticCheck> {
+    /// What connecting found, one line each; `plugin` is the installed
+    /// version, which an installation changes.
+    pub fn checks(&self, plugin: Option<&str>) -> Vec<DiagnosticCheck> {
         let version = &self.info.version;
         let supported = format!(
             "Jellyfin {version} supports WatchTogether {}",
@@ -85,11 +86,8 @@ impl AdminSession {
                     format!("Jellyfin {version} is not in the compatibility matrix"),
                 ),
             },
-            match &self.plugin {
-                Some(plugin) => pass(
-                    "plugin",
-                    format!("WatchTogether {} is installed", plugin.version),
-                ),
+            match plugin {
+                Some(version) => pass("plugin", format!("WatchTogether {version} is installed")),
                 None => warning("plugin", "Not installed yet: the Install step adds it"),
             },
         ]

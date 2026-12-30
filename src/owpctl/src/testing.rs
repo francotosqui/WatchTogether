@@ -121,6 +121,8 @@ impl JellyfinData {
 
 pub const PASSWORD: &str = "the-admin-password";
 pub const TOKEN: &str = "admin-token-value";
+/// The session token the plugin issues.
+pub const JWT: &str = "session-jwt-value";
 
 /// Enough of Jellyfin 12 to install the plugin on. `admin` signs in with
 /// [`PASSWORD`].
@@ -152,6 +154,10 @@ pub fn jellyfin() -> (FakeServer, Arc<Mutex<JellyfinData>>) {
                 }))
             }
             ("POST", "/Sessions/Logout") => done,
+            ("GET", "/OpenWatchParty/Token") => ok(serde_json::json!({
+                "token": JWT, "auth_enabled": true, "insecure_mode": false,
+                "session_server_url": ""
+            })),
             ("GET", "/OpenWatchParty/Info") => match (data.info_status, &data.plugin) {
                 (Some(status), _) => (status, String::new()),
                 (None, Some(version)) => ok(serde_json::json!({
@@ -244,4 +250,47 @@ impl crate::command::CommandRunner for FakeRunner {
                 _ => "Ubuntu\n".to_string(),
             }))
     }
+}
+
+/// A session server on `listener`: `/health`, and the WebSocket exchange the
+/// doctor makes.
+pub fn session_server(listener: TcpListener) {
+    thread::spawn(move || {
+        for stream in listener.incoming() {
+            let Ok(mut stream) = stream else { continue };
+            thread::spawn(move || {
+                let mut start = [0; 2048];
+                let read = stream.peek(&mut start).unwrap_or(0);
+                if !String::from_utf8_lossy(&start[..read]).starts_with("GET /ws") {
+                    let _ = stream.read(&mut start);
+                    let body = health_body(crate::VERSION);
+                    let _ = write!(
+                        stream,
+                        "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                        body.len()
+                    );
+                    return;
+                }
+                let Ok(mut socket) = tungstenite::accept(stream) else {
+                    return;
+                };
+                while let Ok(message) = socket.read() {
+                    let Ok(text) = message.to_text() else {
+                        continue;
+                    };
+                    let value: serde_json::Value = serde_json::from_str(text).unwrap_or_default();
+                    let reply = match value["type"].as_str() {
+                        Some("auth") => serde_json::json!({"type": "auth_success"}),
+                        Some("ping") => serde_json::json!({
+                            "type": "pong", "payload": value["payload"], "server_ts": value["ts"]
+                        }),
+                        _ => continue,
+                    };
+                    if socket.send(reply.to_string().into()).is_err() {
+                        break;
+                    }
+                }
+            });
+        }
+    });
 }

@@ -1,6 +1,9 @@
+mod setup;
+
 use std::{
     path::PathBuf,
     sync::{Arc, Mutex},
+    time::Duration,
 };
 
 use axum::{
@@ -100,6 +103,7 @@ struct UiState {
     session: String,
     allowed_hosts: [String; 2],
     checks: Arc<dyn Checks>,
+    setup: Arc<setup::SetupCoordinator>,
     latest_report: Arc<AsyncMutex<Option<DiagnosticReport>>>,
 }
 
@@ -109,40 +113,101 @@ struct TokenQuery {
 }
 
 pub fn run(paths: Paths, arguments: UiArgs) -> anyhow::Result<()> {
-    tokio::runtime::Runtime::new()?.block_on(run_async(paths, arguments))
+    tokio::runtime::Runtime::new()?.block_on(run_async(paths, arguments, false, false))
 }
 
-async fn run_async(paths: Paths, arguments: UiArgs) -> anyhow::Result<()> {
+/// `owpctl setup --web`: the same server, opened on its guided setup.
+pub fn run_setup(paths: Paths, dry_run: bool) -> anyhow::Result<()> {
+    let arguments = UiArgs {
+        api_token_file: None,
+        no_open: false,
+    };
+    tokio::runtime::Runtime::new()?.block_on(run_async(paths, arguments, true, dry_run))
+}
+
+async fn run_async(
+    paths: Paths,
+    arguments: UiArgs,
+    guided: bool,
+    dry_run: bool,
+) -> anyhow::Result<()> {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
     let address = listener.local_addr()?;
     let launch_token = crate::web::random_token();
     let session = crate::web::random_token();
+    let coordinator = Arc::new(setup::SetupCoordinator::new(
+        paths.clone(),
+        dry_run,
+        setup::Machine::system(),
+    ));
     let checks = Arc::new(LiveChecks {
         paths,
         api_token_file: arguments.api_token_file,
     });
-    let app = router(checks, launch_token.clone(), session, address.port());
-    let url = format!("http://{address}/?token={launch_token}");
-    println!("Open the WatchTogether dashboard:\n{url}\nPress Ctrl+C to stop.");
+    let app = router(
+        checks,
+        coordinator.clone(),
+        launch_token.clone(),
+        session,
+        address.port(),
+    );
+    let (page, fragment) = if guided {
+        ("setup", "#setup")
+    } else {
+        ("dashboard", "")
+    };
+    let url = format!("http://{address}/?token={launch_token}{fragment}");
+    println!("Open the WatchTogether {page}:\n{url}\nPress Ctrl+C to stop.");
     if !arguments.no_open {
         let _ = webbrowser::open(&url);
     }
-    axum::serve(listener, app).await?;
+    // A session nobody comes back to ends even with the page closed.
+    let idle = coordinator.clone();
+    tokio::spawn(async move {
+        loop {
+            tokio::time::sleep(Duration::from_secs(30)).await;
+            if let Some(session) = idle.expire() {
+                tokio::task::spawn_blocking(move || {
+                    setup::SetupCoordinator::end(Some(session));
+                });
+            }
+        }
+    });
+    tokio::select! {
+        served = axum::serve(listener, app) => served?,
+        () = crate::interrupt::wait() => {
+            let session = coordinator.take_session();
+            let sign_out = tokio::task::spawn_blocking(move || {
+                setup::SetupCoordinator::end(session);
+            });
+            let _ = tokio::time::timeout(Duration::from_secs(2), sign_out).await;
+            // Not waiting for a job that may still be running.
+            std::process::exit(130);
+        }
+    }
     Ok(())
 }
 
-fn router(checks: Arc<dyn Checks>, launch_token: String, session: String, port: u16) -> Router {
+fn router(
+    checks: Arc<dyn Checks>,
+    coordinator: Arc<setup::SetupCoordinator>,
+    launch_token: String,
+    session: String,
+    port: u16,
+) -> Router {
     let state = UiState {
         launch_token: Arc::new(Mutex::new(Some(launch_token))),
         session,
         allowed_hosts: [format!("127.0.0.1:{port}"), format!("localhost:{port}")],
         checks,
+        setup: coordinator,
         latest_report: Arc::new(AsyncMutex::new(None)),
     };
     Router::new()
         .route("/", get(index))
         .route("/api/report", get(report))
         .route("/api/bundle", get(bundle))
+        .merge(setup::routes(state.clone()))
         .layer(middleware::from_fn_with_state(
             state.clone(),
             require_loopback_host,
@@ -294,7 +359,7 @@ fn has_session_cookie(state: &UiState, headers: &HeaderMap) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::diagnostics::{CheckStatus, DiagnosticCheck};
 
@@ -329,16 +394,24 @@ mod tests {
         }
     }
 
+    pub(crate) fn app(coordinator: Arc<setup::SetupCoordinator>, port: u16) -> Router {
+        router(
+            Arc::new(FakeChecks),
+            coordinator,
+            "launch-secret".to_string(),
+            "session-secret".to_string(),
+            port,
+        )
+    }
+
     fn serve() -> (String, u16) {
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         listener.set_nonblocking(true).unwrap();
         let port = listener.local_addr().unwrap().port();
-        let app = router(
-            Arc::new(FakeChecks),
-            "launch-secret".to_string(),
-            "session-secret".to_string(),
-            port,
-        );
+        let root = std::path::Path::new("/nonexistent");
+        let paths = Paths::resolve(crate::cli::ScopeArg::User, Some(root)).unwrap();
+        let coordinator = setup::SetupCoordinator::new(paths, true, setup::Machine::system());
+        let app = app(Arc::new(coordinator), port);
         let _server = std::thread::spawn(move || {
             tokio::runtime::Runtime::new()
                 .unwrap()
