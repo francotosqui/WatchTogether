@@ -66,7 +66,7 @@ The endpoint rejects invalid session URLs and unapproved automatic discovery wit
 
 ### Diagnostics and signing keys
 
-`GET /OpenWatchParty/Diagnostics/Status` returns redacted configuration, injection and version checks to an administrator. `POST /OpenWatchParty/Diagnostics/Run` adds a session-server health request with a five-second timeout. Checks report authentication configuration, session destination, observed native injection, HTTP reachability and protocol compatibility; they do not serialize the plugin configuration or secret.
+`GET /OpenWatchParty/Diagnostics/Status` returns redacted configuration, injection and version checks to an administrator. `POST /OpenWatchParty/Diagnostics/Run` adds a session-server health request with a five-second timeout. Checks report authentication configuration, session destination, observed native injection, HTTP reachability and protocol compatibility, and show the [room limits](/operations/configuration/#room-limits) the session server reports; they do not serialize the plugin configuration or secret.
 
 `GET /OpenWatchParty/SigningKey` creates or returns the plugin's RSA public JWK and whether it is active. `POST /OpenWatchParty/SigningKey/Activate` activates the key matching the supplied `kid`; these routes require administrator elevation.
 

@@ -23,6 +23,52 @@ public sealed class DiagnosticsHealthTests
         Assert.Equal(summary, check.Summary);
     }
 
+    private const string Limits = "\"participants_per_room\":8,\"queue_items\":50,\"rooms\":30,\"rooms_per_user\":2,\"idle_timeout_minutes\":60";
+
+    private static string Health(string limits, int protocol = 1) =>
+        $"{{\"version\":\"1.0.0\",\"protocol_version\":{protocol},\"limits\":{limits}}}";
+
+    [Fact]
+    public async Task RoomLimitsFollowTheSessionCheckWithoutChangingTheOverallStatus()
+    {
+        var result = await RunAll(Health("{" + Limits + "}"));
+        var without = await RunAll("{\"version\":\"1.0.0\",\"protocol_version\":1}");
+
+        var ids = result.Checks.Select(check => check.Id).ToList();
+        Assert.Equal(ids.IndexOf("session_http") + 1, ids.IndexOf("room_limits"));
+        var check = result.Checks.Single(item => item.Id == "room_limits");
+        Assert.Equal("pass", check.Status);
+        Assert.Null(check.Code);
+        Assert.Equal("Room limits: participants 8, queue 50, rooms 30, per user 2, idle minutes 60", check.Summary);
+        Assert.Equal(without.OverallStatus, result.OverallStatus);
+        Assert.DoesNotContain(without.Checks, item => item.Id == "room_limits");
+    }
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData("[]")]
+    [InlineData("{}")]
+    [InlineData("{\"participants_per_room\":20,\"queue_items\":20,\"rooms\":0,\"rooms_per_user\":0}")]
+    [InlineData("{\"participants_per_room\":\"20\",\"queue_items\":20,\"rooms\":0,\"rooms_per_user\":0,\"idle_timeout_minutes\":0}")]
+    [InlineData("{\"participants_per_room\":20,\"queue_items\":2.5,\"rooms\":0,\"rooms_per_user\":0,\"idle_timeout_minutes\":0}")]
+    [InlineData("{\"participants_per_room\":20,\"queue_items\":20,\"rooms\":-1,\"rooms_per_user\":0,\"idle_timeout_minutes\":0}")]
+    [InlineData("{\"participants_per_room\":0,\"queue_items\":20,\"rooms\":0,\"rooms_per_user\":0,\"idle_timeout_minutes\":0}")]
+    public async Task MalformedRoomLimitsAreIgnored(string limits)
+    {
+        var result = await RunAll(Health(limits));
+
+        Assert.Equal("pass", result.Checks.Single(check => check.Id == "session_http").Status);
+        Assert.DoesNotContain(result.Checks, check => check.Id == "room_limits");
+    }
+
+    [Fact]
+    public async Task RoomLimitsOfAnIncompatibleServerAreNotReported()
+    {
+        var result = await RunAll(Health("{" + Limits + "}", protocol: 2));
+
+        Assert.DoesNotContain(result.Checks, check => check.Id == "room_limits");
+    }
+
     [Fact]
     public async Task OversizedHealthBodyIsReportedAsUnreachable()
     {
@@ -118,6 +164,12 @@ public sealed class DiagnosticsHealthTests
     // diagnostics against it, as the configuration page's "Run diagnostics" does.
     private static async Task<DiagnosticCheck> RunAgainst(string body, Func<HttpListenerContext, Task>? webSocket = null, int status = 200)
     {
+        var result = await RunAll(body, webSocket, status);
+        return Assert.Single(result.Checks, check => check.Id == "session_http");
+    }
+
+    private static async Task<DiagnosticsResponse> RunAll(string body, Func<HttpListenerContext, Task>? webSocket = null, int status = 200)
+    {
         var port = FreePort();
         using var listener = new HttpListener();
         listener.Prefixes.Add($"http://127.0.0.1:{port}/");
@@ -153,7 +205,7 @@ public sealed class DiagnosticsHealthTests
         listener.Stop();
         await serve;
 
-        return Assert.Single(result.Checks, check => check.Id == "session_http");
+        return result;
     }
 
     private static async Task ServeHealth(HttpListenerContext context, string body, int status)

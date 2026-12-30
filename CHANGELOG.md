@@ -11,7 +11,8 @@
   the queue, open rooms in all and per account, and closing a paused room that
   nobody uses. With nothing set, everything works as before. `owpctl` sets them
   too, and `GET /health` reports them. A session saved with more than 20 queue
-  items can't be resumed by an older server.
+  items can't be resumed by an older server. The plugin's diagnostics show the
+  limits the session server is using.
 
 ## [0.9.2] - 2026-12-29
 

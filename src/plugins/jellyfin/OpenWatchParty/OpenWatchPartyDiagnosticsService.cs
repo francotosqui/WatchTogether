@@ -102,11 +102,12 @@ public sealed class OpenWatchPartyDiagnosticsService
                     ? probe
                     : Fail("session_http", $"Session server returned HTTP {(int)response.StatusCode}", "SESSION_HTTP"));
             }
-            else if (ReadHealth(body) is var (sessionVersion, protocol))
+            else if (ReadHealth(body) is var (sessionVersion, protocol, limits))
             {
                 checks.Add(protocol == 1
                     ? new DiagnosticCheck("session_http", "pass", $"Session {sessionVersion ?? "unknown"}, protocol {protocol}", null, stopwatch.ElapsedMilliseconds)
                     : new DiagnosticCheck("session_http", "fail", "Session protocol is incompatible", "PROTOCOL_VERSION", stopwatch.ElapsedMilliseconds));
+                if (protocol == 1 && limits != null) checks.Add(Pass("room_limits", limits));
             }
             else
             {
@@ -125,7 +126,7 @@ public sealed class OpenWatchPartyDiagnosticsService
     // A session server's /health is a JSON object with a protocol version; an
     // unusable version reads as protocol 0. Any other body comes from another
     // application and reads as null.
-    private static (string? Version, int Protocol)? ReadHealth(string body)
+    private static (string? Version, int Protocol, string? Limits)? ReadHealth(string body)
     {
         JsonDocument document;
         try
@@ -147,7 +148,30 @@ public sealed class OpenWatchPartyDiagnosticsService
             && protocolValue.TryGetInt32(out var number)
             ? number
             : 0;
-        return (version, protocol);
+        return (version, protocol, ReadRoomLimits(root));
+    }
+
+    // The configuration page parses this summary to show it in its language. An
+    // older server sends no limits, and an incomplete or unusable object says
+    // nothing reliable: both leave the check out.
+    private static string? ReadRoomLimits(JsonElement health)
+    {
+        if (!health.TryGetProperty("limits", out var limits) || limits.ValueKind != JsonValueKind.Object) return null;
+        int? Read(string name, int minimum) => limits.TryGetProperty(name, out var value)
+            && value.ValueKind == JsonValueKind.Number
+            && value.TryGetInt32(out var number)
+            && number >= minimum
+            ? number
+            : null;
+        var participants = Read("participants_per_room", 1);
+        var queue = Read("queue_items", 1);
+        var rooms = Read("rooms", 0);
+        var perUser = Read("rooms_per_user", 0);
+        var idle = Read("idle_timeout_minutes", 0);
+        return participants == null || queue == null || rooms == null || perUser == null || idle == null
+            ? null
+            : FormattableString.Invariant(
+                $"Room limits: participants {participants}, queue {queue}, rooms {rooms}, per user {perUser}, idle minutes {idle}");
     }
 
     // Connects as a client would, without an Origin header (the server accepts

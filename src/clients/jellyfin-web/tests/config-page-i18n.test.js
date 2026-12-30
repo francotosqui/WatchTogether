@@ -55,6 +55,45 @@ describe('configuration page localization', () => {
     }
   });
 
+  it('shows the room limits in the page language', () => {
+    const show = (lang, numbers) => {
+      documentElement.lang = lang;
+      const [people, queue, rooms, perUser, idle] = numbers;
+      return context.configCheckSummary(`Room limits: participants ${people}, queue ${queue}, rooms ${rooms}, per user ${perUser}, idle minutes ${idle}`);
+    };
+    const cases = {
+      es: ['Límites de las salas',
+        '20 personas por sala · 20 elementos en la cola · salas sin límite · las salas sin uso no se cierran',
+        '8 personas por sala · 50 elementos en la cola · hasta 30 salas, 2 por usuario · se cierran tras 60 minutos sin uso',
+        '2 personas por sala · 1 elemento en la cola · hasta 1 sala · las salas sin uso no se cierran',
+        '2 personas por sala · 20 elementos en la cola · hasta 1 sala por usuario · las salas sin uso no se cierran'],
+      en: ['Room limits',
+        '20 people per room · 20 items in the queue · unlimited rooms · unused rooms stay open',
+        '8 people per room · 50 items in the queue · up to 30 rooms, 2 per user · closed after 60 minutes unused',
+        '2 people per room · 1 item in the queue · up to 1 room · unused rooms stay open',
+        '2 people per room · 20 items in the queue · up to 1 room per user · unused rooms stay open'],
+      fr: ['Limites des salons',
+        '20 personnes par salon · 20 éléments dans la file · salons illimités · les salons inutilisés restent ouverts',
+        '8 personnes par salon · 50 éléments dans la file · jusqu’à 30 salons, 2 par utilisateur · fermés après 60 minutes d’inactivité',
+        '2 personnes par salon · 1 élément dans la file · jusqu’à 1 salon · les salons inutilisés restent ouverts',
+        '2 personnes par salon · 20 éléments dans la file · jusqu’à 1 salon par utilisateur · les salons inutilisés restent ouverts'],
+      de: ['Raumlimits',
+        '20 Personen pro Raum · 20 Einträge in der Warteschlange · unbegrenzt viele Räume · ungenutzte Räume bleiben offen',
+        '8 Personen pro Raum · 50 Einträge in der Warteschlange · bis zu 30 Räume, 2 pro Benutzer · nach 60 Minuten ohne Nutzung geschlossen',
+        '2 Personen pro Raum · 1 Eintrag in der Warteschlange · bis zu 1 Raum · ungenutzte Räume bleiben offen',
+        '2 Personen pro Raum · 20 Einträge in der Warteschlange · bis zu 1 Raum pro Benutzer · ungenutzte Räume bleiben offen']
+    };
+    for (const [lang, [label, today, configured, single, perUser]] of Object.entries(cases)) {
+      assert.equal(show(lang, [20, 20, 0, 0, 0]), today);
+      assert.equal(show(lang, [8, 50, 30, 2, 60]), configured);
+      assert.equal(show(lang, [2, 1, 1, 0, 0]), single);
+      assert.equal(show(lang, [2, 20, 0, 1, 0]), perUser);
+      assert.equal(context.configCheckLabel('room_limits'), label);
+    }
+    // The plugin writes the summary this page parses.
+    assert.ok(diagnostics.includes('Room limits: participants {'));
+  });
+
   it('shows the known diagnostic checks in the page language', () => {
     documentElement.lang = 'es';
     assert.equal(context.configCheckLabel('session_http'), 'Servidor de sesión');
