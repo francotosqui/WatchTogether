@@ -286,7 +286,12 @@ fn what_is_not_asked_is_kept() {
     let draft = draft_with(serde_json::json!({}), Some(&existing), None, &network()).unwrap();
     assert_eq!(
         draft.config.session_server.allowed_origins,
-        ["https://extra.example.com", "https://media.example.com"]
+        [
+            "https://extra.example.com",
+            "https://media.example.com",
+            "http://localhost:8096",
+            "http://192.168.1.10:8096"
+        ]
     );
     assert_eq!(draft.config.session_server.max_rooms, 7);
     assert_eq!(draft.config.plugin.token_ttl_seconds, 60);
@@ -302,6 +307,40 @@ fn what_is_not_asked_is_kept() {
     );
     let summaries: Vec<_> = draft.checks.iter().map(|check| check.id).collect();
     assert_eq!(summaries, ["websocket", "origins", "listen"]);
+}
+
+#[test]
+fn jellyfin_s_own_address_is_accepted_too() {
+    let origins = |url: &str, public: &str, existing: Option<&DesiredConfig>| {
+        plan(
+            existing,
+            &session(url),
+            &addresses(serde_json::json!({"public_url": public})).unwrap(),
+            &network(),
+            None,
+        )
+        .unwrap()
+    };
+    let draft = origins(
+        "http://192.168.1.20:8096/jellyfin",
+        "https://media.example.com",
+        None,
+    );
+    let accepted = ["https://media.example.com", "http://192.168.1.20:8096"];
+    assert_eq!(draft.config.session_server.allowed_origins, accepted);
+    assert!(draft.checks[1].summary.ends_with(&accepted.join(", ")));
+    // Each address once, also when running it again.
+    let again = origins("http://192.168.1.10:8096", "http://192.168.1.10:8096", None);
+    assert_eq!(
+        again.config.session_server.allowed_origins,
+        ["http://192.168.1.10:8096"]
+    );
+    let again = origins(
+        "http://192.168.1.20:8096",
+        "https://media.example.com",
+        Some(&draft.config),
+    );
+    assert_eq!(again.config.session_server.allowed_origins, accepted);
 }
 
 #[test]

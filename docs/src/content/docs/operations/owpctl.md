@@ -56,6 +56,8 @@ page and revoke the temporary API key in Jellyfin after setup and diagnostics.
 
 `install`, `upgrade` and `configure` write only the plugin settings owpctl manages: the JWT secret, audience and issuer, the token and invite lifetimes, and the session server URL, and it turns off unauthenticated access and the auto-detected session server. Every other plugin setting, such as hiding Jellyfin's SyncPlay button, keeps the value it had before the update. A setting the new plugin version no longer has, or now stores with a different type, takes that version's default.
 
+The guided setup's session server accepts the public Jellyfin address and also the address the setup used to reach Jellyfin (for `localhost`, this machine's network address too), so people in the house can open either one.
+
 ## Remote Browser Access
 
 When `owpctl setup --web` or `owpctl ui` runs over SSH, its loopback URL belongs

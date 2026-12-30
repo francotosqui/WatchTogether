@@ -498,8 +498,18 @@ pub fn plan(
         existing.map(|config| config.jellyfin.public_origin.origin().ascii_serialization());
     let origins = &mut config.session_server.allowed_origins;
     origins.retain(|other| previous.as_ref() != Some(other) || *other == origin);
-    if !origins.contains(&origin) {
-        origins.push(origin);
+    // People also open Jellyfin by its own address, such as the one used in
+    // the house, and the session server must accept that page too.
+    let mut also = vec![session.url.clone()];
+    if is_loopback(&session.url) {
+        also.push(reachable(&session.url, network.lan_ip));
+    }
+    for accepted in
+        std::iter::once(origin).chain(also.iter().map(|url| url.origin().ascii_serialization()))
+    {
+        if !origins.contains(&accepted) {
+            origins.push(accepted);
+        }
     }
     config.jellyfin.base_url = session.url.clone();
     config.jellyfin.public_origin = public.clone();
